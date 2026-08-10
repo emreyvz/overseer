@@ -168,8 +168,8 @@ heatmap:
 retention:
   enabled: true
   interval_hours: 1.0
-  max_age_days: 30
-  max_total_gb: 20.0
+  max_age_days: 30      # delete recordings, events, snapshots and clips older than this
+  max_total_gb: 20.0    # whole-disk budget: recordings + snapshots + clips, oldest deleted first
 statistics:
   enabled: true
   rollup_interval_hours: 6.0

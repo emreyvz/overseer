@@ -14,6 +14,8 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 
 from core.logging_setup import setup_logging
+from storage.diskscan import scan_stats
+from storage.retention import RetentionPolicy
 from .backend import Backend
 
 log = logging.getLogger("overseer.server")
@@ -96,6 +98,43 @@ async def _heartbeat() -> None:
             backend.reap_thumbs()
 
 
+def build_retention_policy() -> RetentionPolicy | None:
+    """Point the policy at the tree the snapshot writer actually uses. Rebuilt per sweep so
+    a config edit takes effect without a restart."""
+    if backend is None:
+        return None
+    return RetentionPolicy(backend.config, backend.db, backend.data_dir / "snapshots")
+
+
+async def _retention_sweep_loop() -> None:
+    """Run the age + size sweep on a timer. Without this the policy is dead code: it was
+    fully implemented and configured (retention.enabled defaults to true) but never
+    constructed, so nothing was ever pruned and data/snapshots grew to 135 GB."""
+    while True:
+        policy = build_retention_policy()
+        if policy is None:
+            await asyncio.sleep(60.0)
+            continue
+        await asyncio.sleep(policy.interval_seconds)
+        try:
+            # Off the event loop: this walks the whole snapshot tree and hits SQLite.
+            s = await asyncio.to_thread(policy.run_once, time.time())
+            if s.recordings_deleted or s.snapshots_deleted or s.events_deleted:
+                log.info(
+                    "retention swept %d snapshots, %d recordings, %d events (%.2f GB freed)",
+                    s.snapshots_deleted, s.recordings_deleted, s.events_deleted,
+                    s.bytes_freed / 1e9)
+        except Exception:  # noqa: BLE001
+            log.exception("retention sweep failed")
+
+
+def start_background_tasks() -> list[asyncio.Task]:
+    return [
+        asyncio.create_task(_heartbeat(), name="heartbeat"),
+        asyncio.create_task(_retention_sweep_loop(), name="retention-sweep"),
+    ]
+
+
 def _tune_thread_pools() -> None:
     """Leave the 30fps display / capture / stream threads room to run. OpenCV and torch otherwise
     each fan a single op (resize / imencode / NMS / optical flow) across EVERY core, which in this
@@ -125,14 +164,25 @@ async def _startup() -> None:
     _tune_thread_pools()
     backend = Backend()
     backend.bind(asyncio.get_running_loop(), broadcast)
-    asyncio.create_task(_heartbeat())
+    start_background_tasks()
     log.info("OVERSEER bridge ready")
 
 
 @app.on_event("shutdown")
 async def _shutdown() -> None:
-    if backend is not None:
-        backend.shutdown()
+    if backend is None:
+        return
+    # Session-only forensics (forensic.retention_days == 0) promises the crops die with
+    # the session; the periodic prune deliberately skips them, so shutdown must purge.
+    policy = build_retention_policy()
+    if policy is not None:
+        try:
+            purged = policy.purge_session_tracklets()
+            if purged:
+                log.info("purged %d session tracklets on shutdown", purged)
+        except Exception:  # noqa: BLE001
+            log.exception("session tracklet purge failed")
+    backend.shutdown()
 
 
 @app.websocket("/ws")
@@ -1290,27 +1340,9 @@ async def rec(rec_id: int) -> Any:
 
 
 def _scan_stats(root: Path) -> tuple[int, int]:
-    """Fast recursive (count, bytes) via os.scandir — the size comes free from the directory
-    enumeration on Windows, so there is no extra stat() syscall per file. Walking hundreds of
-    thousands of snapshots with Path.rglob()+stat() froze the event loop for seconds; this does not."""
-    n = sz = 0
-    stack = [str(root)]
-    while stack:
-        d = stack.pop()
-        try:
-            with os.scandir(d) as it:
-                for e in it:
-                    try:
-                        if e.is_dir(follow_symlinks=False):
-                            stack.append(e.path)
-                        elif e.is_file(follow_symlinks=False):
-                            n += 1
-                            sz += e.stat(follow_symlinks=False).st_size
-                    except OSError:
-                        pass
-        except OSError:
-            pass
-    return n, sz
+    """Fast recursive (count, bytes). Shared with the retention sweep, which walks the same
+    tree and cannot afford a stat() per file either."""
+    return scan_stats(root)
 
 
 def _compute_storage(bk: Backend) -> dict[str, Any]:
