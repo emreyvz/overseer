@@ -75,6 +75,18 @@ See what a camera cannot: ground that is hidden, too far, too dark, or where peo
 
 The camera learns what a place normally looks like at each time of day and marks whatever departs from it. Drag the divider to compare the scene it remembers with what is there now.
 
+### Grain
+
+![Grain](demo/grain.png)
+
+Learns which way people normally move through a place and at what pace, then surfaces the journeys that do not fit. It looks only at movement, never appearance, and judges no one until it has seen about 2,000 journeys (shown here with synthetic data).
+
+### Eardrum
+
+![Eardrum](demo/eardrum.png)
+
+Reads vibration from movements smaller than a pixel, so a camera with no microphone can show how fast a machine is shaking. Save a healthy baseline and later drift shows up as a peak that moved (shown here on a synthetic pump).
+
 ### Bedrock
 
 ![Bedrock](demo/bedrock.png)
