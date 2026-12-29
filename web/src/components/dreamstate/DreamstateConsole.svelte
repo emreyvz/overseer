@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from '../../lib/i18n'
   // DREAMSTATE — the console.
   //
   // The whole pitch, made literal: on the left, what this camera remembers being there; on the
@@ -51,7 +52,7 @@
   $effect(() => explain.follow(sel?.id))
   onMount(() => explain.listen())
 
-  const when = (ts: number) => new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  const when = (ts: number) => new Date(ts).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   const dur = (d: Divergence) => Math.max(1, Math.round(d.area_sigma_s / Math.max(1, d.peak_sigma * d.cells.length)))
 
   function startDrag(e: PointerEvent) {
@@ -132,11 +133,11 @@
   onDestroy(() => { window.removeEventListener('keydown', onkey, true); endDrag() })
 </script>
 
-<div class="dc" role="dialog" aria-label="Dreamstate">
+<div class="dc" role="dialog" aria-label={tr('Dreamstate')}>
   <header class="top caps">
-    <span class="eyebrow">◈ DREAMSTATE</span>
-    <span class="cnt">◉ {cam?.name ?? 'CAM —'}</span>
-    <span class="cnt">{list.length} MOMENT{list.length === 1 ? '' : 'S'} THAT DID NOT MATCH</span>
+    <span class="eyebrow">{tr('◈ DREAMSTATE')}</span>
+    <span class="cnt">◉ {cam?.name ?? tr('CAM —')}</span>
+    <span class="cnt">{tr('{list} MOMENT{s} THAT DID NOT MATCH', { list: list.length, s: list.length === 1 ? '' : 'S' })}</span>
     <span class="spacer"></span>
     {#if st}
       <div class="gauge">
@@ -148,28 +149,28 @@
         <span class="gval">{Math.round(st.maturity * 100)}%</span>
       </div>
       <span class="glabel caps"><Explain term="maturity" plain /></span>
-      <span class="chip caps">TIER {st.tier}</span>
+      <span class="chip caps">{tr('TIER {tier}', { tier: st.tier })}</span>
     {/if}
-    <button class="x caps" onclick={onclose}>✕ CLOSE</button>
+    <button class="x caps" onclick={onclose}>{tr('✕ CLOSE')}</button>
   </header>
 
   <ScreenIntro
     what="Moments when this camera stopped looking like it normally does at this hour."
-    hint="It cannot tell you WHAT changed, only that something here is not usual."
+    hint={tr('It cannot tell you WHAT changed, only that something here is not usual.')}
     look="Drag the divider across the picture: left is what it expected, right is what is there." />
 
   {#if loading}
-    <div class="empty caps"><span class="pulse">READING THE RECORD_</span></div>
+    <div class="empty caps"><span class="pulse">{tr('READING THE RECORD_')}</span></div>
   {:else if st?.stale}
     <div class="empty caps stale">
       <div class="warnring">◇</div>
-      <div class="big display">SCENE CHANGED</div>
+      <div class="big display">{tr('SCENE CHANGED')}</div>
       <div class="sub">
-        THE CAMERA MOVED. THE LEARNED MODEL NO LONGER MATCHES THIS VIEW, SO IT IS NOT REPORTING.
+        {tr('THE CAMERA MOVED. THE LEARNED MODEL NO LONGER MATCHES THIS VIEW, SO IT IS NOT REPORTING.')}
       </div>
       <div class="racts">
-        <button class="go caps" onclick={() => reset('reregister')} disabled={busy}>↺ RE-REGISTER</button>
-        <button class="alt caps" onclick={() => reset('relearn')} disabled={busy}>⌫ RELEARN FROM SCRATCH</button>
+        <button class="go caps" onclick={() => reset('reregister')} disabled={busy}>{tr('↺ RE-REGISTER')}</button>
+        <button class="alt caps" onclick={() => reset('relearn')} disabled={busy}>{tr('⌫ RELEARN FROM SCRATCH')}</button>
       </div>
     </div>
   {:else}
@@ -177,21 +178,21 @@
       <div class="left">
       <aside class="queue">
         {#if unjudged.length}
-          <div class="qgrp caps"><span class="qd u"></span>NEEDS YOUR CALL<span class="qgn">{unjudged.length}</span></div>
-          <div class="qnote">The number is <Explain term="sigma" plain />. Above 5 is rare here.</div>
+          <div class="qgrp caps"><span class="qd u"></span>{tr('NEEDS YOUR CALL')}<span class="qgn">{unjudged.length}</span></div>
+          <div class="qnote"><Explain term="sigma" plain />{tr(': above 5 is rare here.')}</div>
           {#each unjudged as d (d.id)}
             <button class="qrow" class:on={sel?.id === d.id} onclick={() => (selId = d.id)}>
               <span class="pdot" style={`width:${5 + Math.min(6, d.peak_sigma / 2)}px; height:${5 + Math.min(6, d.peak_sigma / 2)}px`}></span>
               <span class="qmid">
                 <span class="qttl">{when(d.ts)}</span>
-                <span class="qsub caps">{d.triage === 'subject' ? 'SUBJECT' : 'SCENE'} · {dur(d)}s</span>
+                <span class="qsub caps">{d.triage === 'subject' ? tr('SUBJECT') : tr('SCENE')} · {dur(d)}s</span>
               </span>
               <span class="qsig caps">{d.peak_sigma.toFixed(1)}σ</span>
             </button>
           {/each}
         {/if}
         {#if flagged.length}
-          <div class="qgrp caps"><span class="qd f"></span>YOU FLAGGED THESE<span class="qgn">{flagged.length}</span></div>
+          <div class="qgrp caps"><span class="qd f"></span>{tr('YOU FLAGGED THESE')}<span class="qgn">{flagged.length}</span></div>
           {#each flagged as d (d.id)}
             <button class="qrow off" class:on={sel?.id === d.id} onclick={() => (selId = d.id)}>
               <span class="pdot"></span>
@@ -201,7 +202,7 @@
           {/each}
         {/if}
         {#if expected.length}
-          <div class="qgrp caps"><span class="qd e"></span>YOU SAID THESE WERE FINE<span class="qgn">{expected.length}</span></div>
+          <div class="qgrp caps"><span class="qd e"></span>{tr('YOU SAID THESE WERE FINE')}<span class="qgn">{expected.length}</span></div>
           {#each expected as d (d.id)}
             <button class="qrow off" class:on={sel?.id === d.id} onclick={() => (selId = d.id)}>
               <span class="pdot ok"></span>
@@ -212,7 +213,7 @@
         {#if !flat.length}
           <div class="lempty caps">
             <div class="okring">✓</div>
-            NO DIVERGENCE TODAY<br />THE SCENE IS BEHAVING
+            {tr('NO DIVERGENCE TODAY')}<br />{tr('THE SCENE IS BEHAVING')}
           </div>
         {/if}
       </aside>
@@ -230,8 +231,8 @@
           <div class="side dream" style={`clip-path: inset(0 ${100 - wipe}% 0 0)`}>
             {#if SIM || !plateOk}
               <div class="noplate caps">
-                <span>NO PLATE YET</span>
-                <span class="np2">THE BACKGROUND MODEL WARMS UP OVER THE FIRST MINUTE</span>
+                <span>{tr('NO PLATE YET')}</span>
+                <span class="np2">{tr('THE BACKGROUND MODEL WARMS UP OVER THE FIRST MINUTE')}</span>
               </div>
             {:else if $activeCam}
               <img class="plate" src={plateUrl($activeCam)} alt="" onerror={() => (plateOk = false)} />
@@ -245,18 +246,18 @@
           {/if}
 
           <button class="divider" style={`left:${wipe}%`} onpointerdown={startDrag}
-            role="slider" aria-label="Dream to world wipe" aria-valuemin="0" aria-valuemax="100"
+            role="slider" aria-label={tr('Dream to world wipe')} aria-valuemin="0" aria-valuemax="100"
             aria-valuenow={Math.round(wipe)}
             onkeydown={(e) => { if (e.key === 'ArrowLeft') wipe = Math.max(2, wipe - 2); if (e.key === 'ArrowRight') wipe = Math.min(98, wipe + 2) }}>
             <span class="dhandle"></span>
-            <span class="dlabel caps">◂ WHAT IT EXPECTED · WHAT IS THERE NOW ▸</span>
+            <span class="dlabel caps">{tr('◂ WHAT IT EXPECTED · WHAT IS THERE NOW ▸')}</span>
           </button>
 
           {#if sel}
-            <span class="stamp caps">{when(sel.ts)} · {sel.peak_sigma.toFixed(1)}σ FROM NORMAL</span>
+            <span class="stamp caps">{tr('{ts} · {peak_sigma}σ FROM NORMAL', { ts: when(sel.ts), peak_sigma: sel.peak_sigma.toFixed(1) })}</span>
             <span class="triage caps t-{sel.triage}">
               <Explain term={sel.triage === 'subject' ? 'subject behaviour' : 'scene change'}>
-                {sel.triage === 'subject' ? '◈ SOMEBODY WAS ACTING ODDLY' : '◈ THE PLACE ITSELF CHANGED'}
+                {sel.triage === 'subject' ? tr('◈ SOMEBODY WAS ACTING ODDLY') : tr('◈ THE PLACE ITSELF CHANGED')}
               </Explain>
             </span>
           {/if}
@@ -265,7 +266,7 @@
         <div class="lower">
           <!-- 24h timeline -->
           <section class="pnl">
-            <div class="pk caps">LAST 24 HOURS</div>
+            <div class="pk caps">{tr('LAST 24 HOURS')}</div>
             <div class="tl">
               {#each pulse.filter((_, i) => i % 3 === 0) as p (p.t)}
                 <span class="tick" class:hot={p.peak >= (st?.threshold ?? 5)}
@@ -273,13 +274,13 @@
               {/each}
               <span class="thr" style={`bottom:${Math.min(100, ((st?.threshold ?? 5) / 10) * 100)}%`}></span>
             </div>
-            <div class="tlx caps"><span>-24H</span><span>NOW</span></div>
+            <div class="tlx caps"><span>-24H</span><span>{tr('NOW')}</span></div>
           </section>
 
           <!-- cell inspector: where "normal" finally becomes visible -->
           <section class="pnl">
-            <div class="pk caps">WHERE IT LOOKS WRONG RIGHT NOW</div>
-            <div class="pnote">Each square is a patch of the view. Brighter means further from normal.</div>
+            <div class="pk caps">{tr('WHERE IT LOOKS WRONG RIGHT NOW')}</div>
+            <div class="pnote">{tr('Each square is a patch of the view. Brighter means further from normal.')}</div>
             {#if st}
               <div class="grid" style={`grid-template-columns: repeat(${st.grid[0]}, 1fr)`}>
                 {#each st.cells as z, i}
@@ -291,11 +292,11 @@
               </div>
               <div class="cinfo caps">
                 {#if hoverCell !== null}
-                  CELL {hoverCell} · {st.cells[hoverCell].toFixed(2)}σ
-                  {#if st.muted.includes(hoverCell)}· MUTED{/if}
+                  {tr('CELL {hoverCell} · {cells}σ', { hoverCell, cells: st.cells[hoverCell].toFixed(2) })}
+                  {#if st.muted.includes(hoverCell)}{tr('· MUTED')}{/if}
                 {:else}
-                  {st.buckets[st.bucket].name} · {st.buckets[st.bucket].n} OBSERVATIONS
-                  {#if st.buckets[st.bucket].maturity < 1}· UNLEARNED, NOT FIRING{/if}
+                  {tr('{name} · {n} OBSERVATIONS', { name: st.buckets[st.bucket].name, n: st.buckets[st.bucket].n })}
+                  {#if st.buckets[st.bucket].maturity < 1}{tr('· UNLEARNED, NOT FIRING')}{/if}
                 {/if}
               </div>
             {/if}
@@ -303,22 +304,22 @@
 
           <!-- verdict + the sensitivity slider that measures instead of guessing -->
           <section class="pnl">
-            <div class="pk caps">YOUR CALL</div>
+            <div class="pk caps">{tr('YOUR CALL')}</div>
             <div class="vacts">
-              <button class="ok caps" onclick={() => verdict(sel, 'expected')} disabled={!sel || busy}>✓ EXPECTED<span class="k">⏎</span></button>
-              <button class="flag caps" onclick={() => verdict(sel, 'flagged')} disabled={!sel || busy}>⚑ FLAG<span class="k">F</span></button>
+              <button class="ok caps" onclick={() => verdict(sel, 'expected')} disabled={!sel || busy}>{tr('✓ EXPECTED')}<span class="k">⏎</span></button>
+              <button class="flag caps" onclick={() => verdict(sel, 'flagged')} disabled={!sel || busy}>{tr('⚑ FLAG')}<span class="k">F</span></button>
             </div>
-            <button class="mini caps" onclick={() => muteCells(sel)} disabled={!sel || busy}>◱ MUTE THESE CELLS</button>
+            <button class="mini caps" onclick={() => muteCells(sel)} disabled={!sel || busy}>{tr('◱ MUTE THESE CELLS')}</button>
 
-            <div class="pk caps sens">HOW TOUCHY IT SHOULD BE <Explain term="threshold" bare /></div>
+            <div class="pk caps sens">{tr('HOW TOUCHY IT SHOULD BE')} <Explain term="threshold" bare /></div>
             <input class="slider" type="range" min="3" max="8" step="0.1" bind:value={sigma}
-              oninput={() => { /* live preview only */ }} onchange={applySigma} aria-label="sigma threshold" />
+              oninput={() => { /* live preview only */ }} onchange={applySigma} aria-label={tr('sigma threshold')} />
             <div class="scap caps">
-              AT {Number(sigma).toFixed(1)}σ, TODAY WOULD HAVE FIRED {fires} TIME{fires === 1 ? '' : 'S'}
-              <span class="dim">(NOW {firesNow})</span>
+              {tr('AT {sigma}σ, TODAY WOULD HAVE FIRED {fires} TIME{s}', { sigma: Number(sigma).toFixed(1), fires, s: fires === 1 ? '' : 'S' })}
+              <span class="dim">{tr('(NOW {firesNow})', { firesNow })}</span>
             </div>
             <div class="note caps">
-              DREAMSTATE REPORTS DIVERGENCE, NOT THREAT. IT CANNOT NAME WHAT HAPPENED.
+              {tr('DREAMSTATE REPORTS DIVERGENCE, NOT THREAT. IT CANNOT NAME WHAT HAPPENED.')}
             </div>
           </section>
         </div>

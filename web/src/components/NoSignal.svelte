@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   // Analog TV "no signal" static (item 7). Chunky grayscale noise + roll bars.
   import { onMount, onDestroy } from 'svelte'
   let { label = true }: { label?: boolean } = $props()
@@ -35,7 +36,7 @@
 
 <div class="ns">
   <canvas bind:this={cv} class="cv"></canvas>
-  {#if label}<span class="txt caps">NO SIGNAL</span>{/if}
+  {#if label}<span class="txt caps">{tr('NO SIGNAL')}</span>{/if}
 </div>
 
 <style>

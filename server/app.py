@@ -403,7 +403,7 @@ async def api_ai_query(payload: dict[str, str]) -> Any:
 @app.post("/api/stt")
 async def api_stt(request: Request) -> Any:
     """Offline speech-to-text for the Operator's voice input: the browser records the mic and POSTs
-    the audio bytes here; faster-whisper transcribes on-device. lang query param 'en'/'tr' or auto."""
+    the audio bytes here; faster-whisper transcribes on-device. lang query param (two-letter code) or auto."""
     if backend is None:
         return JSONResponse({"error": "backend down"}, status_code=503)
     from server import stt

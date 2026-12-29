@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Live object-of-interest tracking boxes over the POV.
   import { ooiTargets } from '../../lib/stores'
   const pc = (n: number) => `${(n * 100).toFixed(2)}%`
@@ -9,7 +10,7 @@
     <div class="ooi" class:lost={o.lost}
       style={`left:${pc(o.bbox[0])};top:${pc(o.bbox[1])};width:${pc(o.bbox[2])};height:${pc(o.bbox[3])}`}>
       <span class="cn a"></span><span class="cn b"></span><span class="cn c"></span><span class="cn d"></span>
-      <span class="lbl caps">◈ {o.name}{#if o.lost} · LOST{/if}</span>
+      <span class="lbl caps">◈ {o.name}{#if o.lost} {tr('· LOST')}{/if}</span>
     </div>
   {/each}
 </div>

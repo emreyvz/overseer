@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { tr, locale } from '../../lib/i18n'
+  import Rich from '../Rich.svelte'
+  import { trServer } from '../../lib/serverText'
   // GRAIN — the model itself, browsable.
   //
   // Left: which normality you are looking at (hour, class, and a compare mode). Centre: the
@@ -175,7 +178,7 @@
     sfx('click', { volume: 0.15 })
   }
 
-  const hhmm = (ts: number) => new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+  const hhmm = (ts: number) => new Date(ts).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   const rose = (c: GrainCellStat) => c.heading.map((v, i) => {
     const a = (i + 0.5) * (Math.PI * 2 / 16)
     const r = 6 + v * 46
@@ -203,36 +206,36 @@
   onDestroy(() => { cancelAnimationFrame(raf); window.removeEventListener('keydown', onkey, true) })
 </script>
 
-<div class="gs" role="dialog" aria-label="Grain">
+<div class="gs" role="dialog" aria-label={tr('Grain')}>
   <header class="top caps">
-    <span class="eyebrow">◈ GRAIN</span>
-    <span class="cnt">◉ {cam?.name ?? 'CAM —'}</span>
-    {#if st}<span class="cnt">{st.tracks.toLocaleString()} TRACKS · {st.days} DAY{st.days === 1 ? '' : 'S'}</span>{/if}
+    <span class="eyebrow">{tr('◈ GRAIN')}</span>
+    <span class="cnt">◉ {cam?.name ?? tr('CAM —')}</span>
+    {#if st}<span class="cnt">{tr('{tracks} TRACKS · {days} DAY{s}', { tracks: st.tracks.toLocaleString(locale), days: st.days, s: st.days === 1 ? '' : 'S' })}</span>{/if}
     <span class="spacer"></span>
     {#if st}
       <span class="chip caps" class:mature={st.mature}>
-        {st.mature ? 'READY TO JUDGE' : `STILL LEARNING · ${Math.round(st.maturity * 100)}%`}
+        {st.mature ? tr('READY TO JUDGE') : tr('STILL LEARNING · {maturity}%', { maturity: Math.round(st.maturity * 100) })}
         <Explain term="maturity" bare />
       </span>
     {/if}
-    <button class="ref caps" class:on={compare} onclick={toggleCompare}>⇄ COMPARE<span class="k">C</span></button>
-    <button class="ref caps" class:on={muteMode} onclick={() => (muteMode = !muteMode)}>◱ MUTE<span class="k">M</span></button>
-    <button class="ref caps" onclick={() => refreshGrain(true)}>↻ RESCAN</button>
-    <button class="x caps" onclick={onclose}>✕ CLOSE</button>
+    <button class="ref caps" class:on={compare} onclick={toggleCompare}>{tr('⇄ COMPARE')}<span class="k">C</span></button>
+    <button class="ref caps" class:on={muteMode} onclick={() => (muteMode = !muteMode)}>{tr('◱ MUTE')}<span class="k">M</span></button>
+    <button class="ref caps" onclick={() => refreshGrain(true)}>{tr('↻ RESCAN')}</button>
+    <button class="x caps" onclick={onclose}>{tr('✕ CLOSE')}</button>
   </header>
 
   <ScreenIntro
     what="How people normally move through here, and everyone today who did not."
-    hint="It learns the usual paths from months of traffic, then flags journeys that do not fit."
+    hint={tr('It learns the usual paths from months of traffic, then flags journeys that do not fit.')}
     look="The list on the right: today's rarest journeys. Click one to watch it replay." />
 
   {#if !st}
-    <div class="empty caps"><span class="pulse">READING THE GRAIN_</span></div>
+    <div class="empty caps"><span class="pulse">{tr('READING THE GRAIN_')}</span></div>
   {:else}
     <div class="body">
       <!-- LEFT: which normality are we looking at -->
       <aside class="cond">
-        <div class="ck caps">WHICH PART OF THE DAY <Explain term="time bucket" bare /></div>
+        <div class="ck caps">{tr('WHICH PART OF THE DAY')} <Explain term="time bucket" bare /></div>
         <div class="dial">
           <svg viewBox="0 0 120 120">
             {#each st.buckets as b, i}
@@ -248,9 +251,9 @@
             <text class="hubt" x="60" y="63">{st.buckets[grainBucket ?? st.bucket]}</text>
           </svg>
         </div>
-        <div class="hint caps">OR PRESS 1-6</div>
+        <div class="hint caps">{tr('OR PRESS 1-6')}</div>
 
-        <div class="ck caps">WHO IT IS WATCHING</div>
+        <div class="ck caps">{tr('WHO IT IS WATCHING')}</div>
         <div class="chips">
           {#each ['person', 'vehicle'] as c}
             <button class="tog caps" class:on={grainClass === c}
@@ -259,21 +262,20 @@
         </div>
 
         {#if compare}
-          <div class="ck caps">COMPARE WITH WHICH PART OF THE DAY</div>
+          <div class="ck caps">{tr('COMPARE WITH WHICH PART OF THE DAY')}</div>
           <div class="chips wrap">
             {#each st.buckets as b, i}
               <button class="tog caps sm" class:on={compareBucket === i}
                 onclick={() => { compareBucket = i; toggleCompare(); toggleCompare() }}>{b}</button>
             {/each}
           </div>
-          <div class="hint caps">RED STREAKS: PEOPLE WALK THAT WAY THEN, BUT NOT NOW</div>
+          <div class="hint caps">{tr('RED STREAKS: PEOPLE WALK THAT WAY THEN, BUT NOT NOW')}</div>
         {/if}
 
         {#if muteMode}
-          <div class="ck caps">IGNORE THESE PATCHES</div>
+          <div class="ck caps">{tr('IGNORE THESE PATCHES')}</div>
           <div class="hint caps">
-            CLICK PATCHES OF GROUND TO STOP JUDGING ANYONE STANDING THERE · {muted.length} MUTED.
-            USE THIS FOR THE DOORWAY WHERE STAFF ALWAYS WAIT.
+            {tr('CLICK PATCHES OF GROUND TO STOP JUDGING ANYONE STANDING THERE · {muted} MUTED. USE THIS FOR THE DOORWAY WHERE STAFF ALWAYS WAIT.', { muted: muted.length })}
           </div>
         {/if}
       </aside>
@@ -285,7 +287,7 @@
           onpointermove={onMove}
           onpointerleave={() => (hoverCell = null)}
           onpointerdown={onClick}>
-          {#if $activeCam}<LiveThumb id={$activeCam} fps={4} />{:else}<div class="nolive caps">NO FEED</div>{/if}
+          {#if $activeCam}<LiveThumb id={$activeCam} fps={4} />{:else}<div class="nolive caps">{tr('NO FEED')}</div>{/if}
           <canvas bind:this={cv} class="field"></canvas>
           {#if muteMode}
             <svg class="mutes" viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -318,31 +320,31 @@
               </svg>
             </div>
             <div class="ins">
-              <div class="ik caps">SPEED</div>
+              <div class="ik caps">{tr('SPEED')}</div>
               <div class="hist">
                 {#each inspect.speed as v}<span class="hb" style={`height:${Math.max(2, v * 130)}%`}></span>{/each}
               </div>
             </div>
             <div class="ins stats">
-              <div class="sk caps"><Explain term="observations" plain /><span class="sv">{inspect.n.toLocaleString()}</span></div>
+              <div class="sk caps"><Explain term="observations" plain /><span class="sv">{inspect.n.toLocaleString(locale)}</span></div>
               <div class="sk caps"><Explain term="decidedness" plain /><span class="sv">{Math.round(inspect.concentration * 100)}%</span></div>
-              <div class="sk caps">STATE
-                <span class="sv" class:un={!inspect.mature}>{inspect.mature ? 'LEARNED' : 'STILL LEARNING'}</span>
+              <div class="sk caps">{tr('STATE')}
+                <span class="sv" class:un={!inspect.mature}>{inspect.mature ? tr('LEARNED') : tr('STILL LEARNING')}</span>
               </div>
               {#if !inspect.mature}
-                <div class="unote caps">THE MODEL HAS NOT SEEN THIS SPOT ENOUGH TO JUDGE ANYONE IN IT.</div>
+                <div class="unote caps">{tr('THE MODEL HAS NOT SEEN THIS SPOT ENOUGH TO JUDGE ANYONE IN IT.')}</div>
               {/if}
             </div>
           {:else}
-            <div class="ihint caps">MOVE THE MOUSE OVER THE PICTURE TO INSPECT A SPOT · CLICK TO KEEP IT</div>
+            <div class="ihint caps">{tr('MOVE THE MOUSE OVER THE PICTURE TO INSPECT A SPOT · CLICK TO KEEP IT')}</div>
           {/if}
         </div>
       </main>
 
       <!-- RIGHT: the ledger -->
       <aside class="ledger">
-        <div class="qgrp caps"><span class="qd u"></span>NEEDS YOUR CALL<span class="qgn">{unjudged.length}</span></div>
-        <div class="qnote">Rarest first. The number is <Explain term="percentile" plain />.</div>
+        <div class="qgrp caps"><span class="qd u"></span>{tr('NEEDS YOUR CALL')}<span class="qgn">{unjudged.length}</span></div>
+        <div class="qnote">{tr('Rarest first. The number is')} <Explain term="percentile" plain />.</div>
         {#each unjudged as t (t.id)}
           <button class="qrow" class:on={selTrack === t.id} onclick={() => { selTrack = t.id; replay = 0 }}>
             <svg class="pthumb" viewBox="0 0 40 26" preserveAspectRatio="none">
@@ -350,13 +352,13 @@
             </svg>
             <span class="qmid">
               <span class="qttl">{t.det_id}</span>
-              <span class="qsub caps">{hhmm(t.start_ts)} · {t.state}</span>
+              <span class="qsub caps">{hhmm(t.start_ts)} · {trServer(t.state)}</span>
             </span>
             <span class="qp caps s-{t.state}">{t.percentile.toFixed(1)}</span>
           </button>
         {/each}
         {#if marked.length}
-          <div class="qgrp caps"><span class="qd m"></span>YOU ALREADY DECIDED<span class="qgn">{marked.length}</span></div>
+          <div class="qgrp caps"><span class="qd m"></span>{tr('YOU ALREADY DECIDED')}<span class="qgn">{marked.length}</span></div>
           {#each marked as t (t.id)}
             <button class="qrow off" class:on={selTrack === t.id} onclick={() => { selTrack = t.id; replay = 0 }}>
               <svg class="pthumb" viewBox="0 0 40 26" preserveAspectRatio="none">
@@ -364,7 +366,7 @@
               </svg>
               <span class="qmid">
                 <span class="qttl">{t.det_id}</span>
-                <span class="qsub caps">{t.verdict}</span>
+                <span class="qsub caps">{trServer(t.verdict)}</span>
               </span>
             </button>
           {/each}
@@ -372,7 +374,7 @@
         {#if !ledger.length}
           <div class="lempty caps">
             <div class="okring">✓</div>
-            EVERY TRACK TODAY WAS ORDINARY
+            {tr('EVERY TRACK TODAY WAS ORDINARY')}
           </div>
         {/if}
 
@@ -380,12 +382,12 @@
           <div class="seldetail">
             <div class="sk caps">{sel.det_id}</div>
             <p class="srank">
-              About <b>{sel.percentile.toFixed(0)} in 100</b> journeys through here looked like this one.
+              <Rich text={tr('About <b>{n} in 100</b> journeys through here looked like this one.', { n: sel.percentile.toFixed(0) })} />
               <Explain term="percentile" bare />
             </p>
-            {#if sel.why}<p class="swhy">{sel.why}</p>{/if}
-            {#if !sel.placed}<p class="swhy">This is an older record. Where it happened was not saved, so it cannot be replayed on the picture.</p>{/if}
-            <div class="fhead">WHAT MADE IT RARE</div>
+            {#if sel.why}<p class="swhy">{trServer(sel.why)}</p>{/if}
+            {#if !sel.placed}<p class="swhy">{tr('This is an older record. Where it happened was not saved, so it cannot be replayed on the picture.')}</p>{/if}
+            <div class="fhead">{tr('WHAT MADE IT RARE')}</div>
             <div class="facs">
               {#each Object.entries(sel.factors) as [k, v]}
                 <div class="fac">
@@ -398,8 +400,8 @@
             </div>
             {#if aiOn($aiStatus, 'insights')}{@render explainBlock($explain, explain.run, 'THIS JOURNEY')}{/if}
             <div class="sact">
-              <button class="ok caps" onclick={() => verdict(sel, 'ordinary')}>✓ ORDINARY<span class="k">⏎</span></button>
-              <button class="flag caps" onclick={() => verdict(sel, 'noteworthy')}>⚑ NOTEWORTHY<span class="k">N</span></button>
+              <button class="ok caps" onclick={() => verdict(sel, 'ordinary')}>{tr('✓ ORDINARY')}<span class="k">⏎</span></button>
+              <button class="flag caps" onclick={() => verdict(sel, 'noteworthy')}>{tr('⚑ NOTEWORTHY')}<span class="k">N</span></button>
             </div>
           </div>
         {/if}
@@ -408,11 +410,9 @@
 
     <footer class="foot caps">
       <span class="fl">
-        LEARNED FROM {st.tracks.toLocaleString()} JOURNEY{st.tracks === 1 ? '' : 'S'}
-        OVER {st.days} DAY{st.days === 1 ? '' : 'S'}
-        · {st.mature ? 'ENOUGH TO JUDGE' : 'NOT YET ENOUGH TO JUDGE ANYONE'}
+        {tr('LEARNED FROM {tracks} JOURNEY{s} OVER {days} DAY{s2} · {n}', { tracks: st.tracks.toLocaleString(locale), s: st.tracks === 1 ? '' : 'S', days: st.days, s2: st.days === 1 ? '' : 'S', n: st.mature ? tr('ENOUGH TO JUDGE') : tr('NOT YET ENOUGH TO JUDGE ANYONE') })}
       </span>
-      <span class="fr">MOVEMENT ONLY · NO APPEARANCE, IDENTITY OR DEMOGRAPHIC FEATURE IS USED</span>
+      <span class="fr">{tr('MOVEMENT ONLY · NO APPEARANCE, IDENTITY OR DEMOGRAPHIC FEATURE IS USED')}</span>
     </footer>
   {/if}
 </div>
@@ -450,7 +450,7 @@
      stay short without leaving the operator to guess what it is counting. */
   .qnote { font-size: 11px; color: var(--ink-ghost); line-height: 1.55; margin: 0 4px 8px; }
   .srank { font-size: 11px; color: var(--ink-dim); line-height: 1.6; margin: 4px 0 2px; }
-  .srank b { color: var(--ink); font-weight: 500; }
+  .srank :global(b) { color: var(--ink); font-weight: 500; }
   .fhead { font-size: 11px; color: var(--ink-ghost); letter-spacing: 0.18em; margin: 8px 0 2px; }
   .hint { font-size: 11px; color: var(--ink-ghost); letter-spacing: 0.12em; line-height: 1.6; margin-top: 6px; }
 

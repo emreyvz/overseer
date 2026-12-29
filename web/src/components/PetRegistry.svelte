@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   // Pet registry + find-my-pet (feature 2). Appearance-based visual re-identification.
   import { petRegistry, mode, forensicSeed, selectedDetection } from '../lib/stores'
   import { sfx } from '../lib/audio'
@@ -23,39 +24,39 @@
   }
 </script>
 
-<button class="scrim" aria-label="close" onpointerdown={() => petRegistry.set(false)}></button>
+<button class="scrim" aria-label={tr('close')} onpointerdown={() => petRegistry.set(false)}></button>
 <aside class="pr panel caps">
-  <header class="tab"><span>/// PET REGISTRY <span class="sub">· VISUAL RE-ID</span></span><button class="x" onclick={() => petRegistry.set(false)} aria-label="close">×</button></header>
+  <header class="tab"><span>{tr('/// PET REGISTRY')} <span class="sub">{tr('· VISUAL RE-ID')}</span></span><button class="x" onclick={() => petRegistry.set(false)} aria-label={tr('close')}>×</button></header>
 
   <div class="body">
     <div class="new">
-      <div class="cl">REGISTER PET</div>
-      <label>NAME<input bind:value={name} placeholder="e.g. LUNA" spellcheck="false" /></label>
-      <label>OWNER<input bind:value={owner} placeholder="OWNER / CASE" spellcheck="false" /></label>
+      <div class="cl">{tr('REGISTER PET')}</div>
+      <label>{tr('NAME')}<input bind:value={name} placeholder={tr('e.g. LUNA')} spellcheck="false" /></label>
+      <label>{tr('OWNER')}<input bind:value={owner} placeholder={tr('OWNER / CASE')} spellcheck="false" /></label>
       <div class="two">
-        <label>SPECIES
-          <select bind:value={species}><option value="dog">DOG</option><option value="cat">CAT</option><option value="bird">BIRD</option><option value="animal">OTHER</option></select>
+        <label>{tr('SPECIES')}
+          <select bind:value={species}><option value="dog">{tr('DOG')}</option><option value="cat">{tr('CAT')}</option><option value="bird">{tr('BIRD')}</option><option value="animal">{tr('OTHER')}</option></select>
         </label>
-        <label>COLOR<input bind:value={color} placeholder="BROWN" spellcheck="false" /></label>
+        <label>{tr('COLOR')}<input bind:value={color} placeholder={tr('BROWN')} spellcheck="false" /></label>
       </div>
-      {#if sel?.cls === 'animal'}<button class="use" onclick={useSelected}>USE SELECTED ANIMAL ({sel.id})</button>{/if}
-      <button class="create" onclick={add}>+ REGISTER PET</button>
+      {#if sel?.cls === 'animal'}<button class="use" onclick={useSelected}>{tr('USE SELECTED ANIMAL ({id})', { id: sel.id })}</button>{/if}
+      <button class="create" onclick={add}>{tr('+ REGISTER PET')}</button>
     </div>
 
     <div class="list">
-      <div class="cl">REGISTERED · {$pets.length}</div>
+      <div class="cl">{tr('REGISTERED · {pets}', { pets: $pets.length })}</div>
       {#each $pets as p}
         <div class="pet" class:lost={p.lost}>
           <div class="pline"><span class="pn">{p.name}</span><span class="pmeta">{p.species}{p.color ? ` · ${p.color}` : ''}{p.owner ? ` · ${p.owner}` : ''}</span></div>
           <div class="pact">
-            {#if p.lost}<span class="lostbadge">LOST</span>{/if}
-            <button class="mini" onclick={() => find(p.id, p.species, p.color)}>FIND ▸</button>
-            <button class="mini" onclick={() => { sfx('click'); setLost(p.id, !p.lost) }}>{p.lost ? 'FOUND' : 'MARK LOST'}</button>
-            <button class="mini del" onclick={() => { sfx('click'); removePet(p.id) }} aria-label="delete">×</button>
+            {#if p.lost}<span class="lostbadge">{tr('LOST')}</span>{/if}
+            <button class="mini" onclick={() => find(p.id, p.species, p.color)}>{tr('FIND ▸')}</button>
+            <button class="mini" onclick={() => { sfx('click'); setLost(p.id, !p.lost) }}>{p.lost ? tr('FOUND') : tr('MARK LOST')}</button>
+            <button class="mini del" onclick={() => { sfx('click'); removePet(p.id) }} aria-label={tr('delete')}>×</button>
           </div>
         </div>
       {/each}
-      {#if $pets.length === 0}<div class="mt">NO PETS · REGISTER ONE, THEN FIND ▸ SEARCHES ALL FEEDS</div>{/if}
+      {#if $pets.length === 0}<div class="mt">{tr('NO PETS · REGISTER ONE, THEN FIND ▸ SEARCHES ALL FEEDS')}</div>{/if}
     </div>
   </div>
 </aside>

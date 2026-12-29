@@ -1,5 +1,6 @@
 // OVERSEER — lightweight auto-anomaly (feature 6). Learns a rolling person-count
 // baseline (EMA) and flags deviations; also raises a weapon alert. Client-side.
+import { tr } from './i18n'
 import { get } from 'svelte/store'
 import { detections, activeCam, pushAlert } from './stores'
 
@@ -21,7 +22,7 @@ export function startAnomalyEngine() {
       lastActivity = now
       pushAlert({
         ts: now, severity: 'warning', type: 'ANOMALY · UNUSUAL ACTIVITY',
-        summary: `Crowd ${persons} vs baseline ${baseline.toFixed(1)}`,
+        summary: tr('Crowd {persons} vs baseline {baseline}', { persons, baseline: baseline.toFixed(1) }),
         cam: get(activeCam) ?? '', ack: false,
       })
     }

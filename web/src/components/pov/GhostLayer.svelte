@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Predictive ghosts: for every moving subject, translucent "ghosts" of where it will be in
   // ~1..2.6s are drawn on the live frame, plus a motion vector. When two subjects are predicted
   // to converge, a pulsing reticle marks the meeting point before it happens. Sits inside the
@@ -60,7 +61,7 @@
           <circle class="er" r="20" />
           <circle class="er d2" r="12" />
           <line x1="-16" y1="0" x2="16" y2="0" /><line x1="0" y1="-16" x2="0" y2="16" />
-          <text class="et" y="-26">PREDICTED ENCOUNTER · {e.t.toFixed(1)}s</text>
+          <text class="et" y="-26">{tr('PREDICTED ENCOUNTER · {t}s', { t: e.t.toFixed(1) })}</text>
         </g>
       {/each}
     </svg>

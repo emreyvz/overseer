@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Spatial 3D scene view (Feature 4). Lifts the camera's flat frame into a navigable point
   // cloud using monocular depth (Depth Anything V2, run backend-side). We back-project the
   // depth grid through a pinhole model, colour each point from the RGB frame, and drop a marker
@@ -33,16 +34,16 @@
   let previewCv = $state<HTMLCanvasElement | null>(null)
   let mapCv = $state<HTMLCanvasElement | null>(null)   // top-down mini-map canvas
   const PHASE_LABEL: Record<string, string> = {
-    capture: 'ACQUIRING FRAME', depth: 'ESTIMATING DEPTH FIELD', lift: 'LIFTING TO 3D',
+    capture: tr('ACQUIRING FRAME'), depth: tr('ESTIMATING DEPTH FIELD'), lift: tr('LIFTING TO 3D'),
   }
   const PHASE_STEP: Record<string, number> = { capture: 1, depth: 2, lift: 3 }
 
   const REASON_TEXT: Record<string, string> = {
-    no_frame: "No live frame on this camera yet. Open it in the live view, then try again.",
-    depth_unavailable: "Depth model isn't available. Install dependencies with  uv sync  and restart the backend.",
-    no_source: 'That camera no longer exists.',
-    disabled: 'Spatial view is disabled in the configuration (spatial.enabled).',
-    backend_down: 'The backend is not reachable.',
+    no_frame: tr('No live frame on this camera yet. Open it in the live view, then try again.'),
+    depth_unavailable: tr('Depth model isn\'t available. Install dependencies with  uv sync  and restart the backend.'),
+    no_source: tr('That camera no longer exists.'),
+    disabled: tr('Spatial view is disabled in the configuration (spatial.enabled).'),
+    backend_down: tr('The backend is not reachable.'),
   }
   let entityCount = $state(0)
   let auto = $state(false)
@@ -235,7 +236,7 @@
     let res: Awaited<ReturnType<typeof api.spatial>> | null = null
     try { res = await api.spatial(cam, 384) } catch { res = null }
     if (!res || !res.scene) {
-      reason = REASON_TEXT[res?.reason ?? ''] ?? 'The spatial view is unavailable right now.'
+      reason = REASON_TEXT[res?.reason ?? ''] ?? tr('The spatial view is unavailable right now.')
       loading = false; unavailable = true; phase = ''; return
     }
     camName = res.scene.cam
@@ -265,7 +266,7 @@
     const { w, h, image, depth } = d
     const bytes = Uint8Array.from(atob(depth), (c) => c.charCodeAt(0))
     const disp = new Float32Array(bytes.buffer)
-    const img = new Image(); img.src = 'data:image/jpeg;base64,' + image; await img.decode()
+    const img = new Image(); img.src = `data:image/jpeg;base64,${image}`; await img.decode()
     phase = 'depth'
     await tick()
     const cv = previewCv
@@ -558,7 +559,7 @@
     // full-res texture: a crisp copy of the frame UV-mapped onto the (coarse) mesh
     if (fgTex) { fgTex.dispose(); fgTex = null }
     if (d.tex_image) {
-      const timg = new Image(); timg.src = 'data:image/jpeg;base64,' + d.tex_image
+      const timg = new Image(); timg.src = `data:image/jpeg;base64,${d.tex_image}`
       try { await timg.decode() } catch { /* fall back to vertex colour */ }
       fgTex = new THREE.Texture(timg); fgTex.colorSpace = THREE.SRGBColorSpace
       fgTex.minFilter = THREE.LinearMipmapLinearFilter; fgTex.magFilter = THREE.LinearFilter
@@ -726,7 +727,7 @@
   async function decodeLayer(image: string, depth: string, w: number, h: number) {
     const bytes = Uint8Array.from(atob(depth), (c) => c.charCodeAt(0))
     const disp = new Float32Array(bytes.buffer)
-    const img = new Image(); img.src = 'data:image/jpeg;base64,' + image; await img.decode()
+    const img = new Image(); img.src = `data:image/jpeg;base64,${image}`; await img.decode()
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h
     const ctx = cv.getContext('2d')!; ctx.drawImage(img, 0, 0, w, h)
     return { disp, rgba: ctx.getImageData(0, 0, w, h).data }
@@ -862,7 +863,7 @@
     g.beginPath(); g.arc(28, ch / 2, 9, 0, Math.PI * 2); g.fill()
     g.strokeStyle = color; g.lineWidth = 2
     g.beginPath(); g.arc(28, ch / 2, 16, 0, Math.PI * 2); g.stroke()
-    g.font = '600 26px "JetBrains Mono", monospace'
+    g.font = tr('600 26px "JetBrains Mono", monospace')
     g.fillStyle = '#eaf2f6'
     g.textBaseline = 'middle'
     g.fillText(text.slice(0, 14), 50, ch / 2)
@@ -1013,7 +1014,7 @@
     const fgDisp = bilateralDisp(despike(fillDepth(fg.disp, keep, w, h), keep, w, h), fg.rgba, keep, w, h, 3, 0.09, 0.04, 2)
     let tex: THREE.Texture | null = null
     if (d.tex_image) {
-      const timg = new Image(); timg.src = 'data:image/jpeg;base64,' + d.tex_image
+      const timg = new Image(); timg.src = `data:image/jpeg;base64,${d.tex_image}`
       try { await timg.decode() } catch { /* vertex-colour fallback */ }
       tex = new THREE.Texture(timg); tex.colorSpace = THREE.SRGBColorSpace
       tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true
@@ -1113,21 +1114,21 @@
   })
 </script>
 
-<div class="sv" role="dialog" aria-label="Spatial 3D scene">
+<div class="sv" role="dialog" aria-label={tr('Spatial 3D scene')}>
   <header class="top caps">
-    <span class="eyebrow">⛶ SPATIAL RECONSTRUCTION</span>
+    <span class="eyebrow">{tr('⛶ SPATIAL RECONSTRUCTION')}</span>
     <span class="camn">{camName || '—'}</span>
-    <span class="mode">MONOCULAR DEPTH · 3D</span>
+    <span class="mode">{tr('MONOCULAR DEPTH · 3D')}</span>
     <span class="spacer"></span>
-    {#if entityCount}<span class="ec caps">◈ {entityCount} ENTIT{entityCount === 1 ? 'Y' : 'IES'}</span>{/if}
-    {#if fogOn && $coverage}<span class="ec caps fogc">⛨ {Math.round($coverage.percent)}% SEEN · {fogVolumes} VOLUME{fogVolumes === 1 ? '' : 'S'}</span>{/if}
+    {#if entityCount}<span class="ec caps">{entityCount === 1 ? tr('◈ 1 ENTITY') : tr('◈ {n} ENTITIES', { n: entityCount })}</span>{/if}
+    {#if fogOn && $coverage}<span class="ec caps fogc">{tr('⛨ {percent}% SEEN · {fogVolumes} VOLUME{s}', { percent: Math.round($coverage.percent), fogVolumes, s: fogVolumes === 1 ? '' : 'S' })}</span>{/if}
     <button class="ref caps" class:on={fogOn} onclick={toggleFog}
-      title="Render the volumes of space this camera cannot see">⛨ FOG</button>
-    <button class="ref caps" class:on={measure} onclick={toggleMeasure}>⟺ MEASURE</button>
-    <button class="ref caps" class:on={reel} onclick={reel ? exitReel : startReel} title="capture a few seconds of 3D and replay it like a video you can fly through">◆ HOLOREEL</button>
-    <button class="ref caps" class:on={auto} onclick={toggleAuto}>{auto ? '● LIVE' : '○ LIVE'}</button>
-    <button class="ref caps" onclick={() => loadScene(true)}>↻ RECAPTURE</button>
-    <button class="x caps" onclick={onclose}>✕ CLOSE</button>
+      title={tr('Render the volumes of space this camera cannot see')}>{tr('⛨ FOG')}</button>
+    <button class="ref caps" class:on={measure} onclick={toggleMeasure}>{tr('⟺ MEASURE')}</button>
+    <button class="ref caps" class:on={reel} onclick={reel ? exitReel : startReel} title={tr('capture a few seconds of 3D and replay it like a video you can fly through')}>{tr('◆ HOLOREEL')}</button>
+    <button class="ref caps" class:on={auto} onclick={toggleAuto}>{auto ? tr('● LIVE') : tr('○ LIVE')}</button>
+    <button class="ref caps" onclick={() => loadScene(true)}>{tr('↻ RECAPTURE')}</button>
+    <button class="x caps" onclick={onclose}>{tr('✕ CLOSE')}</button>
   </header>
 
   <div class="stage" bind:this={host}></div>
@@ -1146,37 +1147,37 @@
             </span>
           {/each}
         </div>
-        <div class="pl caps"><span class="pulse">{PHASE_LABEL[phase] || 'RECONSTRUCTING'}_</span></div>
+        <div class="pl caps"><span class="pulse">{PHASE_LABEL[phase] || tr('RECONSTRUCTING')}_</span></div>
       </div>
     </div>
   {:else if unavailable}
     <div class="veil caps">
-      <div class="uahead">SPATIAL VIEW UNAVAILABLE</div>
+      <div class="uahead">{tr('SPATIAL VIEW UNAVAILABLE')}</div>
       <div class="uasub">{reason}</div>
-      <button class="ref caps" onclick={() => loadScene(true)}>↻ RETRY</button>
+      <button class="ref caps" onclick={() => loadScene(true)}>{tr('↻ RETRY')}</button>
     </div>
   {:else}
     <div class="minimap">
-      <span class="mmlabel caps">◹ TOP-DOWN</span>
+      <span class="mmlabel caps">{tr('◹ TOP-DOWN')}</span>
       <canvas bind:this={mapCv} width="184" height="150"></canvas>
     </div>
     {#if reel}
       <div class="reelbar caps">
         {#if reelCapturing}
-          <span class="rlrec">◆ CAPTURING SCENE · {REEL_N} FRAMES OVER A FEW SECONDS…</span>
+          <span class="rlrec">{tr('◆ CAPTURING SCENE · {REEL_N} FRAMES OVER A FEW SECONDS…', { REEL_N })}</span>
         {:else if reelRec}
-          <span class="rlrec">◆ BUILDING 3D REEL · {reelBuilt}/{REEL_N}</span>
+          <span class="rlrec">{tr('◆ BUILDING 3D REEL · {reelBuilt}/{REEL_N}', { reelBuilt, REEL_N })}</span>
         {:else}
           <button class="cplay" onclick={reelToggle} aria-label={reelPlaying ? 'pause' : 'play'}>{reelPlaying ? '❚❚' : '▶'}</button>
           <input class="cscrub" type="range" min="0" max={Math.max(0, reelCount - 1)} step="1" bind:value={reelIdx} oninput={reelOnSeek} />
           <span class="ctime">{reelCount ? reelIdx + 1 : 0}/{reelCount}</span>
-          <span class="cspan">◆ 3D REEL · DRAG TO ORBIT WHILE IT PLAYS · HOLOREEL TO EXIT</span>
+          <span class="cspan">{tr('◆ 3D REEL · DRAG TO ORBIT WHILE IT PLAYS · HOLOREEL TO EXIT')}</span>
         {/if}
       </div>
     {:else if measure}
-      <div class="hint caps meas">⟺ MEASURE · CLICK TWO POINTS ON THE SURFACE{#if measureDist !== null} · <b>{measureDist.toFixed(2)} UNITS</b>{/if}</div>
+      <div class="hint caps meas">{tr('⟺ MEASURE · CLICK TWO POINTS ON THE SURFACE')}{#if measureDist !== null} · <b>{tr('{measureDist} UNITS', { measureDist: measureDist.toFixed(2) })}</b>{/if}</div>
     {:else}
-      <div class="hint caps">DRAG TO ORBIT · SCROLL TO ZOOM · RIGHT-DRAG TO PAN</div>
+      <div class="hint caps">{tr('DRAG TO ORBIT · SCROLL TO ZOOM · RIGHT-DRAG TO PAN')}</div>
     {/if}
   {/if}
 </div>

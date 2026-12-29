@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // The way IN to the perception suite.
   //
   // These five engines previously had no visible entry point at all: a checkbox buried in the
@@ -26,11 +27,11 @@
   }
 </script>
 
-<div class="pp panel" role="dialog" aria-label="Perception">
+<div class="pp panel" role="dialog" aria-label={tr('Perception')}>
   <header class="ph caps">
-    <span class="eyebrow">◈ PERCEPTION</span>
-    <span class="sub">WHAT THIS CAMERA CAN WORK OUT ON ITS OWN</span>
-    <button class="x" onclick={() => perceptionPanel.set(false)} aria-label="close">✕</button>
+    <span class="eyebrow">{tr('◈ PERCEPTION')}</span>
+    <span class="sub">{tr('WHAT THIS CAMERA CAN WORK OUT ON ITS OWN')}</span>
+    <button class="x" onclick={() => perceptionPanel.set(false)} aria-label={tr('close')}>✕</button>
   </header>
 
   <div class="list">
@@ -40,7 +41,7 @@
         <div class="top">
           {#if f.key}
             <button class="sw" class:lit={isOn(f.key)} onclick={() => flip(f.key)}
-              aria-label={`toggle ${f.name}`} title={isOn(f.key) ? 'Switch off' : 'Switch on'}>
+              aria-label={tr('toggle {name}', { name: f.name })} title={isOn(f.key) ? tr('Switch off') : tr('Switch on')}>
               <span class="dot"></span>
             </button>
           {:else}
@@ -54,7 +55,7 @@
         <div class="detail">
           <p class="what">{f.what}</p>
           <p class="note">{r.note}</p>
-          <p class="next">Next · {f.next}</p>
+          <p class="next">{tr('Next · {next}', { next: f.next })}</p>
         </div>
 
         <button class="go caps" onclick={() => open(f)}>{f.openLabel()}<span class="arw">▸</span></button>
@@ -63,7 +64,7 @@
   </div>
 
   <footer class="pf">
-    Each of these costs analysis speed, so run the ones you are actually looking at.
+    {tr('Each of these costs analysis speed, so run the ones you are actually looking at.')}
   </footer>
 </div>
 

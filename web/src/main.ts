@@ -13,7 +13,11 @@ import './styles/tokens.css'
 import './styles/global.css'
 
 import { mount } from 'svelte'
-import App from './App.svelte'
+import { loadLanguage } from './lib/i18n'
+
+// The dictionary first: components and libraries translate constants while they are imported.
+await loadLanguage()
+const { default: App } = await import('./App.svelte')
 
 const app = mount(App, {
   target: document.getElementById('app')!,

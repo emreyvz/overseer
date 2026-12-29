@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   // Exit animation (item 16): mirrors boot in reverse, then quits.
   import { onMount, onDestroy } from 'svelte'
   import { quitApp } from '../lib/system'
@@ -30,7 +31,7 @@
         {#if line > i}<div class="ln" class:cur={i === line - 1 && line < 3}>{l}</div>{/if}
       {/each}
     </div>
-    {#if phase >= 1}<div class="offline caps">SYSTEM OFFLINE</div>{/if}
+    {#if phase >= 1}<div class="offline caps">{tr('SYSTEM OFFLINE')}</div>{/if}
   {/if}
   <div class="scanbar"></div>
 </div>

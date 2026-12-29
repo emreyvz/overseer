@@ -1,7 +1,19 @@
 // Version history (newest first). Each release renders as an expandable entry.
 module.exports = {
   releases: [
-    { version: "0.12.15", codename: "Fourth Dimension", date: "2026-08-04", tag: "latest",
+    { version: "0.13.0", codename: "Second Sight", date: "2026-12-30", tag: "latest",
+      changes: [
+        { type: "added", text: "Twelve interface languages: English, Turkish, Spanish, Brazilian Portuguese, French, German, Russian, Simplified Chinese, Japanese, Korean, Arabic and Hindi. The app starts in your system's language, and one choice also sets the operator's voice and the language the AI writes in." },
+        { type: "added", text: "Fog of war: see the ground a camera cannot really observe, with the reason for every blind spot and what would fix it." },
+        { type: "added", text: "Dreamstate: the camera learns what a place normally looks like at each time of day and marks what departs from it." },
+        { type: "added", text: "Grain: learns how people normally move through a place and surfaces the journeys that do not fit, from movement alone." },
+        { type: "added", text: "Eardrum: reads vibration from sub-pixel movement, with a baseline to compare against." },
+        { type: "added", text: "Bedrock: query the past like a database, on a timeline, and rewind to what the system knew at any moment." },
+        { type: "added", text: "An agentic AI Operator that works step by step, looks at results before going on, remembers the conversation and asks before anything that is hard to undo." },
+        { type: "added", text: "AI alert verification and an AI center: a second opinion on alerts, incident grouping, shift briefings, case reports and questions over the whole record. Optional, with a switch for every function and hourly limits." },
+        { type: "fixed", text: "The assistant works with current Claude models, retention cleanup now also covers snapshots and clips, and Eardrum no longer shows phantom peaks." },
+      ] },
+    { version: "0.12.15", codename: "Fourth Dimension", date: "2026-08-04", tag: "",
       changes: [
         { type: "added", text: "A fresh install now opens with four live public demo cameras spread across the map instead of a single one: Street in Stavanger, Airport at Prescott in Arizona, Hotel in Sofia and Dock on Cape Cod. Each is placed near where the camera actually is, so the map, the camera switcher and the multi-camera views all have something real to show on the first run. Your own camera list is never touched." },
         { type: "changed", text: "The macOS installer is no longer published. Without Apple notarization, Gatekeeper greets every downloaded build with \"'Overseer' is damaged and can't be opened\", which looks like a broken file rather than the policy block it is. Mac users now build the app locally in one command, where that block does not apply at all; macOS remains fully supported, only the prebuilt download is gone. Windows and Linux installers are unchanged." },

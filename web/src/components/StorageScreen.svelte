@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from '../lib/i18n'
   // Recording & storage management (feature 23).
   import { onMount } from 'svelte'
   import { storageScreen, system, flashBanner } from '../lib/stores'
@@ -14,61 +15,61 @@
   let pLoading = $state(true)
   async function refresh() { try { data = await api.storage(); recs = await api.recordings() } catch { offline = true } }
   onMount(refresh)
-  const d = (ms: number) => (ms ? new Date(ms).toLocaleString('en-GB') : '—')
+  const d = (ms: number) => (ms ? new Date(ms).toLocaleString(locale) : '—')
 
   async function delRec(id: number) { sfx('click'); recs = recs.filter((r) => r.id !== id); try { await api.deleteRecording(id) } catch {} await refresh() }
   async function cleanup(what: 'snapshots' | 'clips' | 'recordings', label: string) {
     if (busy) return
     busy = true; sfx('sonar')
     if (what === 'recordings') recs = []          // clear the list immediately
-    try { const r = await api.storageCleanup(what); flashBanner(`CLEARED ${r.removed} ${label}`, false, 1500) } catch { flashBanner('CLEANUP FAILED', true, 1400) }
+    try { const r = await api.storageCleanup(what); flashBanner(tr('CLEARED {removed} {label}', { removed: r.removed, label }), false, 1500) } catch { flashBanner(tr('CLEANUP FAILED'), true, 1400) }
     await refresh(); busy = false
   }
   function openPlay(url: string) { pLoading = true; play = url }
 </script>
 
-<button class="scrim" aria-label="close" onpointerdown={() => storageScreen.set(false)}></button>
+<button class="scrim" aria-label={tr('close')} onpointerdown={() => storageScreen.set(false)}></button>
 <aside class="st panel caps">
-  <header class="tab"><span>/// STORAGE {#if offline}<span class="off">· OFFLINE</span>{/if}</span><button class="x" onclick={() => storageScreen.set(false)} aria-label="close">×</button></header>
+  <header class="tab"><span>{tr('/// STORAGE')} {#if offline}<span class="off">{tr('· OFFLINE')}</span>{/if}</span><button class="x" onclick={() => storageScreen.set(false)} aria-label={tr('close')}>×</button></header>
   <div class="stats">
-    <div class="stat"><span class="v">{data.sizeGB.toFixed(2)}</span><span class="l">GB USED</span></div>
-    <div class="stat"><span class="v">{data.recordings}</span><span class="l">RECORDINGS</span></div>
-    <div class="stat"><span class="v">{data.clips ?? 0}</span><span class="l">ALERT CLIPS</span></div>
-    <div class="stat"><span class="v">{data.snapshots ?? 0}</span><span class="l">SNAPSHOTS</span></div>
+    <div class="stat"><span class="v">{data.sizeGB.toFixed(2)}</span><span class="l">{tr('GB USED')}</span></div>
+    <div class="stat"><span class="v">{data.recordings}</span><span class="l">{tr('RECORDINGS')}</span></div>
+    <div class="stat"><span class="v">{data.clips ?? 0}</span><span class="l">{tr('ALERT CLIPS')}</span></div>
+    <div class="stat"><span class="v">{data.snapshots ?? 0}</span><span class="l">{tr('SNAPSHOTS')}</span></div>
   </div>
-  <div class="ph">RECORDINGS · REPLAY · OLDEST {d(data.oldest)}</div>
+  <div class="ph">{tr('RECORDINGS · REPLAY · OLDEST {oldest}', { oldest: d(data.oldest) })}</div>
   <div class="list">
     {#each recs as r}
       <div class="row rec" class:playable={r.url}>
         <button class="rplay" onclick={() => { if (r.url) openPlay(API + r.url) }}>
-          <span class="k">{r.kind} · {r.mode}{#if r.url}<span class="pl"> ▶</span>{/if}</span><span class="t">{d(r.start)}</span><span class="s">{r.sizeMB} MB</span>
+          <span class="k">{r.kind} · {r.mode}{#if r.url}<span class="pl"> ▶</span>{/if}</span><span class="t">{d(r.start)}</span><span class="s">{tr('{sizeMB} MB', { sizeMB: r.sizeMB })}</span>
         </button>
-        <button class="del" onclick={() => delRec(r.id)} aria-label="delete" title="delete">✕</button>
+        <button class="del" onclick={() => delRec(r.id)} aria-label={tr('delete')} title={tr('delete')}>✕</button>
       </div>
     {/each}
-    {#if recs.length === 0}<div class="mt">NO RECORDINGS YET · ALERT CLIPS AND SNAPSHOTS APPEAR HERE</div>{/if}
+    {#if recs.length === 0}<div class="mt">{tr('NO RECORDINGS YET · ALERT CLIPS AND SNAPSHOTS APPEAR HERE')}</div>{/if}
   </div>
 
   <div class="cleanup">
-    <div class="cl-h">◈ FREE UP SPACE · SAFE TO CLEAR</div>
+    <div class="cl-h">{tr('◈ FREE UP SPACE · SAFE TO CLEAR')}</div>
     <div class="cl-btns">
-      <button class="cl" disabled={busy} onclick={() => cleanup('snapshots', 'SNAPSHOTS')}>CLEAR SNAPSHOTS</button>
-      <button class="cl" disabled={busy} onclick={() => cleanup('clips', 'CLIPS')}>CLEAR CLIPS</button>
-      <button class="cl warn" disabled={busy} onclick={() => cleanup('recordings', 'RECORDINGS')}>CLEAR ALL RECORDINGS</button>
+      <button class="cl" disabled={busy} onclick={() => cleanup('snapshots', 'SNAPSHOTS')}>{tr('CLEAR SNAPSHOTS')}</button>
+      <button class="cl" disabled={busy} onclick={() => cleanup('clips', 'CLIPS')}>{tr('CLEAR CLIPS')}</button>
+      <button class="cl warn" disabled={busy} onclick={() => cleanup('recordings', 'RECORDINGS')}>{tr('CLEAR ALL RECORDINGS')}</button>
     </div>
   </div>
 </aside>
 
 {#if play}
-  <button class="player" aria-label="close" onpointerdown={() => (play = null)}>
+  <button class="player" aria-label={tr('close')} onpointerdown={() => (play = null)}>
     <div class="pstage" onpointerdown={(e) => e.stopPropagation()} role="presentation">
       <!-- svelte-ignore a11y_media_has_caption -->
       <video src={play} controls autoplay class:ready={!pLoading} oncanplay={() => (pLoading = false)}></video>
       {#if pLoading}
-        <div class="pload"><div class="pspin"></div><div class="pmsg caps">LOADING RECORDING<span class="pdot"></span></div></div>
+        <div class="pload"><div class="pspin"></div><div class="pmsg caps">{tr('LOADING RECORDING')}<span class="pdot"></span></div></div>
       {/if}
     </div>
-    <span class="plx caps">◈ REPLAY · CLICK OUTSIDE TO CLOSE</span>
+    <span class="plx caps">{tr('◈ REPLAY · CLICK OUTSIDE TO CLOSE')}</span>
   </button>
 {/if}
 

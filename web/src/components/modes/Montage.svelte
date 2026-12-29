@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Synchronized multi-camera live view (feature 9). Click a feed to observe it.
   import { cameras, activeCam, mode, alerts, triggerGlitch } from '../../lib/stores'
   import { sfx } from '../../lib/audio'
@@ -17,18 +18,18 @@
 </script>
 
 <section class="montage">
-  <div class="hdr caps"><span class="hot">▽ ///</span> LIVE WALL · {$cameras.length} FEEDS <span class="hint">ALL FEEDS AT ONCE &nbsp;·&nbsp; CLICK · OBSERVE &nbsp;·&nbsp; ESC · POV</span></div>
+  <div class="hdr caps"><span class="hot">▽ ///</span> {tr('LIVE WALL · {cameras} FEEDS', { cameras: $cameras.length })} <span class="hint">{tr('ALL FEEDS AT ONCE · CLICK · OBSERVE · ESC · POV')}</span></div>
 
-  {#if crit}<div class="banner caps">ACTIVE THREAT · {crit.type}</div>{/if}
+  {#if crit}<div class="banner caps">{tr('ACTIVE THREAT · {type}', { type: crit.type })}</div>{/if}
 
   <div class="grid">
     {#each $cameras as c (c.id)}
       <button class="cell" class:active={c.id === $activeCam} onclick={() => observe(c)}>
-        <div class="feed"><LiveThumb id={c.id} fps={4} download={c.download} /><span class="livedot caps">● LIVE</span></div>
-        <div class="meta caps"><span class="nm">/// {c.name}</span><span class="id">CAM {c.id}</span></div>
+        <div class="feed"><LiveThumb id={c.id} fps={4} download={c.download} /><span class="livedot caps">{tr('● LIVE')}</span></div>
+        <div class="meta caps"><span class="nm">/// {c.name}</span><span class="id">{tr('CAM {id}', { id: c.id })}</span></div>
       </button>
     {/each}
-    {#if $cameras.length === 0}<div class="empty caps">NO FEEDS</div>{/if}
+    {#if $cameras.length === 0}<div class="empty caps">{tr('NO FEEDS')}</div>{/if}
   </div>
 </section>
 

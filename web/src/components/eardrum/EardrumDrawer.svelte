@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
+  import { trServer } from '../../lib/serverText'
   // EARDRUM — the analysis drawer.
   //
   // Deliberately a drawer and not a full screen: the operator has to keep watching the feed
@@ -196,55 +198,53 @@
 
 <div class="ed panel">
   <header class="top caps">
-    <span class="eyebrow">◈ EARDRUM</span>
-    <span class="cnt">◉ {cam?.name ?? 'CAM —'}</span>
-    <span class="cnt">{list.length} PROBE{list.length === 1 ? '' : 'S'}</span>
+    <span class="eyebrow">{tr('◈ EARDRUM')}</span>
+    <span class="cnt">◉ {cam?.name ?? tr('CAM —')}</span>
+    <span class="cnt">{tr('{list} PROBE{s}', { list: list.length, s: list.length === 1 ? '' : 'S' })}</span>
     {#if !refProbe && list.length}
       <span class="warnchip caps">
-        NO <Explain term="reference probe" plain /> YET · EVERY READING STILL INCLUDES THE CAMERA'S OWN SHAKE
+        {tr('NO')} <Explain term="reference probe" plain /> {tr('YET · EVERY READING STILL INCLUDES THE CAMERA\'S OWN SHAKE')}
       </span>
     {/if}
     {#if saturated}
-      <span class="warnchip caps hot">CAMERA IS MOVING · MEASUREMENT SUSPENDED</span>
+      <span class="warnchip caps hot">{tr('CAMERA IS MOVING · MEASUREMENT SUSPENDED')}</span>
     {/if}
     <span class="spacer"></span>
     <!-- "Why would I set a baseline?" was the first thing an operator asked, so the button says
          it. It is also disabled with a stated reason rather than silently. -->
     <button class="tb caps" onmousedown={startHold} onmouseup={endHold} onmouseleave={endHold}
       disabled={busy || !sel || !enoughSignal}
-      title={!sel ? 'Select a probe first'
-        : !enoughSignal ? 'Listen for a few more seconds first'
-        : 'Freeze how this surface behaves TODAY, while it is healthy. Every later reading is '
-          + 'compared against it, so a machine that slowly drifts out of true shows up as a peak '
-          + 'that moved.'}>
+      title={!sel ? tr('Select a probe first')
+        : !enoughSignal ? tr('Listen for a few more seconds first')
+        : tr('Freeze how this surface behaves TODAY, while it is healthy. Every later reading is compared against it, so a machine that slowly drifts out of true shows up as a peak that moved.')}>
       <span class="hfill" style={`width:${(baseHeld / 800) * 100}%`}></span>
-      <span class="ht">⊕ {sel?.baseline ? 'REPLACE BASELINE' : 'SET BASELINE'}</span>
+      <span class="ht">⊕ {sel?.baseline ? tr('REPLACE BASELINE') : tr('SET BASELINE')}</span>
     </button>
     <span class="why caps">
-      {#if !sel}SELECT A PROBE
-      {:else if !enoughSignal}LISTENING_
-      {:else if sel.baseline}COMPARING AGAINST THE HEALTHY READING YOU SAVED
-      {:else}SAVE HOW IT SOUNDS WHILE HEALTHY, SO DRIFT SHOWS UP LATER
+      {#if !sel}{tr('SELECT A PROBE')}
+      {:else if !enoughSignal}{tr('LISTENING_')}
+      {:else if sel.baseline}{tr('COMPARING AGAINST THE HEALTHY READING YOU SAVED')}
+      {:else}{tr('SAVE HOW IT SOUNDS WHILE HEALTHY, SO DRIFT SHOWS UP LATER')}
       {/if}
     </span>
     <button class="tb caps" class:on={modalOpen} onclick={runModal}
       disabled={list.filter((p) => p.kind !== 'ref').length < 3}
-      title="Needs three probes on the same structure">◈ MODAL ANALYSIS</button>
-    <button class="tb caps" onclick={() => listenPlacing.set(true)}>+ ADD PROBE</button>
+      title={tr('Needs three probes on the same structure')}>{tr('◈ MODAL ANALYSIS')}</button>
+    <button class="tb caps" onclick={() => listenPlacing.set(true)}>{tr('+ ADD PROBE')}</button>
     <button class="x caps" onclick={onclose}>✕</button>
   </header>
 
   <ScreenIntro
     what="A camera with no microphone, telling you a machine is running rough."
-    hint="It measures how much a surface trembles, from movements far smaller than one pixel."
+    hint={tr('It measures how much a surface trembles, from movements far smaller than one pixel.')}
     look="Pick a probe below. The chart on the right is what that surface is doing." />
 
   {#if !list.length}
     <div class="empty caps">
       <div class="rings"><span></span><span></span><span></span></div>
-      <div>NOTHING IS LISTENING</div>
-      <div class="sub">PLACE A PROBE ON A TEXTURED, RIGID SURFACE IN THE FEED.</div>
-      <button class="go caps" onclick={() => listenPlacing.set(true)}>◈ PLACE PROBES</button>
+      <div>{tr('NOTHING IS LISTENING')}</div>
+      <div class="sub">{tr('PLACE A PROBE ON A TEXTURED, RIGID SURFACE IN THE FEED.')}</div>
+      <button class="go caps" onclick={() => listenPlacing.set(true)}>{tr('◈ PLACE PROBES')}</button>
     </div>
   {:else}
     <div class="body">
@@ -255,7 +255,7 @@
             onclick={() => (selId = p.id)}>
             <span class="pmid">
               <span class="pn">{p.kind === 'ref' ? '⚓ ' : ''}{p.name}</span>
-              <span class="psub caps">{f ? `${f.db >= 0 ? '▲' : '▼'} ${Math.abs(f.db).toFixed(1)} dB` : '—'}</span>
+              <span class="psub caps">{f ? tr('{n} {db} dB', { n: f.db >= 0 ? '▲' : '▼', db: Math.abs(f.db).toFixed(1) }) : '—'}</span>
             </span>
             <span class="spark">
               {#each columns(p.id).slice(-24) as col, i}
@@ -264,17 +264,17 @@
             </span>
           </button>
         {/each}
-        <button class="prow add caps" onclick={() => listenPlacing.set(true)}>+ ADD PROBE</button>
+        <button class="prow add caps" onclick={() => listenPlacing.set(true)}>{tr('+ ADD PROBE')}</button>
       </aside>
 
       <main class="centre">
         {#if modalOpen}
           <div class="modal">
             {#if modal === null}
-              <div class="mid caps"><span class="pulse">DECOMPOSING_</span></div>
+              <div class="mid caps"><span class="pulse">{tr('DECOMPOSING_')}</span></div>
             {:else if !modal.length}
               <div class="mid caps">
-                <Explain term="modal analysis" plain /> NEEDS THREE PROBES ON THE SAME STRUCTURE
+                <Explain term="modal analysis" plain /> {tr('NEEDS THREE PROBES ON THE SAME STRUCTURE')}
               </div>
             {:else}
               {@const m = modal[0]}
@@ -289,9 +289,9 @@
               </svg>
               <div class="mlist caps">
                 {#each modal as m, i}
-                  <span class="mrow">MODE {i + 1} · {m.hz.toFixed(2)} Hz · ζ {(m.damping * 100).toFixed(1)}%</span>
+                  <span class="mrow">{tr('MODE {i} · {hz} Hz · ζ {damping}%', { i: i + 1, hz: m.hz.toFixed(2), damping: (m.damping * 100).toFixed(1) })}</span>
                 {/each}
-                <span class="mnote">SHOWN AT EXAGGERATED AMPLITUDE. A FALLING NATURAL FREQUENCY IS THE CANONICAL STIFFNESS-LOSS SIGNATURE.</span>
+                <span class="mnote">{tr('SHOWN AT EXAGGERATED AMPLITUDE. A FALLING NATURAL FREQUENCY IS THE CANONICAL STIFFNESS-LOSS SIGNATURE.')}</span>
               </div>
             {/if}
           </div>
@@ -299,8 +299,8 @@
           <canvas bind:this={wave} class="scope"></canvas>
           <canvas bind:this={sg} class="sgram"></canvas>
           <div class="sgax caps">
-            <span>0 Hz</span><span class="mid2">{spec ? (spec.nyquist / 2).toFixed(1) : '—'} Hz</span>
-            <span>{spec ? spec.nyquist.toFixed(1) : '—'} Hz</span>
+            <span>{tr('0 Hz')}</span><span class="mid2">{tr('{nyquist} Hz', { nyquist: spec ? (spec.nyquist / 2).toFixed(1) : '—' })}</span>
+            <span>{tr('{nyquist} Hz', { nyquist: spec ? spec.nyquist.toFixed(1) : '—' })}</span>
           </div>
         {/if}
       </main>
@@ -308,7 +308,7 @@
       <aside class="analysis">
         <section class="card">
           <div class="ck caps"><Explain term="spectrum" plain /></div>
-          <div class="cnote">A spike means something is repeating at a steady rate. Left is slow, right is fast.</div>
+          <div class="cnote">{tr('A spike means something is repeating at a steady rate. Left is slow, right is fast.')}</div>
           {#if spec && spec.psd.length}
             <svg class="spec" viewBox="0 0 100 100" preserveAspectRatio="none">
               {#if spec.baseline}
@@ -321,31 +321,31 @@
               {/each}
             </svg>
             <div class="floorlbl caps">
-              <Explain term="noise floor" plain /> · ANYTHING UNDER THE DASHED LINE IS NOT REAL
+              <Explain term="noise floor" plain /> {tr('· ANYTHING UNDER THE DASHED LINE IS NOT REAL')}
             </div>
             <div class="peaks">
               {#each spec.peaks.slice(0, 4) as pk}
                 <div class="prow2 caps">
-                  <span class="phz">{pk.hz.toFixed(2)} Hz</span>
-                  <span class="pdb" title="How far this spike stands out above the surrounding noise">{pk.prominence.toFixed(0)} dB</span>
-                  {#if pk.is_new}<span class="tagn">NEW</span>{/if}
-                  {#if pk.shift}<span class="tags">Δ {pk.shift > 0 ? '+' : ''}{pk.shift.toFixed(2)} Hz</span>{/if}
-                  {#if pk.rise}<span class="tagr">+{pk.rise.toFixed(1)} dB</span>{/if}
+                  <span class="phz">{tr('{hz} Hz', { hz: pk.hz.toFixed(2) })}</span>
+                  <span class="pdb" title={tr('How far this spike stands out above the surrounding noise')}>{tr('{prominence} dB', { prominence: pk.prominence.toFixed(0) })}</span>
+                  {#if pk.is_new}<span class="tagn">{tr('NEW')}</span>{/if}
+                  {#if pk.shift}<span class="tags">{tr('Δ {n}{shift} Hz', { n: pk.shift > 0 ? '+' : '', shift: pk.shift.toFixed(2) })}</span>{/if}
+                  {#if pk.rise}<span class="tagr">{tr('+{rise} dB', { rise: pk.rise.toFixed(1) })}</span>{/if}
                 </div>
               {/each}
-              {#if !spec.peaks.length}<div class="none caps">NOTHING ABOVE THE NOISE FLOOR</div>{/if}
+              {#if !spec.peaks.length}<div class="none caps">{tr('NOTHING ABOVE THE NOISE FLOOR')}</div>{/if}
             </div>
           {:else}
-            <div class="none caps"><span class="pulse">LISTENING_</span></div>
+            <div class="none caps"><span class="pulse">{tr('LISTENING_')}</span></div>
           {/if}
         </section>
 
         {#if spec?.interpretation}
           <section class="card">
-            <div class="ck caps">WHAT THIS PATTERN USUALLY MEANS</div>
-            <div class="cnote">Reading the spikes the way a maintenance engineer would.</div>
-            <div class="f0 caps">RUNNING AT {spec.interpretation.rpm} RPM · {spec.interpretation.f0.toFixed(2)} Hz</div>
-            <div class="clbl caps">STRENGTH AT EACH <Explain term="harmonic" plain /></div>
+            <div class="ck caps">{tr('WHAT THIS PATTERN USUALLY MEANS')}</div>
+            <div class="cnote">{tr('Reading the spikes the way a maintenance engineer would.')}</div>
+            <div class="f0 caps">{tr('RUNNING AT {rpm} RPM · {f0} Hz', { rpm: spec.interpretation.rpm, f0: spec.interpretation.f0.toFixed(2) })}</div>
+            <div class="clbl caps">{tr('STRENGTH AT EACH')} <Explain term="harmonic" plain /></div>
             <div class="harms">
               {#each spec.interpretation.harmonics as h}
                 <div class="hrow caps">
@@ -354,10 +354,10 @@
                 </div>
               {/each}
             </div>
-            <div class="verdict caps">{spec.interpretation.verdict}</div>
-            <div class="why caps">WHY: {spec.interpretation.why}</div>
+            <div class="verdict caps">{trServer(spec.interpretation.verdict)}</div>
+            <div class="why caps">{tr('WHY: {why}', { why: trServer(spec.interpretation.why) })}</div>
             <div class="conf caps">
-              CONFIDENCE
+              {tr('CONFIDENCE')}
               {#each [1, 2, 3] as p}<span class="pip" class:on={spec.interpretation.confidence >= p}></span>{/each}
             </div>
           </section>
@@ -366,12 +366,11 @@
         {#if sel && aiOn($aiStatus, 'insights')}{@render explainBlock($explain, explain.run, 'THIS READING')}{/if}
 
         <section class="card">
-          <div class="ck caps">WHAT YOU CAN HEAR <Explain term="structural band" bare /></div>
+          <div class="ck caps">{tr('WHAT YOU CAN HEAR')} <Explain term="structural band" bare /></div>
           <div class="band caps">{BAND_LABEL[spec?.band ?? 'structural']}</div>
-          <button class="play caps" onclick={play}>▶ PLAY 8s · +3 OCT<span class="k">P</span></button>
+          <button class="play caps" onclick={play}>{tr('▶ PLAY 8s · +3 OCT')}<span class="k">P</span></button>
           <div class="disc caps">
-            RECONSTRUCTED FROM SURFACE MOTION · BAND-LIMITED IN CODE TO {spec ? spec.nyquist.toFixed(0) : '15'} Hz ·
-            NOT AN AUDIO RECORDING AND CANNOT CARRY SPEECH
+            {tr('RECONSTRUCTED FROM SURFACE MOTION · BAND-LIMITED IN CODE TO {nyquist} Hz · NOT AN AUDIO RECORDING AND CANNOT CARRY SPEECH', { nyquist: spec ? spec.nyquist.toFixed(0) : '15' })}
           </div>
         </section>
       </aside>

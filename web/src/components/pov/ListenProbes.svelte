@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
+  import Rich from '../Rich.svelte'
   // EARDRUM — probe placement and the live brackets.
   //
   // The placement affordance is the whole trick: an operator cannot see texture, and a probe on
@@ -44,7 +46,7 @@
     } catch { texture = 0 }
   }
 
-  const textureWord = $derived(texture > 0.42 ? 'GOOD' : texture > 0.16 ? 'WEAK' : 'NONE')
+  const textureWord = $derived(texture > 0.42 ? tr('GOOD') : texture > 0.16 ? tr('WEAK') : tr('NONE'))
 
   function pos(e: PointerEvent): { x: number; y: number } {
     const r = host!.getBoundingClientRect()
@@ -73,7 +75,7 @@
     const r = await addProbe(roi)
     if (r.ok) { sfx('sonar'); ensureModule() }
     else {
-      refused = r.reason ?? 'REFUSED'
+      refused = r.reason ?? tr('REFUSED')
       sfx('glitch')
       setTimeout(() => (refused = null), 2600)
     }
@@ -133,7 +135,7 @@
   })
   onDestroy(() => cancelAnimationFrame(raf))
 
-  const label = (p: Probe) => (p.kind === 'ref' ? '⚓ REF' : p.name)
+  const label = (p: Probe) => (p.kind === 'ref' ? tr('⚓ REF') : p.name)
   const level = (p: Probe) => {
     const f = frames[String(p.id)]
     if (!f) return 0
@@ -157,7 +159,7 @@
         <span class="lvl"><span class="lfill" style={`width:${level(p) * 100}%`}></span></span>
       {/if}
       {#if placing}
-        <button class="del" onclick={(e) => { e.stopPropagation(); deleteProbe(p.id) }} aria-label="remove probe">✕</button>
+        <button class="del" onclick={(e) => { e.stopPropagation(); deleteProbe(p.id) }} aria-label={tr('remove probe')}>✕</button>
       {/if}
     </div>
   {/each}
@@ -167,7 +169,7 @@
     <button class="cand" style={`left:${c.roi[0] * 100}%; top:${c.roi[1] * 100}%; width:${c.roi[2] * 100}%; height:${c.roi[3] * 100}%`}
       onclick={(e) => { e.stopPropagation(); accept(c) }}>
       <span class="crank caps">{i + 1}</span>
-      <span class="ctex caps">{Math.round(c.texture * 100)}%{c.rigid ? ' · RIGID' : ''}</span>
+      <span class="ctex caps">{Math.round(c.texture * 100)}%{c.rigid ? tr(' · RIGID') : ''}</span>
     </button>
   {/each}
 
@@ -183,39 +185,35 @@
         <span class="bars">
           {#each [0.16, 0.34, 0.52] as t}<span class="b" class:on={texture > t}></span>{/each}
         </span>
-        TEXTURE: {textureWord}
+        {tr('TEXTURE: {textureWord}', { textureWord })}
       </div>
     {/if}
     <!-- "Why am I placing these? What do I get out of it?" was the operator's actual question,
          and nothing on this overlay answered it. Purpose first, mechanics second. -->
     <div class="why">
-      <div class="wt">WHAT YOU ARE DOING</div>
+      <div class="wt">{tr('WHAT YOU ARE DOING')}</div>
       <p class="wp">
-        Turning a spot in the picture into a <b>vibration sensor</b>. Overseer tracks how that
-        surface trembles, down to movements far smaller than one pixel.
+        <Rich text={tr('Turning a spot in the picture into a <b>vibration sensor</b>. Overseer tracks how that surface trembles, down to movements far smaller than one pixel.')} />
       </p>
-      <div class="wt">WHAT YOU GET</div>
+      <div class="wt">{tr('WHAT YOU GET')}</div>
       <p class="wp">
-        A camera with no microphone that can tell you a motor is running rough, a fan is out of
-        balance, or something struck a surface — days before anyone would hear it.
+        {tr('A camera with no microphone that can tell you a motor is running rough, a fan is out of balance, or something struck a surface — days before anyone would hear it.')}
       </p>
-      <div class="wt">WHERE TO PUT IT</div>
+      <div class="wt">{tr('WHERE TO PUT IT')}</div>
       <p class="wp">
-        Drag a box on something <b>rigid and patterned</b>: a machine housing, a rail, a bolt.
-        Smooth or moving things give nothing to measure.
+        <Rich text={tr('Drag a box on something <b>rigid and patterned</b>: a machine housing, a rail, a bolt. Smooth or moving things give nothing to measure.')} />
       </p>
       <p class="wp last">
-        Your <b>first</b> box becomes the reference. Put that one on something that does
-        <b>not</b> vibrate, so the camera's own shake can be subtracted from all the others.
+        <Rich text={tr("Your <b>first</b> box becomes the reference. Put that one on something that does <b>not</b> vibrate, so the camera's own shake can be subtracted from all the others.")} />
       </p>
     </div>
     <div class="tools caps">
-      <button class="tb" onclick={suggest}>◈ SUGGEST PROBES</button>
-      {#if candidates.length}<button class="tb" onclick={acceptAll}>ACCEPT ALL<span class="k">A</span></button>{/if}
-      <button class="tb" onclick={() => { eardrumDrawer.set(true) }}>⌁ SEE WHAT THEY HEAR<span class="k">⇧L</span></button>
-      <button class="tb x" onclick={() => listenPlacing.set(false)}>✕ DONE</button>
+      <button class="tb" onclick={suggest}>{tr('◈ SUGGEST PROBES')}</button>
+      {#if candidates.length}<button class="tb" onclick={acceptAll}>{tr('ACCEPT ALL')}<span class="k">A</span></button>{/if}
+      <button class="tb" onclick={() => { eardrumDrawer.set(true) }}>{tr('⌁ SEE WHAT THEY HEAR')}<span class="k">⇧L</span></button>
+      <button class="tb x" onclick={() => listenPlacing.set(false)}>{tr('✕ DONE')}</button>
     </div>
-    <div class="hint caps">DRAG A BOX ON A TEXTURED, RIGID SURFACE</div>
+    <div class="hint caps">{tr('DRAG A BOX ON A TEXTURED, RIGID SURFACE')}</div>
   {/if}
 
 
@@ -295,7 +293,7 @@
   .wt:first-child { margin-top: 0; }
   .wp { font-size: 11px; color: var(--ink-dim); line-height: 1.55; margin: 4px 0 0; }
   .wp.last { margin-top: 7px; padding-top: 7px; border-top: 1px solid var(--hairline); }
-  .wp b { color: var(--ink); font-weight: 500; }
+  .wp :global(b) { color: var(--ink); font-weight: 500; }
   .refused { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
     padding: 8px 14px; border: 1px solid var(--scarlet); background: rgba(4,7,10,0.85);
     color: var(--scarlet); font-size: 9px; letter-spacing: 0.14em;

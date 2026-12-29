@@ -1,4 +1,6 @@
 <script lang="ts">
+  import LanguagePicker from '../LanguagePicker.svelte'
+  import { tr } from '../../lib/i18n'
   // Overseer world-map topology (items 3,7,8,9,12,15).
   // Vector world map (crisp on zoom), cameras placed by lat/lng, camera cards +
   // live thumbnails, zoom-to-cursor pan/zoom, coordinate entry. Doubles as landing.
@@ -110,7 +112,7 @@
     sfx('sonar')
     cameras.update((l) => l.map((c) => (c.id === id ? { ...c, coords: [lat, lng] as [number, number] } : c)))
     latIn = lat.toFixed(5); lngIn = lng.toFixed(5)
-    flashBanner('COORDINATE SAVED', false, 1000)
+    flashBanner(tr('COORDINATE SAVED'), false, 1000)
     try { await api.setCoords(id, lat, lng) } catch { /* offline */ }
   }
   function saveTyped() {
@@ -128,10 +130,10 @@
 </script>
 
 <section class="topo">
-  <div class="hdr caps"><span class="hot">▽ ///</span> {landing ? 'COMMAND CENTER' : 'REGION / CAMERA NETWORK'}
-    <span class="hint">DRAG · PAN &nbsp; WHEEL · ZOOM &nbsp; {landing ? 'CLICK NODE · OBSERVE' : 'ESC · POV'}</span></div>
+  <div class="hdr caps"><span class="hot">▽ ///</span> {landing ? tr('COMMAND CENTER') : tr('REGION / CAMERA NETWORK')}
+    <span class="hint">{tr('DRAG · PAN WHEEL · ZOOM {n}', { n: landing ? tr('CLICK NODE · OBSERVE') : tr('ESC · POV') })}</span></div>
 
-  {#if landing}<button class="viewtoggle caps" onclick={() => pickerView.set('grid')}>▦ GRID VIEW</button>{/if}
+  {#if landing}<div class="corner"><LanguagePicker /><button class="viewtoggle caps" onclick={() => pickerView.set('grid')}>{tr('▦ GRID VIEW')}</button></div>{/if}
 
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <svg bind:this={svg} class="net" viewBox={`0 0 ${VW} ${VH}`} onwheel={onWheel}
@@ -182,7 +184,7 @@
           <foreignObject x="12" y={big ? -52 : -42} width={big ? 192 : 130} height={big ? 152 : 106} style="overflow: visible">
             <div class="ncard" class:big data-node={c.id}>
               <div class="nthumb"><LiveThumb id={c.id} fps={hoverId === c.id ? 4 : 2} download={c.download} onstatus={(o) => (mapOnline[c.id] = o)} /></div>
-              <div class="nmeta caps"><span class="nn">/// {c.name}</span><span class="ns">CAM {c.id} · {mapOnline[c.id] ? 'ONLINE' : '—'}</span></div>
+              <div class="nmeta caps"><span class="nn">/// {c.name}</span><span class="ns">{tr('CAM {id} · {n}', { id: c.id, n: mapOnline[c.id] ? tr('ONLINE') : '—' })}</span></div>
             </div>
           </foreignObject>
         </g>
@@ -191,42 +193,42 @@
   </svg>
 
   <aside class="list panel caps">
-    <div class="ph">SOURCES · {$cameras.length}</div>
+    <div class="ph">{tr('SOURCES · {cameras}', { cameras: $cameras.length })}</div>
     {#each $cameras as c}
       <button class="src" class:on={c.id === sel} onclick={() => selectCam(c)} ondblclick={() => observe(c)}>
         <span class="dot" class:live={c.health === 'online'}></span>
-        <span class="nm">{c.name}</span><span class="cc">{c.coords ? '◈' : 'NO POS'}</span>
+        <span class="nm">{c.name}</span><span class="cc">{c.coords ? '◈' : tr('NO POS')}</span>
       </button>
     {/each}
-    {#if $cameras.length === 0}<div class="mt">NO SOURCES</div>{/if}
+    {#if $cameras.length === 0}<div class="mt">{tr('NO SOURCES')}</div>{/if}
   </aside>
 
   {#if selCam}
     <aside class="editor panel caps">
       <div class="tab" class:hot={selCam.health === 'online'}>/// {selCam.name}</div>
-      <div class="r"><span class="k">CAM</span><span class="v">{selCam.id}</span></div>
-      <div class="r"><span class="k">STATUS</span><span class="v">{selCam.health === 'online' ? 'ONLINE' : 'OFFLINE'}</span></div>
-      <div class="r"><span class="k">POSITION</span><span class="v">{selCam.coords ? `${selCam.coords[0].toFixed(3)}, ${selCam.coords[1].toFixed(3)}` : 'NONE'}</span></div>
+      <div class="r"><span class="k">{tr('CAM')}</span><span class="v">{selCam.id}</span></div>
+      <div class="r"><span class="k">{tr('STATUS')}</span><span class="v">{selCam.health === 'online' ? tr('ONLINE') : tr('OFFLINE')}</span></div>
+      <div class="r"><span class="k">{tr('POSITION')}</span><span class="v">{selCam.coords ? `${selCam.coords[0].toFixed(3)}, ${selCam.coords[1].toFixed(3)}` : tr('NONE')}</span></div>
       {#if dna[String(selCam.id)] && dna[String(selCam.id)].frames > 0}
         {@const dd = dna[String(selCam.id)]}
         <div class="dna">
-          <div class="dl">CAMERA DNA</div>
-          <div class="r"><span class="k">REPUTATION</span><span class="rep rep-{repClass(dd.reputation)}">{Math.round(dd.reputation * 100)}%<span class="repbar"><span class="repfill rep-{repClass(dd.reputation)}" style={`width:${Math.round(dd.reputation * 100)}%`}></span></span></span></div>
-          {#if dd.dna.length}<div class="tags">{#each dd.dna as t}<span class="dtag">{t}</span>{/each}</div>{:else}<div class="dnone">PROFILING…</div>{/if}
+          <div class="dl">{tr('CAMERA DNA')}</div>
+          <div class="r"><span class="k">{tr('REPUTATION')}</span><span class="rep rep-{repClass(dd.reputation)}">{Math.round(dd.reputation * 100)}%<span class="repbar"><span class="repfill rep-{repClass(dd.reputation)}" style={`width:${Math.round(dd.reputation * 100)}%`}></span></span></span></div>
+          {#if dd.dna.length}<div class="tags">{#each dd.dna as t}<span class="dtag">{t}</span>{/each}</div>{:else}<div class="dnone">{tr('PROFILING…')}</div>{/if}
         </div>
       {/if}
       <div class="coord">
-        <div class="cl">ENTER COORDINATES</div>
+        <div class="cl">{tr('ENTER COORDINATES')}</div>
         <div class="ins">
-          <label>LAT<input type="number" step="0.00001" bind:value={latIn} placeholder="41.01" /></label>
-          <label>LNG<input type="number" step="0.00001" bind:value={lngIn} placeholder="28.97" /></label>
+          <label>{tr('LAT')}<input type="number" step="0.00001" bind:value={latIn} placeholder="41.01" /></label>
+          <label>{tr('LNG')}<input type="number" step="0.00001" bind:value={lngIn} placeholder="28.97" /></label>
         </div>
         <div class="btns">
-          <button class="b" onclick={saveTyped}>SAVE</button>
-          <button class="b" class:active={place} onclick={() => (place = !place)}>{place ? 'CLICK MAP…' : 'PLACE ON MAP'}</button>
+          <button class="b" onclick={saveTyped}>{tr('SAVE')}</button>
+          <button class="b" class:active={place} onclick={() => (place = !place)}>{place ? tr('CLICK MAP…') : tr('PLACE ON MAP')}</button>
         </div>
       </div>
-      <button class="observe" onclick={() => observe(selCam!)}><span class="pip"></span>OBSERVE ▶</button>
+      <button class="observe" onclick={() => observe(selCam!)}><span class="pip"></span>{tr('OBSERVE ▶')}</button>
     </aside>
   {/if}
 </section>
@@ -235,7 +237,8 @@
   .topo { position: absolute; inset: 0; z-index: var(--z-boot); background: #04070a; overflow: hidden; }
   .hdr { position: absolute; top: 22px; left: 30px; z-index: 3; font-size: var(--fs-label); letter-spacing: var(--tracking); color: var(--scarlet); }
   .hdr .hint { color: var(--ink-ghost); margin-left: 14px; }
-  .viewtoggle { position: absolute; top: 20px; right: 30px; z-index: 4; padding: 7px 14px; border: 1px solid var(--ink-dim); color: var(--ink-dim); font-size: var(--fs-label); letter-spacing: var(--tracking); }
+  .corner { position: absolute; top: 20px; right: 30px; z-index: 4; display: flex; align-items: center; gap: 16px; }
+  .viewtoggle { padding: 7px 14px; border: 1px solid var(--ink-dim); color: var(--ink-dim); font-size: var(--fs-label); letter-spacing: var(--tracking); }
   .viewtoggle:hover { border-color: var(--scarlet); color: var(--scarlet); }
 
   .net { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }

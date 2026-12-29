@@ -66,7 +66,12 @@ DEFAULT_LIMITS: dict[str, Any] = {
     "patrol_minutes": 0,     # look at the active camera this often; 0 = never
     "language": "en",        # language of everything the AI writes for the operator
 }
-_LANG_NAMES = {"en": "English", "tr": "Turkish"}
+# The interface languages (web/src/lib/i18n.ts LANGUAGES); keep the two in sync.
+_LANG_NAMES = {
+    "en": "English", "tr": "Turkish", "es": "Spanish", "pt": "Brazilian Portuguese", "fr": "French",
+    "de": "German", "ru": "Russian", "zh": "Simplified Chinese", "ja": "Japanese", "ko": "Korean",
+    "ar": "Arabic", "hi": "Hindi",
+}
 
 # The whole controllable surface the AI Operator can drive. Mirrors the frontend action
 # registry (web/src/lib/operator.ts ACTIONS); keep the two in sync.
@@ -374,6 +379,13 @@ class LLMClient:
         return _LANG_NAMES[self.limits["language"]]
 
     @property
+    def _reply_in(self) -> str:
+        """Added to prompts whose answer is read by the operator."""
+        return "" if self.limits["language"] == "en" else (
+            f"\nWrite every sentence for the operator in {self.language_name}. "
+            "Keep JSON keys, camera names and plates as they are.")
+
+    @property
     def cooling_down(self) -> bool:
         """True for a minute after several failures in a row. Background work waits; a request the
         operator makes themselves is still tried."""
@@ -440,8 +452,10 @@ class LLMClient:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(cur, indent=2), encoding="utf-8")
         # env overrides would shadow the file; drop them so the saved config takes effect.
-        for e in ("OVERSEER_AI_BASE", "OVERSEER_AI_KEY", "OVERSEER_AI_MODEL"):
-            os.environ.pop(e, None)
+        # Saving only toggles or limits says nothing about the connection, so it leaves them alone.
+        if any(cfg.get(k) for k in ("provider", "base_url", "model", "api_key")):
+            for e in ("OVERSEER_AI_BASE", "OVERSEER_AI_KEY", "OVERSEER_AI_MODEL"):
+                os.environ.pop(e, None)
         self._load()
         return self.status()
 
@@ -620,14 +634,15 @@ class LLMClient:
         """Short natural-language incident/shift summary (kept terse)."""
         lines = [f"- {e.get('type','?')} @ {e.get('cam','?')} ({e.get('label','')})" for e in events[:40]]
         prompt = ("Summarize these surveillance events in 2-3 short sentences for an "
-                  "operator. Be factual, no speculation, no identities.\n" + "\n".join(lines))
+                  "operator. Be factual, no speculation, no identities.\n" + "\n".join(lines)
+                  + self._reply_in)
         return self.chat(prompt, system="You are a concise security operations assistant.", max_tokens=400)
 
     def explain(self, alert: dict) -> str | None:
         """One-sentence 'why this is flagged' explanation (terse)."""
         prompt = (f"In ONE short sentence, explain why this is worth an operator's attention: "
                   f"type={alert.get('type')}, detail={alert.get('summary')}, camera={alert.get('cam')}. "
-                  f"No identities, no speculation beyond the data.")
+                  f"No identities, no speculation beyond the data." + self._reply_in)
         return self.chat(prompt, system="You are a concise security analyst.", max_tokens=200)
 
     @staticmethod
@@ -737,7 +752,8 @@ class LLMClient:
         prompt = ("These are recent surveillance alerts. Decide whether several describe ONE "
                   "unfolding incident. Reply as JSON: {incident: true/false, title: short label, "
                   "assessment: one sentence, action: one recommended operator action, "
-                  "cams: [camera names]}. Be factual, no identities.\n" + "\n".join(lines))
+                  "cams: [camera names]}. Be factual, no identities.\n" + "\n".join(lines)
+                  + self._reply_in)
         return self._json(self.chat(prompt, system="You are a security operations analyst. Output only JSON.",
                                     max_tokens=400))
 
@@ -745,7 +761,7 @@ class LLMClient:
         """One concrete recommended operator action for an alert (idea 7)."""
         prompt = (f"Give ONE concrete recommended operator action (imperative, under 12 words) for this "
                   f"security alert. type={alert.get('type')}, camera={alert.get('cam')}, "
-                  f"detail={alert.get('summary')}. No identities, no speculation.")
+                  f"detail={alert.get('summary')}. No identities, no speculation." + self._reply_in)
         return self.chat(prompt, system="You are a security operations SOP assistant.", max_tokens=120)
 
     def search_events(self, text: str, events: list[dict]) -> dict | None:
@@ -755,7 +771,7 @@ class LLMClient:
         prompt = ("Given this timeline of events (index: time type @ camera label), answer the operator's "
                   "question. Reply as JSON: {answer: one-sentence natural answer, matches: [indices of "
                   "relevant events]}. If nothing matches, answer says so and matches is [].\nQuestion: "
-                  + text + "\nEvents:\n" + "\n".join(lines))
+                  + text + "\nEvents:\n" + "\n".join(lines) + self._reply_in)
         return self._json(self.chat(prompt, system="You search a security event log. Output only JSON.",
                                     max_tokens=500))
 
@@ -773,7 +789,8 @@ class LLMClient:
                 "model": self.vision_model, "max_tokens": 300, "temperature": 0.3,
                 "messages": [{"role": "user", "content": [
                     {"type": "text", "text": "Describe this surveillance frame in one concise sentence: "
-                                             "who/what and what they're doing. No identities."},
+                                             "who/what and what they're doing. No identities."
+                                             + self._reply_in},
                     {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
                 ]}],
             }
@@ -802,7 +819,7 @@ class LLMClient:
                         "the operator's question about THIS image concisely and factually. If it is not "
                         "visible or cannot be determined from the frame, say so plainly (e.g. \"can't tell "
                         "from this frame\"). No identities, no speculation beyond what is shown.\n"
-                        "Question: " + question)},
+                        "Question: " + question + self._reply_in)},
                     {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
                 ]}],
             }

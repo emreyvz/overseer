@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // DREAMSTATE — the divergence ribbon.
   //
   // Five minutes of scalar surprise scrolling along the bottom edge, with the firing threshold
@@ -86,9 +87,9 @@
 {#if st}
   <div class="rb">
     <span class="cap caps">
-      <span class="capttl">HOW UNUSUAL THIS SCENE IS</span>
+      <span class="capttl">{tr('HOW UNUSUAL THIS SCENE IS')}</span>
       <span class="now" class:hot={st.sigma >= (st.threshold || 5)}>
-        {st.sigma >= (st.threshold || 5) ? 'SOMETHING IS OFF' : 'NORMAL FOR THIS HOUR'}
+        {st.sigma >= (st.threshold || 5) ? tr('SOMETHING IS OFF') : tr('NORMAL FOR THIS HOUR')}
       </span>
     </span>
 
@@ -98,10 +99,10 @@
         <button class="pin" style={`right:${((Date.now() - d.ts) / (5 * 60 * 1000)) * 100}%`}
           onclick={() => { dreamConsole.set(d.id); sfx('click', { volume: 0.2 }) }}
           onmouseenter={() => (hover = d.id)} onmouseleave={() => (hover = null)}
-          title={`${d.peak_sigma.toFixed(1)} sigma`}>
+          title={tr('{peak_sigma} sigma', { peak_sigma: d.peak_sigma.toFixed(1) })}>
           <span class="pdot"></span>
           {#if hover === d.id}
-            <span class="ptip caps">{d.peak_sigma.toFixed(1)}σ · {d.triage === 'subject' ? 'SUBJECT' : 'SCENE'}</span>
+            <span class="ptip caps">{d.peak_sigma.toFixed(1)}σ · {d.triage === 'subject' ? tr('SUBJECT') : tr('SCENE')}</span>
           {/if}
         </button>
       {/each}
@@ -109,17 +110,17 @@
 
     <!-- Without this, the line and the red pins are decoration nobody can read. -->
     <span class="key caps">
-      <span class="krow"><span class="kline"></span>LAST 5 MIN · ABOVE THE DASH = NOT USUAL</span>
-      <span class="krow"><span class="kpin"></span>A MOMENT THAT DID NOT MATCH · CLICK IT</span>
+      <span class="krow"><span class="kline"></span>{tr('LAST 5 MIN · ABOVE THE DASH = NOT USUAL')}</span>
+      <span class="krow"><span class="kpin"></span>{tr('A MOMENT THAT DID NOT MATCH · CLICK IT')}</span>
     </span>
 
-    <button class="mat" onclick={() => dreamConsole.set('live')} title="Open the Dreamstate console">
+    <button class="mat" onclick={() => dreamConsole.set('live')} title={tr('Open the Dreamstate console')}>
       <svg viewBox="0 0 30 30">
         <circle class="mtrack" cx="15" cy="15" r="13" />
         <circle class="mprog" cx="15" cy="15" r="13"
           stroke-dasharray={RING} stroke-dashoffset={RING * (1 - st.maturity)} />
       </svg>
-      <span class="mlbl caps">{st.maturity >= 1 ? 'MATURE' : 'LEARNING'}</span>
+      <span class="mlbl caps">{st.maturity >= 1 ? tr('MATURE') : tr('LEARNING')}</span>
     </button>
   </div>
 {/if}

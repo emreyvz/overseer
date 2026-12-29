@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import PovView from './pov/PovView.svelte'
   import HeatmapOverlay from './pov/HeatmapOverlay.svelte'
   import ZoneOverlay from './pov/ZoneOverlay.svelte'
@@ -21,16 +22,16 @@
   // Bottom nav — clickable, active-highlighted. Kept lean; heavier tools live in ⌘.
   const NAV = [
     { label: 'POV', key: '1-9', mode: 'pov', act: () => mode.set('pov') },
-    { label: 'SOURCES', key: 'C', mode: '', act: () => { pickerView.set('grid'); stage.set('select') } },
-    { label: 'FORENSIC', key: 'A', mode: 'forensic', act: () => mode.set('forensic') },
-    { label: 'CASES', key: 'K', mode: 'case', act: () => mode.set('case') },
+    { label: tr('SOURCES'), key: 'C', mode: '', act: () => { pickerView.set('grid'); stage.set('select') } },
+    { label: tr('FORENSIC'), key: 'A', mode: 'forensic', act: () => mode.set('forensic') },
+    { label: tr('CASES'), key: 'K', mode: 'case', act: () => mode.set('case') },
     { label: 'BEDROCK', key: 'B', mode: 'bedrock', act: () => mode.set('bedrock') },
-    { label: 'PERCEPTION', key: 'P', mode: '', act: () => perceptionPanel.update((v) => !v) },
-    { label: 'WATCHLIST', key: 'W', mode: '', act: () => watchlistOpen.set(true) },
-    { label: 'OPERATOR', key: 'I', mode: '', act: () => operatorOpen.set(true) },
-    { label: 'AI', key: 'J', mode: '', act: () => aiCenterOpen.set(true) },
-    { label: 'SUGGEST', key: 'G', mode: '', act: () => suggestionsOpen.set(true) },
-    { label: 'ARCHIVE', key: 'R', mode: 'archive', act: () => mode.set('archive') },
+    { label: tr('PERCEPTION'), key: 'P', mode: '', act: () => perceptionPanel.update((v) => !v) },
+    { label: tr('WATCHLIST'), key: 'W', mode: '', act: () => watchlistOpen.set(true) },
+    { label: tr('OPERATOR'), key: 'I', mode: '', act: () => operatorOpen.set(true) },
+    { label: tr('AI'), key: 'J', mode: '', act: () => aiCenterOpen.set(true) },
+    { label: tr('SUGGEST'), key: 'G', mode: '', act: () => suggestionsOpen.set(true) },
+    { label: tr('ARCHIVE'), key: 'R', mode: 'archive', act: () => mode.set('archive') },
   ]
   function go(item: (typeof NAV)[number]) { if (item.mode && item.mode === $mode) return; sfx('whoosh'); triggerGlitch(150); item.act() }
 </script>
@@ -59,7 +60,7 @@
         {item.label}<span class="key">{item.key}</span>
       </button>
     {/each}
-    <button class="mode cmd" onclick={() => commandOpen.set(true)}>COMMAND<span class="key">SPACE</span></button>
+    <button class="mode cmd" onclick={() => commandOpen.set(true)}>{tr('COMMAND')}<span class="key">SPACE</span></button>
   </nav>
 </main>
 

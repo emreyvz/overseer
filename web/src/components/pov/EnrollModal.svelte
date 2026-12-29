@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Enroll a detection straight from the live feed: capture its cropped image,
   // classify kind + threat with icons, name it → saved to the watchlist so it can
   // be found later. Appearance-based, session-local (OSINT-legal).
@@ -15,15 +16,15 @@
   const cam = get(cameras).find((c) => c.id === camId)
 
   const KINDS: { k: EntityKind; icon: string; label: string }[] = [
-    { k: 'person', icon: '👤', label: 'PERSON' },
-    { k: 'vehicle', icon: '🚗', label: 'VEHICLE' },
-    { k: 'pet', icon: '🐾', label: 'PET / ANIMAL' },
-    { k: 'object', icon: '⬢', label: 'OBJECT' },
+    { k: 'person', icon: '👤', label: tr('PERSON') },
+    { k: 'vehicle', icon: '🚗', label: tr('VEHICLE') },
+    { k: 'pet', icon: '🐾', label: tr('PET / ANIMAL') },
+    { k: 'object', icon: '⬢', label: tr('OBJECT') },
   ]
   const THREATS: { t: ThreatLevel; icon: string; label: string }[] = [
-    { t: 'safe', icon: '◇', label: 'SAFE' },
-    { t: 'watch', icon: '△', label: 'WATCH' },
-    { t: 'threat', icon: '▲', label: 'THREAT' },
+    { t: 'safe', icon: '◇', label: tr('SAFE') },
+    { t: 'watch', icon: '△', label: tr('WATCH') },
+    { t: 'threat', icon: '▲', label: tr('THREAT') },
   ]
 
   const clsKind = (c: string): EntityKind => (c === 'animal' ? 'pet' : c === 'vehicle' ? 'vehicle' : c === 'object' ? 'object' : 'person')
@@ -66,7 +67,7 @@
       cam: cam?.name, camId: camId ?? undefined,
       color: det?.attrs?.upper_color, height: det?.attrs?.height,
     })
-    flashBanner('ENROLLED TO WATCHLIST', false, 1400)
+    flashBanner(tr('ENROLLED TO WATCHLIST'), false, 1400)
     enrollOpen.set(null)
   }
   function close() { sfx('click'); enrollOpen.set(null) }
@@ -76,14 +77,14 @@
 <div class="scrim" onclick={close} role="presentation">
   <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
   <div class="modal" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" tabindex="-1">
-    <div class="hdr caps"><span class="hot">⊕</span> ENROLL TARGET <button class="x" onclick={close} aria-label="close">×</button></div>
+    <div class="hdr caps"><span class="hot">⊕</span> {tr('ENROLL TARGET')} <button class="x" onclick={close} aria-label={tr('close')}>×</button></div>
     <div class="body">
       <div class="cap">
-        {#if image}<img src={image} alt="" />{:else}<div class="cap-empty caps">CAPTURING…</div>{/if}
-        <div class="capmeta caps">{cam?.name ?? 'CAM —'}{#if det?.attrs?.upper_color} · {det.attrs.upper_color.toUpperCase()}{/if}</div>
+        {#if image}<img src={image} alt="" />{:else}<div class="cap-empty caps">{tr('CAPTURING…')}</div>{/if}
+        <div class="capmeta caps">{cam?.name ?? tr('CAM —')}{#if det?.attrs?.upper_color} · {det.attrs.upper_color.toUpperCase()}{/if}</div>
       </div>
       <div class="form">
-        <div class="gl caps">KIND</div>
+        <div class="gl caps">{tr('KIND')}</div>
         <div class="chips">
           {#each KINDS as o}
             <button class="chip caps" class:on={kind === o.k} onclick={() => { kind = o.k; sfx('click', { volume: 0.2 }) }}>
@@ -91,7 +92,7 @@
             </button>
           {/each}
         </div>
-        <div class="gl caps">THREAT LEVEL</div>
+        <div class="gl caps">{tr('THREAT LEVEL')}</div>
         <div class="chips">
           {#each THREATS as o}
             <button class="chip caps thr-{o.t}" class:on={threat === o.t} onclick={() => { threat = o.t; sfx('click', { volume: 0.2 }) }}>
@@ -99,11 +100,11 @@
             </button>
           {/each}
         </div>
-        <label class="fld caps">NAME<input bind:value={name} placeholder="e.g. LUNA / SUSPECT-1" spellcheck="false" /></label>
-        <label class="fld caps">NOTES<input bind:value={notes} placeholder="OPTIONAL" spellcheck="false" /></label>
+        <label class="fld caps">{tr('NAME')}<input bind:value={name} placeholder={tr('e.g. LUNA / SUSPECT-1')} spellcheck="false" /></label>
+        <label class="fld caps">{tr('NOTES')}<input bind:value={notes} placeholder={tr('OPTIONAL')} spellcheck="false" /></label>
         <div class="btns">
-          <button class="go caps" onclick={save}>⊕ ENROLL</button>
-          <button class="cancel caps" onclick={close}>CANCEL</button>
+          <button class="go caps" onclick={save}>{tr('⊕ ENROLL')}</button>
+          <button class="cancel caps" onclick={close}>{tr('CANCEL')}</button>
         </div>
       </div>
     </div>

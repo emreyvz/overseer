@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
+  import { trServer } from '../../lib/serverText'
   // Focused incident panel (top-right). The latest unacknowledged alert drops in
   // as a single detailed card — where, when, threat no, details — with a jump to
   // the camera it happened on. De-dup lives in pushAlert, so it never re-drops.
@@ -24,8 +26,8 @@
     try {
       const { explanation, disabled } = await api.aiExplain({ type: a.type, summary: a.summary, cam: a.cam })
       if (explanation) alerts.update((l) => l.map((x) => (x.threat === a.threat ? { ...x, reason: explanation } : x)))
-      else flashBanner(disabled ? 'EXPLAIN DISABLED' : 'ASSISTANT OFFLINE', true, 1200)
-    } catch { flashBanner('ANALYZE FAILED', true, 1200) }
+      else flashBanner(disabled ? tr('EXPLAIN DISABLED') : tr('ASSISTANT OFFLINE'), true, 1200)
+    } catch { flashBanner(tr('ANALYZE FAILED'), true, 1200) }
     analyzing = false
   }
   // idea 7: recommended operator action for this alert.
@@ -35,11 +37,11 @@
     try {
       const { action, disabled } = await api.aiAdvise({ type: a.type, summary: a.summary, cam: a.cam })
       if (action) alerts.update((l) => l.map((x) => (x.threat === a.threat ? { ...x, action } : x)))
-      else flashBanner(disabled ? 'ADVISE DISABLED' : 'ASSISTANT OFFLINE', true, 1200)
-    } catch { flashBanner('ADVISE FAILED', true, 1200) }
+      else flashBanner(disabled ? tr('ADVISE DISABLED') : tr('ASSISTANT OFFLINE'), true, 1200)
+    } catch { flashBanner(tr('ADVISE FAILED'), true, 1200) }
     advising = false
   }
-  function markFalse(a: Alert) { sfx('click'); recordFeedback(a.type, a.cam, 'false', a.uid); flashBanner('MARKED FALSE · LEARNING', false, 1300); dismiss(a) }
+  function markFalse(a: Alert) { sfx('click'); recordFeedback(a.type, a.cam, 'false', a.uid); flashBanner(tr('MARKED FALSE · LEARNING'), false, 1300); dismiss(a) }
 
   const SNAP = (import.meta.env.VITE_API_BASE as string | undefined) ?? 'http://127.0.0.1:8787'
   const hhmmss = (ts: number) => {
@@ -88,19 +90,19 @@
       const { id } = await api.caseFromAlert({ type: a.type, cam: a.cam, severity: a.severity, ts: a.ts, summary: a.summary, snapshot: a.snapshot, clip: a.clip })
       mode.set('case'); stage.set('live'); investigateCase.set(id)
       dismiss(a)
-    } catch { flashBanner('COULD NOT OPEN CASE', true, 1400) }
+    } catch { flashBanner(tr('COULD NOT OPEN CASE'), true, 1400) }
     opening = false
   }
   function navigate(a: Alert) {
     const cam = $cameras.find((c) => c.name === a.cam) ?? $cameras.find((c) => c.id === a.cam)
-    if (!cam) { flashBanner('CAMERA NOT AVAILABLE', true, 1400); dismiss(a); return }
+    if (!cam) { flashBanner(tr('CAMERA NOT AVAILABLE'), true, 1400); dismiss(a); return }
     sfx('glitch')
     if (cam.id !== $activeCam) {
       activeCam.set(cam.id)
       if (!SIM) sendCommand(`connect:${cam.name}`)
-      flashBanner(`VECTORING → ${cam.name}`, false, 1200)
+      flashBanner(tr('VECTORING → {name}', { name: cam.name }), false, 1200)
     } else {
-      flashBanner(`ON SCENE · ${cam.name}`, false, 1200)
+      flashBanner(tr('ON SCENE · {name}', { name: cam.name }), false, 1200)
     }
     mode.set('pov'); stage.set('live')
     dismiss(a)
@@ -111,13 +113,13 @@
   {#if active}
     {#key active.threat}
       <div class="incident sev-{active.severity}" class:lfalse={likelyFalse(active)}>
-        <div class="ihdr caps"><span class="hot">◤ ALERT{#if (active.hits ?? 1) > 1}<span class="rep"> ×{active.hits}</span>{/if}</span><span class="tno">{active.threat}</span></div>
+        <div class="ihdr caps"><span class="hot">{tr('◤ ALERT')}{#if (active.hits ?? 1) > 1}<span class="rep"> ×{active.hits}</span>{/if}</span><span class="tno">{active.threat}</span></div>
         {#if pending.length > 1}
-          <div class="queue caps" title="PENDING ALERTS BY PRIORITY">
-            <span class="qlead">QUEUE</span>
-            {#if queue.critical}<span class="qc qk">{queue.critical} CRIT</span>{/if}
-            {#if queue.warning}<span class="qc qw">{queue.warning} WARN</span>{/if}
-            {#if queue.info}<span class="qc qi">{queue.info} INFO</span>{/if}
+          <div class="queue caps" title={tr('PENDING ALERTS BY PRIORITY')}>
+            <span class="qlead">{tr('QUEUE')}</span>
+            {#if queue.critical}<span class="qc qk">{tr('{critical} CRIT', { critical: queue.critical })}</span>{/if}
+            {#if queue.warning}<span class="qc qw">{tr('{warning} WARN', { warning: queue.warning })}</span>{/if}
+            {#if queue.info}<span class="qc qi">{tr('{info} INFO', { info: queue.info })}</span>{/if}
           </div>
         {/if}
         {#if active.snapshot}
@@ -126,7 +128,7 @@
           {@const cid = camIdFor(active)}
           {#if cid}<div class="snap snapthumb"><LiveThumb id={cid} fps={3} /></div>{/if}
         {/if}
-        <div class="event caps">{active.type}</div>
+        <div class="event caps">{trServer(active.type)}</div>
         {#if active.ai}
           <div class="aiv caps {active.ai.verdict}">
             <span class="avc">{verdictLabel(active.ai)}</span>
@@ -135,39 +137,39 @@
             {#if active.ai.action && !active.action}<div class="avr ava">▸ {active.ai.action}</div>{/if}
           </div>
         {/if}
-        <div class="row caps"><span class="k">WHERE</span><span class="v">{active.cam || '—'}</span></div>
-        <div class="row caps"><span class="k">WHEN</span><span class="v">{hhmmss(active.ts)}</span></div>
-        <div class="row caps"><span class="k">THREAT</span><span class="v">{active.threat}</span></div>
-        <div class="detail caps">{active.summary}</div>
-        {#if active.reason}<div class="aireason caps">◇ {active.reason}</div>{/if}
+        <div class="row caps"><span class="k">{tr('WHERE')}</span><span class="v">{active.cam || '—'}</span></div>
+        <div class="row caps"><span class="k">{tr('WHEN')}</span><span class="v">{hhmmss(active.ts)}</span></div>
+        <div class="row caps"><span class="k">{tr('THREAT')}</span><span class="v">{active.threat}</span></div>
+        <div class="detail caps">{trServer(active.summary)}</div>
+        {#if active.reason}<div class="aireason caps">◇ {trServer(active.reason)}</div>{/if}
         {#if active.action}<div class="aiaction caps">▸ {active.action}</div>{/if}
         <div class="btns">
-          <button class="go caps" onclick={() => investigate(active)} disabled={opening}>⊕ {opening ? 'OPENING…' : 'OPEN CASE'}</button>
-          <button class="rp caps" onclick={() => navigate(active)}>▸ LIVE</button>
-          {#if active.clip}<button class="rp caps" onclick={() => openReplay(active)}>▶ REPLAY</button>{/if}
+          <button class="go caps" onclick={() => investigate(active)} disabled={opening}>⊕ {opening ? tr('OPENING…') : tr('OPEN CASE')}</button>
+          <button class="rp caps" onclick={() => navigate(active)}>{tr('▸ LIVE')}</button>
+          {#if active.clip}<button class="rp caps" onclick={() => openReplay(active)}>{tr('▶ REPLAY')}</button>{/if}
         </div>
         <div class="btns2">
-          {#if aiOn($aiStatus, 'explain')}<button class="an caps" onclick={() => analyze(active)} disabled={analyzing}>◇ {analyzing ? 'ANALYZING…' : 'ANALYZE'}</button>{/if}
-          {#if aiOn($aiStatus, 'advise')}<button class="an caps" onclick={() => advise(active)} disabled={advising}>▸ {advising ? 'ADVISING…' : 'ACTION'}</button>{/if}
-          <button class="fa caps" onclick={() => markFalse(active)}>✕ FALSE</button>
-          <button class="dz caps" onclick={() => dismiss(active)}>DISMISS</button>
+          {#if aiOn($aiStatus, 'explain')}<button class="an caps" onclick={() => analyze(active)} disabled={analyzing}>◇ {analyzing ? tr('ANALYZING…') : tr('ANALYZE')}</button>{/if}
+          {#if aiOn($aiStatus, 'advise')}<button class="an caps" onclick={() => advise(active)} disabled={advising}>▸ {advising ? tr('ADVISING…') : tr('ACTION')}</button>{/if}
+          <button class="fa caps" onclick={() => markFalse(active)}>{tr('✕ FALSE')}</button>
+          <button class="dz caps" onclick={() => dismiss(active)}>{tr('DISMISS')}</button>
         </div>
       </div>
     {/key}
   {:else}
-    <div class="panel calm caps"><span class="ok">◆</span> {LEX.dominant} · NO ACTIVE THREAT</div>
+    <div class="panel calm caps"><span class="ok">◆</span> {tr('{dominant} · NO ACTIVE THREAT', { dominant: LEX.dominant })}</div>
   {/if}
 
   {#if history.length}
     <div class="hist panel">
       <button class="hhdr caps" onclick={() => { showHist = !showHist; sfx('click', { volume: 0.2 }) }}>
-        <span>{showHist ? '▾' : '▸'} RECENT · {history.length}</span>
+        <span>{tr('{n} RECENT · {history}', { n: showHist ? '▾' : '▸', history: history.length })}</span>
       </button>
       {#if showHist}
         {#each history as a (a.threat)}
           <div class="hrow caps sev-{a.severity}" class:lfalse={likelyFalse(a)}>
-            <span class="htx"><span class="ht">[{hhmmss(a.ts)}]</span> {a.type} · {a.cam}</span>
-            {#if a.clip}<button class="hrp" title="REPLAY CLIP" onclick={() => openReplay(a)}>▶</button>{/if}
+            <span class="htx"><span class="ht">[{hhmmss(a.ts)}]</span> {trServer(a.type)} · {a.cam}</span>
+            {#if a.clip}<button class="hrp" title={tr('REPLAY CLIP')} onclick={() => openReplay(a)}>▶</button>{/if}
           </div>
         {/each}
       {/if}
@@ -179,7 +181,7 @@
   <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
   <div class="rscrim" onclick={() => (replay = null)} role="presentation">
     <div class="rbox" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" tabindex="-1">
-      <div class="rhdr caps"><span class="hot">▶</span> ALERT REPLAY <button class="rx" onclick={() => (replay = null)} aria-label="close">×</button></div>
+      <div class="rhdr caps"><span class="hot">▶</span> {tr('ALERT REPLAY')} <button class="rx" onclick={() => (replay = null)} aria-label={tr('close')}>×</button></div>
       <div class="rstage">
         <!-- svelte-ignore a11y_media_has_caption -->
         <video src={replay} autoplay loop controls class:ready={!vLoading}
@@ -192,10 +194,10 @@
         {#if vLoading || vError}
           <div class="rload">
             {#if vError}
-              <div class="rerr caps">CLIP UNAVAILABLE</div>
+              <div class="rerr caps">{tr('CLIP UNAVAILABLE')}</div>
             {:else}
               <div class="rspin"></div>
-              <div class="rmsg caps">BUFFERING INCIDENT<span class="rdot"></span></div>
+              <div class="rmsg caps">{tr('BUFFERING INCIDENT')}<span class="rdot"></span></div>
             {/if}
           </div>
         {/if}

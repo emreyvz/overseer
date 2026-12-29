@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   // A term you can ask about, in place.
   //
   // The perception screens were written in the vocabulary of the people who built them. An
@@ -87,7 +88,7 @@
       style={`left:${x}px; ${flip ? 'top' : 'bottom'}:${flip ? y : window.innerHeight - y}px`}>
       <span class="bt">{label}</span>
       <span class="bw">{entry.what}</span>
-      {#if plain && entry.plain}<span class="bn">called “{term}” in the technical readouts</span>{/if}
+      {#if plain && entry.plain}<span class="bn">{tr('called “{term}” in the technical readouts', { term })}</span>{/if}
     </span>
   {/if}
 {:else}

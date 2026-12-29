@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from '../../lib/i18n'
   // BEDROCK — the timeline.
   //
   // A Gantt of reality: one lane per entity, one bar per fact, spanning the interval the fact
@@ -69,8 +70,8 @@
   const stamp = (ts: number) => {
     const d = new Date(ts)
     return span > 3 * 86_400_000
-      ? d.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })
-      : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+      ? d.toLocaleDateString(locale, { day: '2-digit', month: 'short' })
+      : d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
   }
 </script>
 
@@ -79,7 +80,7 @@
     {#each ticks as t}
       <span class="ax" style={`left:${t.pct}%`}>{stamp(t.ts)}</span>
     {/each}
-    {#if zoom > 1}<button class="fit caps" onclick={fit}>⤢ FIT</button>{/if}
+    {#if zoom > 1}<button class="fit caps" onclick={fit}>{tr('⤢ FIT')}</button>{/if}
   </div>
 
   <!-- density ribbon doubles as the zoom minimap -->
@@ -122,7 +123,7 @@
       </div>
     {/each}
     {#if !rows.length}
-      <div class="none caps">NO FACTS IN THIS WINDOW</div>
+      <div class="none caps">{tr('NO FACTS IN THIS WINDOW')}</div>
     {/if}
   </div>
 
@@ -131,7 +132,7 @@
       <span class="lg"><span class="ldot" style={`background:${col}`}></span>{fam}</span>
     {/each}
     <span class="spacer"></span>
-    <span class="lg dim">BAR OPACITY AND UNDERLINE = CONFIDENCE</span>
+    <span class="lg dim">{tr('BAR OPACITY AND UNDERLINE = CONFIDENCE')}</span>
   </div>
 </div>
 

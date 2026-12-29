@@ -1,4 +1,5 @@
 // OVERSEER — REST client for the FastAPI bridge. Falls back gracefully when offline.
+import type { Lang } from './i18n'
 import type * as T from './types'
 
 const API_BASE = (import.meta.env.VITE_API_BASE as string | undefined) ?? 'http://127.0.0.1:8787'
@@ -222,7 +223,7 @@ export const api = {
 export type AiFeatureKey = 'chat' | 'search' | 'summarize' | 'explain' | 'vision' | 'rules' | 'correlate' | 'advise' | 'semantic' | 'operate'
   | 'triage' | 'incidents' | 'insights' | 'casework' | 'briefing'
 // Authority and hourly budget of the AI's background work.
-export interface AiLimits { autonomy: 'observe' | 'assist' | 'act'; calls_per_hour: number; images_per_hour: number; patrol_minutes: number; language: 'en' | 'tr' }
+export interface AiLimits { autonomy: 'observe' | 'assist' | 'act'; calls_per_hour: number; images_per_hour: number; patrol_minutes: number; language: Lang }
 export interface AiStatus {
   enabled: boolean
   provider?: string

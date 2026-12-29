@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Social X-ray: each person's attention direction as a cone, plus links between people who are
   // genuinely interacting. Designed to be READABLE, not twitchy: positions and links are eased and
   // hysteretic (a link must persist to appear and lingers as it fades), so it does not flicker. Only
@@ -87,9 +88,9 @@
         const bFa = pb.facing ? facesToward(pb.fx, pb.fy, pb.hx, pb.hy, pa.hx, pa.hy) : -1
         const closing = ((a.vx - b.vx) * (a.gx - b.gx) + (a.vy - b.vy) * (a.gy - b.gy)) < -0.003
         let kind = '', label = ''
-        if (prox < 2.1 && aFb > TOWARD && bFa > TOWARD) { kind = 'engaged'; label = 'ENGAGED' }
-        else if (prox < 2.2 && (aFb > TOWARD || bFa > TOWARD)) { kind = 'watch'; label = 'WATCHING' }
-        else if (prox < 3.2 && closing && (a.speed > 0.05 || b.speed > 0.05)) { kind = 'approach'; label = 'APPROACHING' }
+        if (prox < 2.1 && aFb > TOWARD && bFa > TOWARD) { kind = 'engaged'; label = tr('ENGAGED') }
+        else if (prox < 2.2 && (aFb > TOWARD || bFa > TOWARD)) { kind = 'watch'; label = tr('WATCHING') }
+        else if (prox < 3.2 && closing && (a.speed > 0.05 || b.speed > 0.05)) { kind = 'approach'; label = tr('APPROACHING') }
         else continue
         cand.set(a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`, { kind, label })
       }

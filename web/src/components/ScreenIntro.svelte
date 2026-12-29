@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   // The header block that answers "what is this and what do I do here", on every perception
   // screen, before anything else.
   //
@@ -24,8 +25,8 @@
     <p class="w">{what}</p>
     {#if hint}<p class="h"><span class="arw">→</span>{hint}</p>{/if}
   </div>
-  {#if look}<p class="look"><span class="lk">START HERE</span>{look}</p>{/if}
-  <p class="k">Anything <span class="mk">underlined<span class="q">?</span></span> explains itself</p>
+  {#if look}<p class="look"><span class="lk">{tr('START HERE')}</span>{look}</p>{/if}
+  <p class="k"><span class="mk">{tr('Underlined words')}<span class="q">?</span></span> {tr('explain themselves')}</p>
 </div>
 
 <style>

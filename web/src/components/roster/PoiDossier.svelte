@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from '../../lib/i18n'
   // Cinematic subject profile screen. Full-screen, dark and glassy: a subject hero with
   // a targeting reticle that locks onto the portrait and a large display designation, animated
   // count-up stats, and an interactive movement trace (pan/zoom map with live feeds at every
@@ -31,15 +32,15 @@
 
   let a = $derived($annotations[entry.id] ?? {})
   let live = $derived(now - entry.last_ts < LIVE_MS)
-  let kind = $derived(entry.cls === 'vehicle' ? 'VEHICLE PROFILE' : 'PERSON PROFILE')
+  let kind = $derived(entry.cls === 'vehicle' ? tr('VEHICLE PROFILE') : tr('PERSON PROFILE'))
   const camByName = (name?: string | null) => $cameras.find((c) => c.name === name)
   const photo = $derived(entry.snapshot ? `${API}${entry.snapshot}?t=${entry.last_ts}` : '')
   // Portrait focuses on the FACE (backend YuNet crop); falls back to the full photo when no
   // face is detected. faceFailed resets naturally per subject ({#key selected.id} remounts).
   let faceFailed = $state(false)
-  const faceSrc = $derived(entry.snapshot ? `${API}/api/roster/${entry.id}/face?t=${entry.last_ts}` : '')
+  const faceSrc = $derived(entry.snapshot ? tr('{API}/api/roster/{id}/face?t={last_ts}', { API, id: entry.id, last_ts: entry.last_ts }) : '')
   const heroSrc = $derived(
-    cutout ? `${API}/api/roster/${entry.id}/cutout?t=${entry.last_ts}` : ((faceSrc && !faceFailed) ? faceSrc : photo))
+    cutout ? tr('{API}/api/roster/{id}/cutout?t={last_ts}', { API, id: entry.id, last_ts: entry.last_ts }) : ((faceSrc && !faceFailed) ? faceSrc : photo))
   function onHeroError() { if (!cutout && !faceFailed) faceFailed = true }
   const clipUrl = $derived(entry.clip ? `${API}${entry.clip}` : '')
   const lastCamId = $derived(camByName(entry.cam)?.id)
@@ -120,23 +121,23 @@
       })
       enroll({ kind: entry.cls === 'vehicle' ? 'vehicle' : 'person', name: a.alias || entry.id,
         image: img, threat: 'watch', color: entry.attrs?.upper_color, cam: entry.cam ?? undefined })
-      flashBanner('LOCATING ACROSS FEEDS_', false, 1400)
+      flashBanner(tr('LOCATING ACROSS FEEDS_'), false, 1400)
       watchlistOpen.set(true)
       close()
-    } catch { flashBanner('CANNOT LOCATE', false, 1200); finding = false }
+    } catch { flashBanner(tr('CANNOT LOCATE'), false, 1200); finding = false }
   }
   async function playJourney() {
     if (superLoading) return
     superLoading = true; sfx('sonar')
     try { const r = await api.supercut(entry.id); superUrl = `${API}${r.url}` }
-    catch { flashBanner('NO JOURNEY CLIPS YET', false, 1400) }
+    catch { flashBanner(tr('NO JOURNEY CLIPS YET'), false, 1400) }
     superLoading = false
   }
   async function toggleWatch() {
     const next = !watched
     watchLocal = next
     sfx(next ? 'sonar' : 'click')
-    flashBanner(next ? `BOLO SET · ${entry.id}` : 'BOLO CLEARED', false, 1200)
+    flashBanner(next ? tr('BOLO SET · {id}', { id: entry.id }) : tr('BOLO CLEARED'), false, 1200)
     try { await api.watchRoster(entry.id, next) } catch { watchLocal = null }
   }
 
@@ -147,10 +148,10 @@
   const hhmm = (ms: number) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` }
   function ago(ms: number): string {
     const s = Math.max(0, Math.round((now - ms) / 1000))
-    if (s < 5) return 'JUST NOW'
-    if (s < 60) return `${s}S AGO`
+    if (s < 5) return tr('JUST NOW')
+    if (s < 60) return tr('{sec}S AGO', { sec: s })
     const m = Math.round(s / 60)
-    return m < 60 ? `${m}M AGO` : `${Math.round(m / 60)}H AGO`
+    return m < 60 ? tr('{m}M AGO', { m }) : tr('{m}H AGO', { m: Math.round(m / 60) })
   }
   function duration(ms: number): string {
     const m = Math.round(ms / 60000)
@@ -207,7 +208,7 @@
     sfx('glitch'); triggerGlitch(220)
     activeCam.set(cam.id)
     if (!SIM) sendCommand(`connect:${cam.name}`)
-    flashBanner(`OBSERVING ${cam.name}`, false, 1200)
+    flashBanner(tr('OBSERVING {name}', { name: cam.name }), false, 1200)
     mode.set('pov')
   }
   function close() { if (closing) return; sfx('click'); closing = true; setTimeout(onclose, 360) }
@@ -223,28 +224,28 @@
 <div class="poi" class:closing role="dialog" aria-modal="true" aria-label={kind}>
   <div class="vign"></div>
   <div class="scan"></div>
-  <button class="close caps" onclick={close}>CLOSE <span>✕</span></button>
+  <button class="close caps" onclick={close}>{tr('CLOSE')} <span>✕</span></button>
   <div class="watermark caps">{entry.id}</div>
 
   <div class="stage">
     <!-- HERO -->
     <section class="hero">
       <div class="portrait" class:livef={live}>
-        {#if recon?.image}<img class="clarified" src={`data:image/jpeg;base64,${recon.image}`} alt="clarified" />
+        {#if recon?.image}<img class="clarified" src={`data:image/jpeg;base64,${recon.image}`} alt={tr('clarified')} />
         {:else if entry.snapshot}<img src={heroSrc} alt="" onerror={onHeroError} />
-        {:else}<div class="noimg caps">NO IMAGE ON FILE</div>{/if}
+        {:else}<div class="noimg caps">{tr('NO IMAGE ON FILE')}</div>{/if}
         <span class="ret tl"></span><span class="ret tr"></span><span class="ret bl"></span><span class="ret br"></span>
         <span class="reticle"></span>
-        <span class="lock caps">LOCK</span>
+        <span class="lock caps">{tr('LOCK')}</span>
         {#if reconBusy}<span class="portscan"></span>{/if}
-        {#if recon?.image}<span class="srbadge caps">◈ {recon.method === 'sr' ? 'AI SUPER-RES' : recon.method === 'multiframe' ? 'FUSED ×' + recon.frames_used : 'CLARIFIED'}</span>{/if}
-        {#if watched}<span class="bolo caps">◉ BOLO · WATCHED</span>{/if}
+        {#if recon?.image}<span class="srbadge caps">◈ {recon.method === 'sr' ? tr('AI SUPER-RES') : recon.method === 'multiframe' ? tr('FUSED ×{frames_used}', { frames_used: recon.frames_used }) : tr('CLARIFIED')}</span>{/if}
+        {#if watched}<span class="bolo caps">{tr('◉ BOLO · WATCHED')}</span>{/if}
         <div class="pbar">
-          {#if recon?.image}<button class="cut caps" onclick={() => (recon = null)}>× ORIGINAL</button>
-          {:else if entry.snapshot}<button class="cut caps" onclick={() => (cutout = !cutout)}>{cutout ? 'RESTORE BG' : 'ISOLATE'}</button>{/if}
-          {#if entry.snapshot || recon?.image}<button class="cut caps" onclick={() => openViewer(!!recon?.image)} title="View large">⛶ FULL</button>{/if}
+          {#if recon?.image}<button class="cut caps" onclick={() => (recon = null)}>{tr('× ORIGINAL')}</button>
+          {:else if entry.snapshot}<button class="cut caps" onclick={() => (cutout = !cutout)}>{cutout ? tr('RESTORE BG') : tr('ISOLATE')}</button>{/if}
+          {#if entry.snapshot || recon?.image}<button class="cut caps" onclick={() => openViewer(!!recon?.image)} title={tr('View large')}>{tr('⛶ FULL')}</button>{/if}
         </div>
-        {#if camByName(entry.cam)}<button class="s3d caps" onclick={() => spatialOpen.set(camByName(entry.cam)!.id)} title="Reconstruct this subject's scene in 3D">⛶ 3D</button>{/if}
+        {#if camByName(entry.cam)}<button class="s3d caps" onclick={() => spatialOpen.set(camByName(entry.cam)!.id)} title={tr('Reconstruct this subject\'s scene in 3D')}>⛶ 3D</button>{/if}
       </div>
 
       <div class="ident">
@@ -257,34 +258,34 @@
           {#if entry.plate}<span class="tag plate">▤ {entry.plate}</span>{/if}
         </div>
         <div class="statusline caps" class:live>
-          <span class="pip"></span>{live ? `TRACKING · ${entry.cam ?? '—'}` : `LAST SEEN · ${entry.cam ?? '—'} · ${ago(entry.last_ts)}`}
+          <span class="pip"></span>{live ? tr('TRACKING · {cam}', { cam: entry.cam ?? '—' }) : tr('LAST SEEN · {cam} · {last_ts}', { cam: entry.cam ?? '—', last_ts: ago(entry.last_ts) })}
         </div>
       </div>
 
       <div class="stats">
-        <div class="stat"><span class="num">{Math.round($obsN)}</span><span class="lbl caps">SIGHTINGS</span></div>
-        <div class="stat"><span class="num">{Math.round($camN)}</span><span class="lbl caps">CAMERAS</span></div>
-        <div class="stat"><span class="num sm">{duration(entry.last_ts - entry.first_ts)}</span><span class="lbl caps">TRACKED</span></div>
-        <div class="stat"><span class="num sm">{ago(entry.last_ts)}</span><span class="lbl caps">LAST SEEN</span></div>
+        <div class="stat"><span class="num">{Math.round($obsN)}</span><span class="lbl caps">{tr('SIGHTINGS')}</span></div>
+        <div class="stat"><span class="num">{Math.round($camN)}</span><span class="lbl caps">{tr('CAMERAS')}</span></div>
+        <div class="stat"><span class="num sm">{duration(entry.last_ts - entry.first_ts)}</span><span class="lbl caps">{tr('TRACKED')}</span></div>
+        <div class="stat"><span class="num sm">{ago(entry.last_ts)}</span><span class="lbl caps">{tr('LAST SEEN')}</span></div>
       </div>
 
       <div class="chron">
-        <div class="crow caps"><span class="k">FIRST CONTACT</span><span class="v">{entry.first_cam ?? '—'} · {clock24(entry.first_ts)}</span></div>
-        {#if apprLine}<div class="crow caps"><span class="k">APPEARANCE</span><span class="v">{apprLine}</span></div>{/if}
+        <div class="crow caps"><span class="k">{tr('FIRST CONTACT')}</span><span class="v">{entry.first_cam ?? '—'} · {clock24(entry.first_ts)}</span></div>
+        {#if apprLine}<div class="crow caps"><span class="k">{tr('APPEARANCE')}</span><span class="v">{apprLine}</span></div>{/if}
       </div>
 
       <div class="assoc">
-        <div class="ah caps">◇ RELATIONSHIP NETWORK</div>
+        <div class="ah caps">{tr('◇ RELATIONSHIP NETWORK')}</div>
         <div class="egowrap"><EgoGraph id={entry.id} {onopen} /></div>
       </div>
 
-      <textarea class="notes" placeholder="INTELLIGENCE NOTE…" value={a.notes ?? ''}
+      <textarea class="notes" placeholder={tr('INTELLIGENCE NOTE…')} value={a.notes ?? ''}
         oninput={(ev) => annotate(entry.id, { notes: (ev.target as HTMLTextAreaElement).value })}></textarea>
       <div class="actions">
-        <button class="watch caps" class:on={watched} onclick={toggleWatch}>{watched ? '◉ WATCHING' : '◎ WATCHLIST'}</button>
-        {#if focusNode}<button class="observe caps" onclick={() => observe(focusNode.name)}><span class="ico"></span>OBSERVE</button>{/if}
+        <button class="watch caps" class:on={watched} onclick={toggleWatch}>{watched ? tr('◉ WATCHING') : tr('◎ WATCHLIST')}</button>
+        {#if focusNode}<button class="observe caps" onclick={() => observe(focusNode.name)}><span class="ico"></span>{tr('OBSERVE')}</button>{/if}
       </div>
-      <button class="find caps" onclick={findAcross}>{finding ? 'LOCATING_' : '⌖ FIND ACROSS CAMERAS'}</button>
+      <button class="find caps" onclick={findAcross}>{finding ? tr('LOCATING_') : tr('⌖ FIND ACROSS CAMERAS')}</button>
     </section>
 
     <!-- LIVE + SIGHTING + MOVEMENT TRACE -->
@@ -292,11 +293,11 @@
       <div class="livewall">
         <figure class="wcell">
           <figcaption class="wcap caps">
-            <span class="wt">◈ {superUrl ? 'JOURNEY SUPERCUT' : 'SIGHTING'}</span>
+            <span class="wt">◈ {superUrl ? tr('JOURNEY SUPERCUT') : tr('SIGHTING')}</span>
             {#if superUrl}
-              <button class="jbtn" onclick={() => (superUrl = null)}>× SIGHTING</button>
+              <button class="jbtn" onclick={() => (superUrl = null)}>{tr('× SIGHTING')}</button>
             {:else}
-              <button class="jbtn" onclick={playJourney}>{superLoading ? 'BUILDING…' : '▶ PLAY JOURNEY'}</button>
+              <button class="jbtn" onclick={playJourney}>{superLoading ? tr('BUILDING…') : tr('▶ PLAY JOURNEY')}</button>
             {/if}
           </figcaption>
           <div class="wbody">
@@ -307,15 +308,15 @@
               <video src={clipUrl} autoplay loop muted playsinline></video>
             {:else if photo}
               <img src={photo} alt="" /><span class="scanline"></span>
-            {:else}<div class="noimg caps">NO SIGHTING</div>{/if}
+            {:else}<div class="noimg caps">{tr('NO SIGHTING')}</div>{/if}
             <span class="brk tl"></span><span class="brk tr"></span><span class="brk bl"></span><span class="brk br"></span>
           </div>
         </figure>
         <figure class="wcell">
-          <figcaption class="wcap caps"><span class="wt wlive" class:on={live}>{live ? '● LIVE FEED' : '○ FEED'}</span><span class="wsub">{entry.cam ?? '—'}</span></figcaption>
+          <figcaption class="wcap caps"><span class="wt wlive" class:on={live}>{live ? tr('● LIVE FEED') : tr('○ FEED')}</span><span class="wsub">{entry.cam ?? '—'}</span></figcaption>
           <div class="wbody">
-            {#if lastCamId}<LiveThumb id={lastCamId} fps={6} />{:else}<div class="noimg caps">NO FEED</div>{/if}
-            {#if live}<span class="livetag caps"><span class="d"></span>TRACKING</span>{/if}
+            {#if lastCamId}<LiveThumb id={lastCamId} fps={6} />{:else}<div class="noimg caps">{tr('NO FEED')}</div>{/if}
+            {#if live}<span class="livetag caps"><span class="d"></span>{tr('TRACKING')}</span>{/if}
             <span class="brk tl"></span><span class="brk tr"></span><span class="brk bl"></span><span class="brk br"></span>
           </div>
         </figure>
@@ -323,7 +324,7 @@
 
       <div class="lower">
       <div class="mapwrap">
-      <div class="thead caps"><span class="tt">MOVEMENT TRACE</span><span class="th-sub">{nodes.length} CAMERA{nodes.length > 1 ? 'S' : ''} · DRAG · ZOOM</span></div>
+      <div class="thead caps"><span class="tt">{tr('MOVEMENT TRACE')}</span><span class="th-sub">{tr('{nodes} CAMERA{s} · DRAG · ZOOM', { nodes: nodes.length, s: nodes.length > 1 ? 'S' : '' })}</span></div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <svg bind:this={svg} class="net" viewBox={`0 0 ${VW} ${VH}`} onwheel={onWheel}
         onpointerdown={onDown} onpointermove={onMove} onpointerup={onUp}>
@@ -349,7 +350,7 @@
               <foreignObject x="15" y={big ? -54 : -40} width={big ? 196 : 128} height={big ? 152 : 104} style="overflow: visible">
                 <div class="ncard" class:big class:curcard={nd.cur}>
                   <div class="nthumb">
-                    {#if nd.id}<LiveThumb id={nd.id} fps={big ? 4 : 2} />{:else}<div class="noimg caps">NO FEED</div>{/if}
+                    {#if nd.id}<LiveThumb id={nd.id} fps={big ? 4 : 2} />{:else}<div class="noimg caps">{tr('NO FEED')}</div>{/if}
                     {#if nd.cur && live}<span class="ndot"></span>{/if}
                   </div>
                   <div class="nmeta caps"><span class="nn">{nd.name}</span><span class="ns">{clock24(nd.first)} · {nd.count}×</span></div>
@@ -375,45 +376,45 @@
       <!-- LONG-TERM DOSSIER + PHOTO RECONSTRUCTION (features 5/6/7) -->
       <div class="dossier">
         <div class="dhead caps">
-          <span class="dt">◇ LONG-TERM IDENTITY</span>
+          <span class="dt">{tr('◇ LONG-TERM IDENTITY')}</span>
           {#each entry.subject_flags ?? [] as f}<span class="dflag">{f.replace('_', ' ')}</span>{/each}
         </div>
         {#if entry.subject_uid == null}
-          <div class="dempty caps">BUILDING LONG-TERM PROFILE…</div>
+          <div class="dempty caps">{tr('BUILDING LONG-TERM PROFILE…')}</div>
         {:else}
           <div class="dbody">
             <div class="drecon">
               <div class="rphoto">
-                {#if recon?.image}<img src={'data:image/jpeg;base64,' + recon.image} alt="reconstruction" />
+                {#if recon?.image}<img src={'data:image/jpeg;base64,' + recon.image} alt={tr('reconstruction')} />
                 {:else if photo}<img src={photo} alt="" />
-                {:else}<div class="noimg caps">NO IMAGE</div>{/if}
+                {:else}<div class="noimg caps">{tr('NO IMAGE')}</div>{/if}
                 {#if reconBusy}<span class="rscan"></span>{/if}
               </div>
               <button class="rbtn caps" onclick={reconstruct} disabled={reconBusy}>
-                {reconBusy ? 'CLARIFYING…' : recon?.image ? '↻ RE-CLARIFY' : '✧ CLARIFY PHOTO'}
+                {reconBusy ? tr('CLARIFYING…') : recon?.image ? tr('↻ RE-CLARIFY') : tr('✧ CLARIFY PHOTO')}
               </button>
-              {#if recon}<span class="rmsg caps">{recon.image ? (recon.method === 'sr' ? `AI SUPER-RES · ${recon.frames_used} FRAME${recon.frames_used === 1 ? '' : 'S'}` : recon.method === 'multiframe' ? `FUSED ${recon.frames_used} FRAMES` : 'ENHANCED') : (recon.reason === 'not_enough_frames' ? `NEED MORE CROPS (${recon.frames_offered ?? 0})` : recon.reason)}</span>{/if}
+              {#if recon}<span class="rmsg caps">{recon.image ? (recon.method === 'sr' ? tr('AI SUPER-RES · {frames_used} FRAME{s}', { frames_used: recon.frames_used, s: recon.frames_used === 1 ? '' : 'S' }) : recon.method === 'multiframe' ? tr('FUSED {frames_used} FRAMES', { frames_used: recon.frames_used }) : tr('ENHANCED')) : (recon.reason === 'not_enough_frames' ? tr('NEED MORE CROPS ({frames_offered})', { frames_offered: recon.frames_offered ?? 0 }) : recon.reason)}</span>{/if}
             </div>
             <div class="dinfo">
               {#if dossier}
-                <div class="drow caps"><span class="dk">SEEN</span><span class="dv">{dossier.distinct_days} DAYS · {dossier.sighting_count}×</span></div>
-                <div class="drow caps"><span class="dk">CAMERAS</span><span class="dv">{dossier.per_camera.map((c) => c.cam).slice(0, 4).join(' · ') || '—'}</span></div>
+                <div class="drow caps"><span class="dk">{tr('SEEN')}</span><span class="dv">{tr('{distinct_days} DAYS · {sighting_count}×', { distinct_days: dossier.distinct_days, sighting_count: dossier.sighting_count })}</span></div>
+                <div class="drow caps"><span class="dk">{tr('CAMERAS')}</span><span class="dv">{dossier.per_camera.map((c) => c.cam).slice(0, 4).join(' · ') || '—'}</span></div>
                 {#if dossier.attrs?.cadence_hz || dossier.attrs?.build_ratio || dossier.attrs?.leg_ratio}
-                  <div class="drow caps"><span class="dk">GAIT/BODY</span><span class="dv">{#if dossier.attrs.cadence_hz}{num(dossier.attrs.cadence_hz)}HZ{/if}{#if dossier.attrs.build_ratio} · BUILD {num(dossier.attrs.build_ratio)}{/if}{#if dossier.attrs.leg_ratio} · LEG {num(dossier.attrs.leg_ratio)}{/if}</span></div>
+                  <div class="drow caps"><span class="dk">{tr('GAIT/BODY')}</span><span class="dv">{#if dossier.attrs.cadence_hz}{tr('{cadence_hz}HZ', { cadence_hz: num(dossier.attrs.cadence_hz) })}{/if}{#if dossier.attrs.build_ratio} {tr('· BUILD {build_ratio}', { build_ratio: num(dossier.attrs.build_ratio) })}{/if}{#if dossier.attrs.leg_ratio} {tr('· LEG {leg_ratio}', { leg_ratio: num(dossier.attrs.leg_ratio) })}{/if}</span></div>
                 {/if}
-                <div class="dwhen caps">HOUR OF DAY</div>
+                <div class="dwhen caps">{tr('HOUR OF DAY')}</div>
                 <div class="dhours">{#each dossier.hour_histogram as v, h}<span class="dhb" class:hot={v > 0} style="height:{4 + (v / maxHour) * 22}px" title="{h}:00 · {v}"></span>{/each}</div>
-              {:else}<div class="dempty caps">LOADING…</div>{/if}
+              {:else}<div class="dempty caps">{tr('LOADING…')}</div>{/if}
             </div>
           </div>
           <!-- previous crops on file: see them (and the count) before clarifying -->
-          <div class="dwhen caps">PHOTOS ON FILE · {shots.length}</div>
+          <div class="dwhen caps">{tr('PHOTOS ON FILE · {shots}', { shots: shots.length })}</div>
           <div class="dshots">
             {#if shots.length}
               {#each shots as s (s.id)}
-                <img class="dshot" src={`${API}${s.snapshot}`} alt="" title={`${s.cam ?? '?'} · ${new Date(s.ts * 1000).toLocaleString()}`} />
+                <img class="dshot" src={`${API}${s.snapshot}`} alt="" title={`${s.cam ?? '?'} · ${new Date(s.ts * 1000).toLocaleString(locale)}`} />
               {/each}
-            {:else}<span class="dempty caps">NO STORED CROPS YET</span>{/if}
+            {:else}<span class="dempty caps">{tr('NO STORED CROPS YET')}</span>{/if}
           </div>
         {/if}
       </div>
@@ -424,22 +425,22 @@
   {#if viewer}
     <!-- full-screen photo viewer: original vs super-res, large -->
     <div class="viewer">
-      <button class="vbackdrop" aria-label="close" onclick={closeViewer}></button>
+      <button class="vbackdrop" aria-label={tr('close')} onclick={closeViewer}></button>
       <div class="vpanel">
         <div class="vhead caps">
           <div class="vtabs">
-            <button class:on={!viewerSuper} onclick={() => (viewerSuper = false)}>ORIGINAL</button>
-            {#if recon?.image}<button class:on={viewerSuper} onclick={() => (viewerSuper = true)}>◈ SUPER-RES</button>{/if}
+            <button class:on={!viewerSuper} onclick={() => (viewerSuper = false)}>{tr('ORIGINAL')}</button>
+            {#if recon?.image}<button class:on={viewerSuper} onclick={() => (viewerSuper = true)}>{tr('◈ SUPER-RES')}</button>{/if}
           </div>
           <span class="vname">{designation}</span>
-          <button class="vclose caps" onclick={closeViewer}>CLOSE ✕</button>
+          <button class="vclose caps" onclick={closeViewer}>{tr('CLOSE ✕')}</button>
         </div>
         <div class="vbody">
           {#if viewerSuper && recon?.image}
-            <img src={`data:image/jpeg;base64,${recon.image}`} alt="super-res" />
+            <img src={`data:image/jpeg;base64,${recon.image}`} alt={tr('super-res')} />
           {:else if photo}
-            <img src={photo} alt="original" />
-          {:else}<div class="noimg caps">NO IMAGE</div>{/if}
+            <img src={photo} alt={tr('original')} />
+          {:else}<div class="noimg caps">{tr('NO IMAGE')}</div>{/if}
         </div>
       </div>
     </div>

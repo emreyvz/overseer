@@ -104,10 +104,181 @@ _TEXT = {
         "set_module": "{what} algılaması kapatılsın mı?",
         "subject": "Bu kişi veya araç",
     },
+    "es": {
+        "capped": "Me detuve tras {n} rondas.",
+        "failed": "La IA dejó de responder.",
+        "cut": "Mi respuesta quedó cortada.",
+        "empty": "No tengo respuesta para eso.",
+        "done": "Hecho hasta ahora: {what}.",
+        "nothing": "No se cambió nada.",
+        "clear_zones": "¿Eliminar todas las zonas dibujadas y sus reglas?",
+        "acknowledge_alerts": "¿Confirmar todas las alertas abiertas?",
+        "unwatch_subject": "¿Quitar {what} de la lista de vigilancia?",
+        "unwatch_plate": "¿Dejar de vigilar la matrícula {what}?",
+        "mark_false": "¿Marcar la última alerta como falsa alarma? {what}",
+        "set_baseline": "¿Reemplazar la referencia de vibración guardada?",
+        "set_module": "¿Desactivar la detección de {what}?",
+        "subject": "el sujeto",
+    },
+    "pt": {
+        "capped": "Parei após {n} rodadas.",
+        "failed": "A IA parou de responder.",
+        "cut": "Minha resposta foi cortada.",
+        "empty": "Não tenho resposta para isso.",
+        "done": "Feito até agora: {what}.",
+        "nothing": "Nada foi alterado.",
+        "clear_zones": "Remover todas as zonas desenhadas e suas regras?",
+        "acknowledge_alerts": "Confirmar todos os alertas abertos?",
+        "unwatch_subject": "Tirar {what} da lista de observação?",
+        "unwatch_plate": "Parar de monitorar a placa {what}?",
+        "mark_false": "Marcar o último alerta como alarme falso? {what}",
+        "set_baseline": "Substituir a referência de vibração salva?",
+        "set_module": "Desligar a detecção de {what}?",
+        "subject": "o alvo",
+    },
+    "fr": {
+        "capped": "Je me suis arrêté après {n} tours.",
+        "failed": "L'IA a cessé de répondre.",
+        "cut": "Ma réponse a été coupée.",
+        "empty": "Je n'ai pas de réponse à cela.",
+        "done": "Fait jusqu'ici : {what}.",
+        "nothing": "Rien n'a été modifié.",
+        "clear_zones": "Supprimer toutes les zones dessinées et leurs règles ?",
+        "acknowledge_alerts": "Acquitter toutes les alertes ouvertes ?",
+        "unwatch_subject": "Retirer {what} de la liste de surveillance ?",
+        "unwatch_plate": "Ne plus surveiller la plaque {what} ?",
+        "mark_false": "Marquer la dernière alerte comme fausse alarme ? {what}",
+        "set_baseline": "Remplacer la référence de vibration enregistrée ?",
+        "set_module": "Désactiver la détection {what} ?",
+        "subject": "le sujet",
+    },
+    "de": {
+        "capped": "Ich habe nach {n} Runden aufgehört.",
+        "failed": "Die KI antwortet nicht mehr.",
+        "cut": "Meine Antwort wurde abgeschnitten.",
+        "empty": "Darauf habe ich keine Antwort.",
+        "done": "Bisher erledigt: {what}.",
+        "nothing": "Es wurde nichts geändert.",
+        "clear_zones": "Alle gezeichneten Zonen und ihre Regeln entfernen?",
+        "acknowledge_alerts": "Alle offenen Alarme bestätigen?",
+        "unwatch_subject": "{what} von der Beobachtungsliste nehmen?",
+        "unwatch_plate": "Kennzeichen {what} nicht mehr beobachten?",
+        "mark_false": "Den letzten Alarm als Fehlalarm markieren? {what}",
+        "set_baseline": "Die gespeicherte Schwingungsreferenz ersetzen?",
+        "set_module": "Erkennung von {what} ausschalten?",
+        "subject": "das Zielobjekt",
+    },
+    "ru": {
+        "capped": "Я остановился после {n} шагов.",
+        "failed": "ИИ перестал отвечать.",
+        "cut": "Мой ответ был обрезан.",
+        "empty": "У меня нет ответа на это.",
+        "done": "Сделано: {what}.",
+        "nothing": "Ничего не изменено.",
+        "clear_zones": "Удалить все нарисованные зоны и их правила?",
+        "acknowledge_alerts": "Подтвердить все открытые тревоги?",
+        "unwatch_subject": "Убрать из списка наблюдения: {what}?",
+        "unwatch_plate": "Прекратить наблюдение за номером {what}?",
+        "mark_false": "Отметить последнюю тревогу как ложную? {what}",
+        "set_baseline": "Заменить сохранённый эталон вибрации?",
+        "set_module": "Выключить обнаружение: {what}?",
+        "subject": "этот объект",
+    },
+    "zh": {
+        "capped": "我在 {n} 轮后停止了。",
+        "failed": "AI 停止了响应。",
+        "cut": "我的回答被截断了。",
+        "empty": "我无法回答这个问题。",
+        "done": "目前已完成：{what}。",
+        "nothing": "没有任何更改。",
+        "clear_zones": "删除所有已绘制的区域及其规则吗？",
+        "acknowledge_alerts": "确认所有未处理的警报吗？",
+        "unwatch_subject": "将 {what} 移出监视名单吗？",
+        "unwatch_plate": "停止监视车牌 {what} 吗？",
+        "mark_false": "将最近的警报标记为误报吗？{what}",
+        "set_baseline": "替换已保存的振动基准吗？",
+        "set_module": "关闭 {what} 检测吗？",
+        "subject": "该目标",
+    },
+    "ja": {
+        "capped": "{n} 回で停止しました。",
+        "failed": "AI が応答しなくなりました。",
+        "cut": "回答が途中で切れました。",
+        "empty": "それにはお答えできません。",
+        "done": "ここまでに完了: {what}。",
+        "nothing": "何も変更していません。",
+        "clear_zones": "描いたゾーンとそのルールをすべて削除しますか？",
+        "acknowledge_alerts": "未対応のアラートをすべて確認済みにしますか？",
+        "unwatch_subject": "{what} を監視リストから外しますか？",
+        "unwatch_plate": "ナンバー {what} の監視をやめますか？",
+        "mark_false": "最新のアラートを誤報にしますか？{what}",
+        "set_baseline": "保存済みの振動基準を置き換えますか？",
+        "set_module": "{what} の検出をオフにしますか？",
+        "subject": "この対象",
+    },
+    "ko": {
+        "capped": "{n}회 후 중단했습니다.",
+        "failed": "AI가 응답을 멈췄습니다.",
+        "cut": "답변이 중간에 잘렸습니다.",
+        "empty": "그 질문에는 답할 수 없습니다.",
+        "done": "지금까지 완료: {what}.",
+        "nothing": "변경된 것이 없습니다.",
+        "clear_zones": "그린 구역과 규칙을 모두 삭제할까요?",
+        "acknowledge_alerts": "열린 알림을 모두 확인 처리할까요?",
+        "unwatch_subject": "{what}을(를) 감시 목록에서 뺄까요?",
+        "unwatch_plate": "번호판 {what} 감시를 중단할까요?",
+        "mark_false": "최근 알림을 오경보로 표시할까요? {what}",
+        "set_baseline": "저장된 진동 기준을 바꿀까요?",
+        "set_module": "{what} 감지를 끌까요?",
+        "subject": "이 대상",
+    },
+    "ar": {
+        "capped": "توقفت بعد {n} جولات.",
+        "failed": "توقف الذكاء الاصطناعي عن الرد.",
+        "cut": "انقطعت إجابتي.",
+        "empty": "ليس لدي جواب على ذلك.",
+        "done": "تم حتى الآن: {what}.",
+        "nothing": "لم يتغير شيء.",
+        "clear_zones": "هل تريد إزالة كل المناطق المرسومة وقواعدها؟",
+        "acknowledge_alerts": "هل تريد تأكيد كل التنبيهات المفتوحة؟",
+        "unwatch_subject": "هل تريد إزالة {what} من قائمة المراقبة؟",
+        "unwatch_plate": "هل تريد إيقاف مراقبة اللوحة {what}؟",
+        "mark_false": "هل تريد وضع علامة إنذار كاذب على آخر تنبيه؟ {what}",
+        "set_baseline": "هل تريد استبدال مرجع الاهتزاز المحفوظ؟",
+        "set_module": "هل تريد إيقاف كشف {what}؟",
+        "subject": "الهدف",
+    },
+    "hi": {
+        "capped": "मैं {n} चरणों के बाद रुक गया।",
+        "failed": "AI ने जवाब देना बंद कर दिया।",
+        "cut": "मेरा जवाब बीच में कट गया।",
+        "empty": "इसका मेरे पास कोई जवाब नहीं है।",
+        "done": "अब तक पूरा हुआ: {what}।",
+        "nothing": "कुछ भी नहीं बदला गया।",
+        "clear_zones": "बनाए गए सभी ज़ोन और उनके नियम हटाएँ?",
+        "acknowledge_alerts": "सभी खुले अलर्ट स्वीकार करें?",
+        "unwatch_subject": "{what} को निगरानी सूची से हटाएँ?",
+        "unwatch_plate": "नंबर प्लेट {what} की निगरानी बंद करें?",
+        "mark_false": "पिछले अलर्ट को झूठा अलार्म मानें? {what}",
+        "set_baseline": "सहेजा गया कंपन संदर्भ बदलें?",
+        "set_module": "{what} की पहचान बंद करें?",
+        "subject": "यह लक्ष्य",
+    },
 }
 
-_YES = r"(?:yes|yeah|yep|yup|sure|ok|okay|confirm|confirmed|do it|go ahead|evet|tamam|olur|onayla|onaylıyorum|onayliyorum|yap)"
-_NO = r"(?:no|nope|cancel|don'?t|do not|never mind|stop|hayır|hayir|yok|iptal|vazgeç|vazgeçtim|yapma|istemiyorum|dur)"
+_YES = (r"(?:yes|yeah|yep|yup|sure|ok|okay|confirm|confirmed|do it|go ahead|"
+        r"evet|tamam|olur|onayla|onaylıyorum|onayliyorum|yap|"
+        r"sí|si|vale|claro|confirmo|confirmar|adelante|hazlo|sim|claro|pode|pode fazer|"
+        r"oui|d'accord|confirme|confirmer|vas-y|allez-y|ja|jawohl|gerne|bestätigen|mach das|"
+        r"да|хорошо|подтверждаю|давай|ладно|"
+        r"是|是的|好|好的|可以|确认|行|はい|お願いします|確認|いいよ|実行して|네|예|응|좋아|좋아요|확인|해줘|"
+        r"نعم|أجل|موافق|حسنا|أكد|हाँ|हां|जी|जी हाँ|जी हां|ठीक है|पुष्टि करें|कर दो)")
+_NO = (r"(?:no|nope|cancel|don'?t|do not|never mind|stop|"
+       r"hayır|hayir|yok|iptal|vazgeç|vazgeçtim|yapma|istemiyorum|dur|"
+       r"cancela|cancelar|déjalo|não|nao|deixa|non|annule|annuler|arrête|laisse|nein|abbrechen|stopp|lass es|"
+       r"нет|отмена|не надо|стоп|"
+       r"不|不是|不要|不行|取消|停止|いいえ|いや|やめて|キャンセル|아니|아니요|아니오|취소|하지 마|그만|"
+       r"لا|إلغاء|توقف|नहीं|मत करो|रद्द करें|रहने दो|रुको)")
 _POLITE = r"(?:please|thanks|lütfen|teşekkürler)"
 
 
@@ -117,16 +288,37 @@ def _only(words: str, text: str) -> bool:
     return re.fullmatch(rf"\W*{words}(?:[\s,.!]+(?:{words}|{_POLITE}))*\W*", t) is not None
 
 
+_SCRIPTS = (("ja", r"[\u3040-\u30ff]"), ("ko", r"[\uac00-\ud7af]"), ("zh", r"[\u4e00-\u9fff]"),
+            ("ru", r"[\u0400-\u04ff]"), ("ar", r"[\u0600-\u06ff]"), ("hi", r"[\u0900-\u097f]"))
+# Letters and everyday words that point at one of the languages written in Latin letters.
+_LATIN = {
+    "tr": (r"[çğışöüİ]", r"ve|bir|mi|mu|kamera\w*|kac|var|nerede|goster|ac|kapat|sil|bul|ara|git|son|evet|"
+                         r"tamam|alarmlar\w*|kim|ne|bana|bu"),
+    "en": (r"(?!)", r"the|a|is|are|to|and|what|who|how|show|open|find|turn|go|clear|please|camera|"
+                    r"alerts?|yes|on|off|all|my|me"),
+    "es": (r"[ñ¿¡áíóú]", r"el|la|los|las|qué|que|muestra|muéstrame|abre|abrir|busca|cámara|hay|quién|cuántos|"
+                          r"cuántas|una|con|por|alertas|en|y|de|dónde"),
+    "pt": (r"[ãõâê]", r"o|os|as|que|mostre|mostra|abra|abrir|procure|câmera|quem|quantos|quantas|uma|com|"
+                       r"alertas|em|e|de|não|onde|no|na"),
+    "fr": (r"[èêàùœ]", r"le|la|les|des|montre|montrez|ouvre|ouvrir|cherche|caméra|qui|combien|une|avec|est|"
+                        r"alertes|et|de|où|quelle?|sur|dans|moi"),
+    "de": (r"[äß]", r"der|die|das|zeige?|öffne|suche|kamera|wer|wie|viele|eine?|mit|ist|alarme|und|wo|was|"
+                     r"mir|auf|alle|bitte|im"),
+}
+
+
 def _language(text: str, before: str) -> str:
-    """'en' or 'tr', for the sentences this module writes itself; `before` when it is unclear."""
-    low = text.lower()
-    tr = 3 * len(re.findall(r"[çğışöüİ]", text)) + len(re.findall(
-        r"\b(?:ve|bir|mi|mu|kamera\w*|kac|var|nerede|goster|ac|kapat|sil|bul|ara|git|son|evet|"
-        r"tamam|alarmlar\w*|kim|ne|bana|bu)\b", low))
-    en = len(re.findall(
-        r"\b(?:the|a|is|are|to|and|what|who|how|show|open|find|turn|go|clear|please|camera|"
-        r"alerts?|yes|on|off|all|my|me)\b", low))
-    return before if tr == en else ("tr" if tr > en else "en")
+    """The language of a request, for the sentences this module writes itself; `before` when it is
+    unclear, for example when the message is only a name."""
+    for lang, letters in _SCRIPTS:
+        if re.search(letters, text):
+            return lang
+    low = text.replace("İ", "i").lower()
+    score = {lang: 3 * len(re.findall(letters, text)) + len(re.findall(rf"\b(?:{words})\b", low))
+             for lang, (letters, words) in _LATIN.items()}
+    top = max(score.values())
+    best = [lang for lang, n in score.items() if n == top]
+    return best[0] if top and len(best) == 1 else (before if not top or before in best else best[0])
 
 
 def _off(v: Any) -> bool:

@@ -3,6 +3,7 @@
 // The live field and the divergence feed arrive over the WS (see ws.ts), so this file only owns
 // what the console needs on demand: the pulse history, the divergence ledger, and the SIM
 // fixtures that let the whole thing be built and screenshotted with no backend.
+import { tr } from './i18n'
 import { get } from 'svelte/store'
 import { activeCam, divergences, dreamStatus, modules } from './stores'
 import { api } from './api'
@@ -73,9 +74,9 @@ function simStatus(cam: string): DreamStatus {
   return {
     cam, tier: 'A', bucket: 3,
     buckets: [
-      { name: 'NIGHT', n: 120, maturity: 0.4 }, { name: 'DAWN', n: 60, maturity: 0.2 },
-      { name: 'MORNING', n: 900, maturity: 1 }, { name: 'MIDDAY', n: 1400, maturity: 1 },
-      { name: 'AFTERNOON', n: 1100, maturity: 1 }, { name: 'DUSK', n: 300, maturity: 1 },
+      { name: tr('NIGHT'), n: 120, maturity: 0.4 }, { name: tr('DAWN'), n: 60, maturity: 0.2 },
+      { name: tr('MORNING'), n: 900, maturity: 1 }, { name: tr('MIDDAY'), n: 1400, maturity: 1 },
+      { name: tr('AFTERNOON'), n: 1100, maturity: 1 }, { name: tr('DUSK'), n: 300, maturity: 1 },
     ],
     maturity: 1, sigma: 6.2,
     cells: cells.map((v) => Number(v.toFixed(2))), grid: [gw, gh],

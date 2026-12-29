@@ -1,14 +1,15 @@
 {
   "name": "web",
   "private": true,
-  "version": "0.12.15",
+  "version": "0.13.0",
   "type": "module",
   "main": "electron/main.cjs",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
+    "i18n": "node scripts/i18n.mjs",
+    "check": "node scripts/i18n.mjs && svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
     "electron": "electron .",
     "desktop": "vite build && electron .",
     "pack": "vite build && electron-builder"

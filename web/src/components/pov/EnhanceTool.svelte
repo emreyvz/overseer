@@ -2,6 +2,7 @@
      crisp PHOTOGRAPHIC close-up (Lanczos + denoise + local contrast + gentle sharpen, only a light
      SR blend — so it reads like a sharp optical zoom, not a cartoonish super-res). -->
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   import { get } from 'svelte/store'
   import { enhanceMode, enhanceResult, activeCam, povZoom, mode, flashBanner } from '../../lib/stores'
   import { api } from '../../lib/api'
@@ -46,8 +47,8 @@
     busy = true
     try {
       const { image } = await api.enhance(id, box)
-      if (image) { enhanceResult.set(image); sfx('ping') } else { flashBanner('NOTHING TO ENHANCE THERE', true, 1400) }
-    } catch { flashBanner('ENHANCE FAILED', true, 1400) }
+      if (image) { enhanceResult.set(image); sfx('ping') } else { flashBanner(tr('NOTHING TO ENHANCE THERE'), true, 1400) }
+    } catch { flashBanner(tr('ENHANCE FAILED'), true, 1400) }
     busy = false; rect = null; enhanceMode.set(false)
   }
   function cancel() { dragging = false; rect = null; enhanceMode.set(false) }
@@ -62,23 +63,23 @@
 
 {#if $mode === 'pov'}
   {#if !$enhanceMode && !$enhanceResult}
-    <button class="ebtn caps" onclick={activate} title="Draw a box to enhance that region (E)">⊹ ENHANCE</button>
+    <button class="ebtn caps" onclick={activate} title={tr('Draw a box to enhance that region (E)')}>{tr('⊹ ENHANCE')}</button>
   {/if}
 
   {#if $enhanceMode}
     <div class="ecatch" bind:this={host} onpointerdown={down} onpointermove={move} onpointerup={up} role="presentation">
-      <div class="ehint caps">DRAG A BOX TO ENHANCE · ESC TO CANCEL</div>
+      <div class="ehint caps">{tr('DRAG A BOX TO ENHANCE · ESC TO CANCEL')}</div>
       {#if rect}<div class="esel" style={`left:${rect.x}px;top:${rect.y}px;width:${rect.w}px;height:${rect.h}px`}></div>{/if}
-      {#if busy}<div class="ebusy caps"><span class="sp"></span>ENHANCING…</div>{/if}
+      {#if busy}<div class="ebusy caps"><span class="sp"></span>{tr('ENHANCING…')}</div>{/if}
     </div>
   {/if}
 
   {#if $enhanceResult}
     <div class="escrim" onclick={closeResult} role="presentation"></div>
     <div class="eloupe">
-      <div class="etop caps"><span>⊹ ENHANCED</span><button class="ex" onclick={closeResult} aria-label="close">✕</button></div>
-      <img src={$enhanceResult} alt="enhanced region" />
-      <div class="ebot caps"><button onclick={activate}>◱ SELECT AGAIN</button></div>
+      <div class="etop caps"><span>{tr('⊹ ENHANCED')}</span><button class="ex" onclick={closeResult} aria-label={tr('close')}>✕</button></div>
+      <img src={$enhanceResult} alt={tr('enhanced region')} />
+      <div class="ebot caps"><button onclick={activate}>{tr('◱ SELECT AGAIN')}</button></div>
     </div>
   {/if}
 {/if}

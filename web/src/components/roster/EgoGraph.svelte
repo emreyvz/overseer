@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Ego relationship network for the profile page: the subject at the centre, their direct
   // contacts (1 hop) and, in turn, WHO THOSE are linked to (2 hops). A deterministic force
   // layout arranges it; drag to pan, wheel to zoom (the standalone graph couldn't pan — this
@@ -89,14 +90,14 @@
 
 <div class="ego">
   {#if loading}
-    <div class="empty caps">MAPPING NETWORK_</div>
+    <div class="empty caps">{tr('MAPPING NETWORK_')}</div>
   {:else if g.nodes.length <= 1}
-    <div class="empty caps">NO KNOWN ASSOCIATIONS YET</div>
+    <div class="empty caps">{tr('NO KNOWN ASSOCIATIONS YET')}</div>
   {:else}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <svg class="canvas" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet"
       onpointerdown={down} onpointermove={move} onpointerup={up} onpointerleave={up} onwheel={wheel}
-      role="application" aria-label="Relationship network">
+      role="application" aria-label={tr('Relationship network')}>
       <g transform={`translate(${tx} ${ty}) scale(${k})`}>
         {#each g.edges as e (e.a + e.b)}
           {#if pos[e.a] && pos[e.b]}
@@ -123,7 +124,7 @@
         {/each}
       </g>
     </svg>
-    <div class="hint caps">DRAG TO PAN · SCROLL TO ZOOM · CENTRE = THIS SUBJECT</div>
+    <div class="hint caps">{tr('DRAG TO PAN · SCROLL TO ZOOM · CENTRE = THIS SUBJECT')}</div>
   {/if}
 </div>
 

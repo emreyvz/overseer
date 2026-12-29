@@ -20,6 +20,7 @@ module.exports = {
     {
       title: "Capabilities",
       items: [
+        { q: "Which languages does it speak?", a: "English, Turkish, Spanish, Brazilian Portuguese, French, German, Russian, Simplified Chinese, Japanese, Korean, Arabic and Hindi. The interface, voice commands and AI replies follow one language choice." },
         { q: "Which cameras are supported?", a: "RTSP and ONVIF network cameras (with LAN discovery), local video files and single images. Looped clips are handy for testing." },
         { q: "How accurate is the depth / 3D?", a: "Monocular depth (Depth Anything V2) is relative and generalises well. It is not metric without calibration; a guided calibration flow on the roadmap upgrades it to true scale." },
         { q: "Can I disable models I don't need?", a: "Yes. DETECTION class filters are gated at the detector, so turning off a class removes it from detection, tracking, Re-ID and analytics, real load shedding, and the setting persists." },

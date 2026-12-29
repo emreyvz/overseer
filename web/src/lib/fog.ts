@@ -4,11 +4,16 @@
 // near warm when it is off. The backend build costs a depth pass, so this refreshes on a slow
 // cadence (the geometry only changes when something large moves) and never polls in the
 // background.
+import { tr } from './i18n'
 import { get } from 'svelte/store'
 import { activeCam, coverage, modules, blindSpots } from './stores'
 import { api } from './api'
 import type { BlindSpot, Coverage, DoriTask } from './types'
 import { SIM } from './sim'
+
+export const TASK_NAME: Record<string, string> = {
+  detect: tr('DETECT'), observe: tr('OBSERVE'), recognise: tr('RECOGNISE'), identify: tr('IDENTIFY'),
+}
 
 const REFRESH_MS = 8000
 
@@ -98,8 +103,8 @@ export function activeBand(cov: Coverage) {
 export function bandCaption(cov: Coverage, task: DoriTask): string {
   const b = cov.bands.find((x) => x.task === task)
   if (!b) return ''
-  const verb = { detect: 'DETECT', observe: 'OBSERVE', recognise: 'RECOGNISE', identify: 'IDENTIFY' }[task]
-  return `${verb} REACHES ~${b.range_m} M · BEYOND THAT A TARGET IS UNDER ${b.px_per_m} PX PER METRE`
+  const verb = TASK_NAME[task]
+  return tr('{verb} REACHES ~{range_m} M · BEYOND THAT A TARGET IS UNDER {px_per_m} PX PER METRE', { verb, range_m: b.range_m, px_per_m: b.px_per_m })
 }
 
 // ── SIM fixtures ────────────────────────────────────────────────────────────────────────────
@@ -143,33 +148,33 @@ function simSpots(): BlindSpot[] {
   const now = Date.now() / 1000
   return [
     {
-      id: 1, kind: 'occlusion', name: 'MID LEFT', persistent: true,
+      id: 1, kind: 'occlusion', name: tr('MID LEFT'), persistent: true,
       polygon: [[0.16, 0.33], [0.30, 0.33], [0.30, 0.66], [0.16, 0.66]],
       area_m2: 14.2, first_seen: now - 6 * 86400, last_seen: now, events: 3,
       channels: { geometric: 1.0, optical: 0.2, radiometric: 0.0, empirical: 0.31 },
       remedies: [
-        { text: 'MOVE OR REMOVE THE OBJECT AT MID LEFT', recovers_m2: 14.2 },
-        { text: 'A SECOND CAMERA OPPOSITE MID LEFT WOULD SEE BEHIND IT', recovers_m2: 14.2 },
-        { text: 'RAISE THE CAMERA: A HIGHER MOUNT SHORTENS EVERY SHADOW', recovers_m2: null },
+        { text: tr('MOVE OR REMOVE THE OBJECT AT MID LEFT'), recovers_m2: 14.2 },
+        { text: tr('A SECOND CAMERA OPPOSITE MID LEFT WOULD SEE BEHIND IT'), recovers_m2: 14.2 },
+        { text: tr('RAISE THE CAMERA: A HIGHER MOUNT SHORTENS EVERY SHADOW'), recovers_m2: null },
       ],
     },
     {
-      id: 2, kind: 'radiometric', name: 'NEAR LEFT', persistent: true,
+      id: 2, kind: 'radiometric', name: tr('NEAR LEFT'), persistent: true,
       polygon: [[0.02, 0.70], [0.12, 0.70], [0.12, 0.94], [0.02, 0.94]],
       area_m2: 5.1, first_seen: now - 22 * 86400, last_seen: now, events: 0,
       channels: { geometric: 0.0, optical: 0.0, radiometric: 0.78, empirical: 0.12 },
       remedies: [
-        { text: 'ADD LIGHT AT NEAR LEFT', recovers_m2: 5.1 },
-        { text: 'CHECK THE LENS FOR DIRT OR CONDENSATION', recovers_m2: null },
+        { text: tr('ADD LIGHT AT NEAR LEFT'), recovers_m2: 5.1 },
+        { text: tr('CHECK THE LENS FOR DIRT OR CONDENSATION'), recovers_m2: null },
       ],
     },
     {
-      id: 3, kind: 'empirical', name: 'MID RIGHT', persistent: true,
+      id: 3, kind: 'empirical', name: tr('MID RIGHT'), persistent: true,
       polygon: [[0.70, 0.36], [0.80, 0.36], [0.80, 0.58], [0.70, 0.58]],
       area_m2: null, first_seen: now - 3 * 86400, last_seen: now, events: 7,
       channels: { geometric: 0.4, optical: 0.0, radiometric: 0.0, empirical: 0.42 },
       remedies: [
-        { text: 'TRACKS KEEP ENDING AT MID RIGHT — LOOK FOR AN OCCLUDER OR A LIGHTING EDGE', recovers_m2: null },
+        { text: tr('TRACKS KEEP ENDING AT MID RIGHT — LOOK FOR AN OCCLUDER OR A LIGHTING EDGE'), recovers_m2: null },
       ],
     },
   ]

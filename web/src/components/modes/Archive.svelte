@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr, locale } from '../../lib/i18n'
+  import { trServer } from '../../lib/serverText'
   // Archive: event history + period type counts (event search + statistics).
   import { onMount } from 'svelte'
   import { timeline } from '../../lib/stores'
@@ -7,7 +9,7 @@
   interface Row { ts: number; type: string; label: string; snapshot?: string | null }
   let events = $state<Row[]>([])
   let counts = $state<[string, number][]>([])
-  let source = $state('LIVE FEED')
+  let source = $state(tr('LIVE FEED'))
   let lightbox = $state<string | null>(null)
   const SNAP = (import.meta.env.VITE_API_BASE as string | undefined) ?? 'http://127.0.0.1:8787'
 
@@ -24,32 +26,32 @@
       const [ev, st] = await Promise.all([api.events(60), api.stats(now - 7 * 86400, now)])
       events = ev.map((e) => ({ ts: e.ts, type: e.type, label: e.label, snapshot: e.snapshot }))
       counts = Object.entries(st).sort((a, b) => b[1] - a[1])
-      source = 'ARCHIVE · LAST 7 DAYS'
+      source = tr('ARCHIVE · LAST 7 DAYS')
     } catch {
       fromTimeline()
-      source = 'OFFLINE · LIVE FEED'
+      source = tr('OFFLINE · LIVE FEED')
     }
   })
 
   let max = $derived(Math.max(1, ...counts.map(([, n]) => n)))
-  const hhmmss = (ts: number) => new Date(ts).toLocaleTimeString('tr-TR')
+  const hhmmss = (ts: number) => new Date(ts).toLocaleTimeString(locale)
 </script>
 
 <section class="archive">
-  <div class="hdr caps">/// ARCHIVE <span class="src">· {source}</span> <span class="hint">ESC · POV</span></div>
+  <div class="hdr caps">{tr('/// ARCHIVE')} <span class="src">· {source}</span> <span class="hint">{tr('ESC · POV')}</span></div>
   <div class="cols">
     <div class="list panel">
-      <div class="ph caps">EVENT HISTORY</div>
+      <div class="ph caps">{tr('EVENT HISTORY')}</div>
       {#each events as e}
         <button class="ev caps" class:has={e.snapshot} onclick={() => { if (e.snapshot) lightbox = SNAP + e.snapshot }}>
-          <span class="t">{hhmmss(e.ts)}</span><span class="ty">{e.type}</span><span class="lb">{e.label}{#if e.snapshot}<span class="pin"> ◉</span>{/if}</span>
+          <span class="t">{hhmmss(e.ts)}</span><span class="ty">{trServer(e.type)}</span><span class="lb">{trServer(e.label)}{#if e.snapshot}<span class="pin"> ◉</span>{/if}</span>
         </button>
       {/each}
-      {#if events.length === 0}<div class="empty caps">NO RECORDS</div>{/if}
+      {#if events.length === 0}<div class="empty caps">{tr('NO RECORDS')}</div>{/if}
     </div>
 
     <div class="stats panel">
-      <div class="ph caps">PERIOD SUMMARY</div>
+      <div class="ph caps">{tr('PERIOD SUMMARY')}</div>
       {#each counts as [type, n]}
         <div class="bar-row caps">
           <span class="bl">{type}</span>
@@ -57,14 +59,14 @@
           <span class="bn">{n}</span>
         </div>
       {/each}
-      {#if counts.length === 0}<div class="empty caps">NO DATA</div>{/if}
+      {#if counts.length === 0}<div class="empty caps">{tr('NO DATA')}</div>{/if}
     </div>
   </div>
 
   {#if lightbox}
-    <button class="lightbox" aria-label="close" onpointerdown={() => (lightbox = null)}>
+    <button class="lightbox" aria-label={tr('close')} onpointerdown={() => (lightbox = null)}>
       <img src={lightbox} alt="" />
-      <span class="lbx caps">◈ EVENT SNAPSHOT · CLICK TO CLOSE</span>
+      <span class="lbx caps">{tr('◈ EVENT SNAPSHOT · CLICK TO CLOSE')}</span>
     </button>
   {/if}
 </section>

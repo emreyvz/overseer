@@ -95,8 +95,8 @@ chmod +x overseer.sh
 Tagged releases are built by `.github/workflows/release.yml`, which runs the same three steps on a Windows and an Ubuntu runner, then attaches the installers to the GitHub Release as a draft. A version pushed as `v0.12.15` is stamped into the app automatically, so `web/package.json` does not have to be bumped in the same commit.
 
 ```bash
-git tag v0.12.15
-git push origin v0.12.15
+git tag v0.13.0
+git push origin v0.13.0
 ```
 
 <div class="callout"><div class="c-title">Next</div><p>See the <a href="{{ '/docs/project-structure/' | url }}">Project Structure</a> for what each of those directories holds.</p></div>

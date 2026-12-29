@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
+  import { trServer } from '../lib/serverText'
   // Overseer-style annotated replay: draws where to look on an incident clip — a
   // target bracket on the triggering object (person/vehicle/weapon/abandoned object),
   // the breached zone outline, and the AI 'why this fired' caption. Overlays the video.
@@ -38,16 +40,16 @@
   {#if box}
     <div class="tgt" style={`left:${box.l}%;top:${box.t}%;width:${box.w}%;height:${box.h}%`}>
       <div class="card caps" class:flip>
-        <div class="ctab"><span class="ci">{icon}</span> {label}</div>
-        {#if threat}<div class="crow"><span class="ck">THREAT</span><span class="cv">{threat}</span></div>{/if}
-        <div class="crow"><span class="ck">TRIGGER</span><span class="cv">{mark?.kind?.toUpperCase() ?? '—'}</span></div>
+        <div class="ctab"><span class="ci">{icon}</span> {trServer(label)}</div>
+        {#if threat}<div class="crow"><span class="ck">{tr('THREAT')}</span><span class="cv">{threat}</span></div>{/if}
+        <div class="crow"><span class="ck">{tr('TRIGGER')}</span><span class="cv">{(mark?.kind && trServer(mark.kind.toUpperCase())) ?? '—'}</span></div>
       </div>
     </div>
   {/if}
 
   <div class="cap caps">
-    <span class="chot">◇ WHY</span>
-    {#if reason}<span class="ctx">{reason}</span>{:else}<span class="cwait">ANALYZE THE INCIDENT FOR AN EXPLANATION</span>{/if}
+    <span class="chot">{tr('◇ WHY')}</span>
+    {#if reason}<span class="ctx">{trServer(reason)}</span>{:else}<span class="cwait">{tr('ANALYZE THE INCIDENT FOR AN EXPLANATION')}</span>{/if}
   </div>
 </div>
 

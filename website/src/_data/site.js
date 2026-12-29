@@ -19,9 +19,9 @@ module.exports = {
   ogImage: "/assets/img/og.svg",
   themeColor: "#0e1114",
   release: {
-    version: "0.12.15",
-    codename: "Fourth Dimension",
-    date: "2026-08-04",
+    version: "0.13.0",
+    codename: "Second Sight",
+    date: "2026-12-30",
   },
   // Headline stats surfaced on the home page (placeholders, easy to update).
   stats: [

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { trServer } from '../../lib/serverText'
+  import { tr } from '../../lib/i18n'
   import { onMount, onDestroy } from 'svelte'
   import { activeCam, cameras, conn, povZoom, flashBanner, enrollOpen, spatialOpen, modules, listenPlacing, perceptionPanel } from '../../lib/stores'
   import { SIM } from '../../lib/sim'
@@ -54,7 +56,7 @@
   let panNew = $state<{ id: string; name: string } | null>(null)
   let prevCam: string | null = null
   let swTimer: ReturnType<typeof setTimeout> | undefined
-  const nameOf = (id: string | null) => $cameras.find((c) => c.id === id)?.name ?? 'CAM —'
+  const nameOf = (id: string | null) => $cameras.find((c) => c.id === id)?.name ?? tr('CAM —')
   $effect(() => {
     const cur = $activeCam
     if (prevCam !== null && cur !== prevCam && cur) {
@@ -85,9 +87,9 @@
     try {
       const res = await api.inspect($activeCam, x, y)
       hits = res.detections ?? []
-      flashBanner(hits.length ? `${hits.length} TARGET${hits.length > 1 ? 'S' : ''} FOUND — CLICK TO ENROLL` : 'NO TARGET FOUND', hits.length === 0, 1400)
+      flashBanner(hits.length ? tr('{hits} TARGET{s} FOUND — CLICK TO ENROLL', { hits: hits.length, s: hits.length > 1 ? 'S' : '' }) : tr('NO TARGET FOUND'), hits.length === 0, 1400)
       clearTimeout(hitTimer); hitTimer = setTimeout(() => (hits = []), 6000)
-    } catch { flashBanner('INSPECT FAILED', true, 1200) }
+    } catch { flashBanner(tr('INSPECT FAILED'), true, 1200) }
     scanning = false
   }
 
@@ -153,8 +155,8 @@
     {#if $activeCam}<div class="cthumb"><LiveThumb id={$activeCam} fps={4} /></div>{/if}
     <div class="connecting">
       <div class="cspin"></div>
-      <div class="ctext caps">{$conn === 'reconnecting' ? 'RECONNECTING' : 'CONNECTING'} → {cam?.name ?? 'CAM —'}</div>
-      <div class="csub caps">ESTABLISHING FEED<span class="cdot"></span></div>
+      <div class="ctext caps">{$conn === 'reconnecting' ? tr('RECONNECTING') : tr('CONNECTING')} → {cam?.name ?? tr('CAM —')}</div>
+      <div class="csub caps">{tr('ESTABLISHING FEED')}<span class="cdot"></span></div>
     </div>
   {:else if !SIM && (!live || failed)}
     <NoSignal />
@@ -170,16 +172,16 @@
   {#if scanning}<div class="scanret" style={`left:${scanPt.x * 100}%;top:${scanPt.y * 100}%`}></div>{/if}
   {#each hits as h (h.id)}
     <button class="ihit" style={`left:${h.bbox[0] * 100}%;top:${h.bbox[1] * 100}%;width:${h.bbox[2] * 100}%;height:${h.bbox[3] * 100}%`}
-      onclick={() => enrollOpen.set(h)} title="enroll this target">
-      <span class="ihlabel caps">{h.klass} {Math.round(h.conf * 100)}% · ⊕</span>
+      onclick={() => enrollOpen.set(h)} title={tr('enroll this target')}>
+      <span class="ihlabel caps">{trServer(h.klass)} {Math.round(h.conf * 100)}% · ⊕</span>
     </button>
   {/each}
   {#if live && !failed}
     <button class="inspectbtn caps" class:on={inspectOn} onclick={() => { inspectOn = !inspectOn; hits = []; sfx('click', { volume: 0.3 }) }}>
-      ⌖ SCAN POINT{inspectOn ? ' · ON' : ''}
+      {inspectOn ? tr('⌖ SCAN POINT · ON') : tr('⌖ SCAN POINT')}
     </button>
     <button class="spatialbtn caps" onclick={() => { if ($activeCam) { spatialOpen.set($activeCam); sfx('click', { volume: 0.3 }) } }}>
-      ⛶ 3D SPATIAL
+      {tr('⛶ 3D SPATIAL')}
     </button>
   {/if}
   {#if connecting}
@@ -187,8 +189,8 @@
     {#if $activeCam}<div class="cthumb"><LiveThumb id={$activeCam} fps={4} /></div>{/if}
     <div class="connecting">
       <div class="cspin"></div>
-      <div class="ctext caps">{$conn === 'reconnecting' ? 'RECONNECTING' : 'CONNECTING'} → {cam?.name ?? 'CAM —'}</div>
-      <div class="csub caps">ESTABLISHING FEED<span class="cdot"></span></div>
+      <div class="ctext caps">{$conn === 'reconnecting' ? tr('RECONNECTING') : tr('CONNECTING')} → {cam?.name ?? tr('CAM —')}</div>
+      <div class="csub caps">{tr('ESTABLISHING FEED')}<span class="cdot"></span></div>
     </div>
   {:else if !SIM && (!live || failed)}
     <NoSignal />
@@ -204,16 +206,16 @@
   {#if scanning}<div class="scanret" style={`left:${scanPt.x * 100}%;top:${scanPt.y * 100}%`}></div>{/if}
   {#each hits as h (h.id)}
     <button class="ihit" style={`left:${h.bbox[0] * 100}%;top:${h.bbox[1] * 100}%;width:${h.bbox[2] * 100}%;height:${h.bbox[3] * 100}%`}
-      onclick={() => enrollOpen.set(h)} title="enroll this target">
-      <span class="ihlabel caps">{h.klass} {Math.round(h.conf * 100)}% · ⊕</span>
+      onclick={() => enrollOpen.set(h)} title={tr('enroll this target')}>
+      <span class="ihlabel caps">{trServer(h.klass)} {Math.round(h.conf * 100)}% · ⊕</span>
     </button>
   {/each}
   {#if live && !failed}
     <button class="inspectbtn caps" class:on={inspectOn} onclick={() => { inspectOn = !inspectOn; hits = []; sfx('click', { volume: 0.3 }) }}>
-      ⌖ SCAN POINT{inspectOn ? ' · ON' : ''}
+      {inspectOn ? tr('⌖ SCAN POINT · ON') : tr('⌖ SCAN POINT')}
     </button>
     <button class="spatialbtn caps" onclick={() => { if ($activeCam) { spatialOpen.set($activeCam); sfx('click', { volume: 0.3 }) } }}>
-      ⛶ 3D SPATIAL
+      {tr('⛶ 3D SPATIAL')}
     </button>
   {/if}
   {#if switching && panOld && panNew}
@@ -222,11 +224,11 @@
         <div class="face old"><div class="fscreen"><LiveThumb id={panOld.id} fps={4} /></div><div class="flabel caps">{panOld.name}</div></div>
         <div class="face new"><div class="fscreen"><LiveThumb id={panNew.id} fps={4} /></div><div class="flabel caps">{panNew.name}</div></div>
       </div>
-      <div class="flyhud caps">▸ VECTORING → {panNew.name}</div>
+      <div class="flyhud caps">{tr('▸ VECTORING → {name}', { name: panNew.name })}</div>
     </div>
   {/if}
 
-  <div class="loc caps">{cam?.name ?? 'KAM —'}</div>
+  <div class="loc caps">{cam?.name ?? tr('CAM —')}</div>
   <div class="time caps">{time}</div>
   <div class="anon caps">{LEX.anon}</div>
 </div>

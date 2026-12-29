@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from '../../lib/i18n'
   // BEDROCK — the inspector.
   //
   // A fact without its provenance is a rumour, so every claim here carries which model asserted
@@ -29,8 +30,8 @@
   const v = $derived($vocab)
   const label = (f: BedrockFact) =>
     `${(predMeta(v, f.pred)?.label ?? f.pred).toUpperCase()}${f.val ? ` ${f.val}` : ''}`
-  const stamp = (ms: number | null) => ms === null ? 'STILL TRUE'
-    : new Date(ms).toLocaleString(undefined, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  const stamp = (ms: number | null) => ms === null ? tr('STILL TRUE')
+    : new Date(ms).toLocaleString(locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
   $effect(() => {
     const e = entity
@@ -63,30 +64,30 @@
 <aside class="insp">
   {#if fact}
     <header class="ih caps">
-      <span class="ik">HOW WE KNOW THIS <Explain term="provenance" bare /></span>
-      <button class="x" onclick={onclose} aria-label="close">✕</button>
+      <span class="ik">{tr('HOW WE KNOW THIS')} <Explain term="provenance" bare /></span>
+      <button class="x" onclick={onclose} aria-label={tr('close')}>✕</button>
     </header>
     {#if fact.snapshot}
       <img class="shot" src={fact.snapshot} alt="" />
     {:else}
-      <div class="shot ph caps">NO FRAME KEPT FOR THIS FACT</div>
+      <div class="shot ph caps">{tr('NO FRAME KEPT FOR THIS FACT')}</div>
     {/if}
     <div class="claim caps">{label(fact)}</div>
     <dl class="prov">
-      <div><dt class="caps">WHAT SAW IT</dt><dd>{fact.src_kind}{fact.model_id ? ` · ${fact.model_id}` : ''}</dd></div>
-      <div><dt class="caps">HOW SURE</dt>
+      <div><dt class="caps">{tr('WHAT SAW IT')}</dt><dd>{fact.src_kind}{fact.model_id ? ` · ${fact.model_id}` : ''}</dd></div>
+      <div><dt class="caps">{tr('HOW SURE')}</dt>
         <dd><span class="cbar"><span class="cfill" style={`width:${Math.round(fact.conf * 100)}%`}></span></span>
           {(fact.conf * 100).toFixed(0)}%</dd></div>
-      <div><dt class="caps">SOURCE</dt><dd>{fact.src_ref ?? '—'}</dd></div>
-      <div><dt class="caps">TRUE FROM</dt><dd>{stamp(fact.valid_from)}</dd></div>
-      <div><dt class="caps">TRUE UNTIL</dt><dd>{stamp(fact.valid_to)}</dd></div>
-      <div><dt class="caps">BELIEVED SINCE</dt><dd>{stamp(fact.tx_from)}</dd></div>
+      <div><dt class="caps">{tr('SOURCE')}</dt><dd>{fact.src_ref ?? '—'}</dd></div>
+      <div><dt class="caps">{tr('TRUE FROM')}</dt><dd>{stamp(fact.valid_from)}</dd></div>
+      <div><dt class="caps">{tr('TRUE UNTIL')}</dt><dd>{stamp(fact.valid_to)}</dd></div>
+      <div><dt class="caps">{tr('BELIEVED SINCE')}</dt><dd>{stamp(fact.tx_from)}</dd></div>
       {#if fact.tx_to !== null}
-        <div><dt class="caps amb">RETRACTED</dt><dd class="amb">{stamp(fact.tx_to)}</dd></div>
+        <div><dt class="caps amb">{tr('RETRACTED')}</dt><dd class="amb">{stamp(fact.tx_to)}</dd></div>
       {/if}
     </dl>
     {#if lineage.length}
-      <div class="ik caps">THIS REPLACED</div>
+      <div class="ik caps">{tr('THIS REPLACED')}</div>
       <div class="lin">
         {#each lineage as l (l.id)}
           <div class="lrow caps"><span class="strike">{label(l)}</span>
@@ -97,32 +98,32 @@
   {:else if entity}
     <header class="ih caps">
       <span class="ik">{entity.kind}</span>
-      <button class="x" onclick={onclose} aria-label="close">✕</button>
+      <button class="x" onclick={onclose} aria-label={tr('close')}>✕</button>
     </header>
     {#if entity.snapshot}<img class="shot" src={entity.snapshot} alt="" />{/if}
     <div class="claim">{entity.label || entity.ref}</div>
     <div class="sub caps">{entity.ref}</div>
     <dl class="prov">
-      <div><dt class="caps">FIRST SEEN</dt><dd>{stamp(entity.first_seen)}</dd></div>
-      <div><dt class="caps">LAST SEEN</dt><dd>{stamp(entity.last_seen)}</dd></div>
+      <div><dt class="caps">{tr('FIRST SEEN')}</dt><dd>{stamp(entity.first_seen)}</dd></div>
+      <div><dt class="caps">{tr('LAST SEEN')}</dt><dd>{stamp(entity.last_seen)}</dd></div>
     </dl>
 
-    <div class="ik caps">CURRENT BELIEFS{loading ? ' ·' : ''}</div>
+    <div class="ik caps">{tr('CURRENT BELIEFS{n}', { n: loading ? ' ·' : '' })}</div>
     <div class="facts">
       {#each current as f (f.id)}
         <div class="frow"><span class="fp caps">{label(f)}</span>
           <span class="fc">{(f.conf * 100).toFixed(0)}%</span></div>
       {:else}
-        <div class="none caps">{loading ? 'READING_' : 'NOTHING CURRENTLY ASSERTED'}</div>
+        <div class="none caps">{loading ? tr('READING_') : tr('NOTHING CURRENTLY ASSERTED')}</div>
       {/each}
     </div>
 
     {#if history.some((f) => f.tx_to !== null)}
-      <div class="ik caps">BELIEF LOG</div>
+      <div class="ik caps">{tr('BELIEF LOG')}</div>
       <div class="facts">
         {#each history.filter((f) => f.tx_to !== null) as f (f.id)}
           <div class="frow"><span class="fp caps strike">{label(f)}</span>
-            <span class="fc amb">RETRACTED</span></div>
+            <span class="fc amb">{tr('RETRACTED')}</span></div>
         {/each}
       </div>
     {/if}
@@ -131,14 +132,14 @@
       <button class="purge caps" onpointerdown={() => startHold(entity.uid)}
         onpointerup={endHold} onpointerleave={endHold}>
         <span class="pfill" style={`width:${(holdT / 1200) * 100}%`}></span>
-        <span class="ptxt">⌫ PURGE THIS SUBJECT</span>
+        <span class="ptxt">{tr('⌫ PURGE THIS SUBJECT')}</span>
       </button>
       <div class="pnote caps">
-        HOLD TO CONFIRM · IRREVERSIBLE · DESTROYS EVERY FACT AND SNAPSHOT FOR THIS INDIVIDUAL
+        {tr('HOLD TO CONFIRM · IRREVERSIBLE · DESTROYS EVERY FACT AND SNAPSHOT FOR THIS INDIVIDUAL')}
       </div>
     </div>
   {:else}
-    <div class="none caps pad">SELECT AN ENTITY OR A FACT</div>
+    <div class="none caps pad">{tr('SELECT AN ENTITY OR A FACT')}</div>
   {/if}
 </aside>
 

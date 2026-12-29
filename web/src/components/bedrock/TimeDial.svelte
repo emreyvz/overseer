@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from '../../lib/i18n'
   // BEDROCK — the dual-time control.
   //
   // The top track is VALID time: when things were true. The bottom, thinner, amber track is
@@ -67,20 +68,20 @@
   }
   function returnToNow() { onasof(null); sfx('click', { volume: 0.25 }) }
 
-  const stamp = (ms: number) => new Date(ms).toLocaleString(undefined,
+  const stamp = (ms: number) => new Date(ms).toLocaleString(locale,
     { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 </script>
 
 <footer class="band">
   <div class="col">
-    <span class="tk caps">WHEN IT HAPPENED <Explain term="valid time" bare /></span>
+    <span class="tk caps">{tr('WHEN IT HAPPENED')} <Explain term="valid time" bare /></span>
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="track valid" bind:this={vt}>
       <span class="brush" style={`left:${bFrom}%; width:${Math.max(1, bTo - bFrom)}%`}></span>
       <button class="grip" style={`left:${bFrom}%`} onpointerdown={() => start('valid-from')}
-        aria-label="window start"></button>
+        aria-label={tr('window start')}></button>
       <button class="grip" style={`left:${bTo}%`} onpointerdown={() => start('valid-to')}
-        aria-label="window end"></button>
+        aria-label={tr('window end')}></button>
     </div>
     <span class="stampsm caps">
       {stamp(query.window?.from ?? now)} → {stamp(query.window?.to ?? now)}
@@ -94,25 +95,25 @@
   </div>
 
   <div class="col tx">
-    <span class="tk caps amb">WHAT WE KNEW BACK THEN <Explain term="transaction time" bare /></span>
+    <span class="tk caps amb">{tr('WHAT WE KNEW BACK THEN')} <Explain term="transaction time" bare /></span>
     <div class="track belief" bind:this={tt}>
       <span class="dots"></span>
       <span class="past" style={`width:${txPct}%`}></span>
       <button class="grip amb" style={`left:${txPct}%`} onpointerdown={() => start('tx')}
-        aria-label="belief time"></button>
-      <span class="livecap caps">LIVE</span>
+        aria-label={tr('belief time')}></button>
+      <span class="livecap caps">{tr('LIVE')}</span>
     </div>
     <span class="stampsm caps">
       {#if asOf === null}
-        <span class="dim">NOW · EVERYTHING THE SYSTEM CURRENTLY BELIEVES</span>
+        <span class="dim">{tr('NOW · EVERYTHING THE SYSTEM CURRENTLY BELIEVES')}</span>
       {:else}
-        <span class="amb">AS BELIEVED ON {stamp(asOf)}</span>
-        {#if delta}<span class="delta"> · {delta} FACT{delta === 1 ? '' : 'S'} DIFFER FROM NOW</span>{/if}
+        <span class="amb">{tr('AS BELIEVED ON {asOf}', { asOf: stamp(asOf) })}</span>
+        {#if delta}<span class="delta"> {tr('· {delta} FACT{s} DIFFER FROM NOW', { delta, s: delta === 1 ? '' : 'S' })}</span>{/if}
       {/if}
     </span>
   </div>
 
-  <button class="ret caps" onclick={returnToNow} disabled={asOf === null}>⏎ RETURN TO NOW</button>
+  <button class="ret caps" onclick={returnToNow} disabled={asOf === null}>{tr('⏎ RETURN TO NOW')}</button>
 </footer>
 
 <style>

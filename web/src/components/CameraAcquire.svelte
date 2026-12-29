@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   // Overseer signal acquisition (map → camera). Two centered columns over the
   // dimmed map: LEFT a revolver of camera thumbnails+names rolling downward,
   // RIGHT the large view of the currently-cycling camera. On lock, the right
@@ -63,7 +64,7 @@
 <div class="acq" class:landed>
   <!-- LEFT: revolver of thumbnails + names, rolling downward -->
   <div class="left">
-    <div class="lhdr caps"><span class="hot">///</span> ACQUIRING</div>
+    <div class="lhdr caps"><span class="hot">///</span> {tr('ACQUIRING')}</div>
     <div class="lview">
       {#each reel as c, i}
         {@const d = pos - i}
@@ -82,7 +83,7 @@
   <div class="big">
     {#if bigSrc}<img class="bimg" src={bigSrc} alt="" />{:else}<div class="bthumb"><LiveThumb id={reel[pos].id} fps={6} /></div>{/if}
     <div class="bframe"></div>
-    <div class="bmeta caps"><span class="bname">/// {reel[pos].name}</span><span class="bstat">{landed ? 'LOCK' : 'CYCLING'}</span></div>
+    <div class="bmeta caps"><span class="bname">/// {reel[pos].name}</span><span class="bstat">{landed ? tr('LOCK') : tr('CYCLING')}</span></div>
   </div>
 </div>
 

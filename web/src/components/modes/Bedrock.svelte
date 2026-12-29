@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr, locale } from '../../lib/i18n'
   // BEDROCK — the past as a database.
   //
   // Three panes: the question on the left (chips, never text), the answer in the middle as a
@@ -97,58 +98,57 @@
   })
   onDestroy(() => window.removeEventListener('keydown', onkey, true))
 
-  const stamp = (ms: number) => new Date(ms).toLocaleString(undefined,
+  const stamp = (ms: number) => new Date(ms).toLocaleString(locale,
     { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })
 </script>
 
 <div class="bd">
   <header class="top caps">
-    <span class="eyebrow">◈ BEDROCK</span>
-    {#if st}<span class="cnt">{st.facts.toLocaleString()} FACTS · {st.entities.toLocaleString()} ENTITIES</span>{/if}
-    {#if res}<span class="cnt">{res.entities.length} MATCHED IN {res.took_ms} MS</span>{/if}
+    <span class="eyebrow">{tr('◈ BEDROCK')}</span>
+    {#if st}<span class="cnt">{tr('{facts} FACTS · {entities} ENTITIES', { facts: st.facts.toLocaleString(locale), entities: st.entities.toLocaleString(locale) })}</span>{/if}
+    {#if res}<span class="cnt">{tr('{entities} MATCHED IN {took_ms} MS', { entities: res.entities.length, took_ms: res.took_ms })}</span>{/if}
     <span class="spacer"></span>
     <div class="seg caps">
       {#each [['timeline', '▤ TIMELINE', '1'], ['graph', '◈ GRAPH', '2'], ['table', '▦ TABLE', '3']] as [k, label, key]}
         <button class="sb" class:on={view === k} onclick={() => (view = k as View)}>{label}<span class="k">{key}</span></button>
       {/each}
     </div>
-    <button class="x caps" onclick={() => mode.set('pov')}>✕ CLOSE</button>
+    <button class="x caps" onclick={() => mode.set('pov')}>{tr('✕ CLOSE')}</button>
   </header>
 
   <ScreenIntro
     what="Ask the past a question, and see what the system believed at the time rather than only what it believes now."
-    hint="Build the question on the left. The two sliders at the bottom set when it happened and when we knew." />
+    hint={tr('Build the question on the left. The two sliders at the bottom set when it happened and when we knew.')} />
 
   <div class="body">
     <QueryLens query={q} entities={res?.entities ?? []} onrun={run} onchange={(n) => bedrockQuery.set(n)} />
 
     <main class="stage">
       {#if $running}
-        <div class="mid caps"><span class="scan"></span><span class="pulse">QUERYING THE RECORD_</span></div>
+        <div class="mid caps"><span class="scan"></span><span class="pulse">{tr('QUERYING THE RECORD_')}</span></div>
       {:else if needsBackfill}
         <div class="mid caps col">
-          <div class="big display">BEDROCK IS EMPTY</div>
+          <div class="big display">{tr('BEDROCK IS EMPTY')}</div>
           <div class="sub">
-            NOTHING HAS BEEN PROJECTED YET. THE EVENTS, ALERTS, SIGHTINGS AND SUBJECTS ALREADY IN
-            THE DATABASE CAN BE TURNED INTO FACTS WITHOUT TOUCHING THEM.
+            {tr('NOTHING HAS BEEN PROJECTED YET. THE EVENTS, ALERTS, SIGHTINGS AND SUBJECTS ALREADY IN THE DATABASE CAN BE TURNED INTO FACTS WITHOUT TOUCHING THEM.')}
           </div>
           <button class="go caps" onclick={backfill} disabled={backfilling}>
-            {backfilling ? `${st?.backfill.phase ?? 'WORKING'}_` : '▶ BUILD THE RECORD'}
+            {backfilling ? `${st?.backfill.phase ?? tr('WORKING')}_` : tr('▶ BUILD THE RECORD')}
           </button>
           {#if backfilling && st}
             <div class="bar"><span class="fill" style={`width:${(st.backfill.done / Math.max(1, st.backfill.total)) * 100}%`}></span></div>
-            <div class="sub">{st.backfill.phase} · {(st.backfill as { facts?: number }).facts ?? 0} FACTS</div>
+            <div class="sub">{tr('{phase} · {facts} FACTS', { phase: st.backfill.phase, facts: (st.backfill as { facts?: number }).facts ?? 0 })}</div>
           {/if}
         </div>
       {:else if $queryError}
         <div class="mid caps col">
           <div class="warn">{$queryError.message}</div>
-          <div class="sub">NARROW THE QUESTION AND RUN IT AGAIN.</div>
+          <div class="sub">{tr('NARROW THE QUESTION AND RUN IT AGAIN.')}</div>
         </div>
       {:else if empty}
         <div class="mid caps col">
-          <div>NO FACTS MATCH</div>
-          <div class="sub">TRY WIDENING THE WINDOW, OR START FROM ONE OF THE SUGGESTIONS ON THE LEFT.</div>
+          <div>{tr('NO FACTS MATCH')}</div>
+          <div class="sub">{tr('TRY WIDENING THE WINDOW, OR START FROM ONE OF THE SUGGESTIONS ON THE LEFT.')}</div>
         </div>
       {:else if res}
         {#if view === 'timeline'}
@@ -173,11 +173,11 @@
                 <text class="nlabel" x={x} y={y + 7}>{(e.label || e.ref).slice(0, 16)}</text>
               {/each}
             </svg>
-            <div class="ghint caps">NODES ARE ENTITIES · EDGES ARE FACTS THAT POINT AT ANOTHER ENTITY</div>
+            <div class="ghint caps">{tr('NODES ARE ENTITIES · EDGES ARE FACTS THAT POINT AT ANOTHER ENTITY')}</div>
           </div>
         {:else}
           <div class="table">
-            <div class="trow th caps"><span>TIME</span><span>SUBJECT</span><span>PREDICATE</span><span>OBJECT</span><span>CONF</span><span>SOURCE</span></div>
+            <div class="trow th caps"><span>{tr('TIME')}</span><span>{tr('SUBJECT')}</span><span>{tr('PREDICATE')}</span><span>{tr('OBJECT')}</span><span>{tr('CONF')}</span><span>{tr('SOURCE')}</span></div>
             {#each res.facts as f (f.id)}
               <button class="trow" class:on={selFact?.id === f.id} onclick={() => pickFact(f)}>
                 <span>{stamp(f.valid_from)}</span>

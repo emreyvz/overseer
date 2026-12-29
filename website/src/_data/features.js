@@ -10,7 +10,7 @@ module.exports = {
           blurb: "Speak or type a command and it is planned into a chain of system actions and executed.",
           detail: "An LLM planner turns any request into an ordered chain of 70+ actions with data passing between steps — go to a camera, find a subject, add it to the watchlist, enhance its photo, then report when it was last seen. It also answers questions from live data, and when a vision model is configured it looks at the frame to answer visual questions (\"what colour is that car\", \"what's in their hand\"). While it drives the app a border lights up and it steps aside into a companion dock." },
         { name: "Offline voice", status: "shipped", tags: ["Whisper", "TTS"],
-          blurb: "On-device speech-to-text (Turkish + English) and spoken replies — no cloud.",
+          blurb: "On-device speech-to-text in twelve languages and spoken replies, no cloud.",
           detail: "faster-whisper transcribes locally (GPU-accelerated when present); replies are spoken through the OS voice. Push-to-talk with a live transcript and selectable input/output devices." },
         { name: "Live narration", status: "shipped", tags: ["VLM"],
           blurb: "The camera narrates itself aloud, as a subtitle — watch it or just listen.",

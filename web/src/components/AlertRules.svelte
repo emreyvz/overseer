@@ -1,15 +1,16 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   // Alert-rule creator (item 13). Simple, on-brand: "if >N in ZONE → CROWD, red on the right".
   import { alertRules } from '../lib/stores'
   import { sfx } from '../lib/audio'
   import { zones, rules, addRule, delRule, type RuleEvent } from '../lib/zones'
 
   const EVENTS: { v: RuleEvent; label: string; needsN: boolean; kind: 'area' | 'line' }[] = [
-    { v: 'restricted', label: 'RESTRICTED ENTRY', needsN: false, kind: 'area' },
-    { v: 'crowd', label: 'CROWD OVER N', needsN: true, kind: 'area' },
-    { v: 'loiter', label: 'LOITERING > N SEC', needsN: true, kind: 'area' },
-    { v: 'queue', label: 'QUEUE > N', needsN: true, kind: 'area' },
-    { v: 'line', label: 'LINE CROSSED', needsN: false, kind: 'line' },
+    { v: 'restricted', label: tr('RESTRICTED ENTRY'), needsN: false, kind: 'area' },
+    { v: 'crowd', label: tr('CROWD OVER N'), needsN: true, kind: 'area' },
+    { v: 'loiter', label: tr('LOITERING > N SEC'), needsN: true, kind: 'area' },
+    { v: 'queue', label: tr('QUEUE > N'), needsN: true, kind: 'area' },
+    { v: 'line', label: tr('LINE CROSSED'), needsN: false, kind: 'line' },
   ]
   let name = $state(''), ev = $state<RuleEvent>('crowd'), zoneId = $state(''), threshold = $state(5)
   let sev = $state<'info' | 'warning' | 'critical'>('warning')
@@ -23,47 +24,47 @@
     name = ''
   }
   const zoneName = (id: string) => $zones.find((z) => z.id === id)?.name ?? '—'
-  const sevLabel = { info: 'INFO', warning: 'WARNING', critical: 'CRITICAL' }
+  const sevLabel = { info: tr('INFO'), warning: tr('WARNING'), critical: tr('CRITICAL') }
 </script>
 
-<button class="scrim" aria-label="close" onpointerdown={() => alertRules.set(false)}></button>
+<button class="scrim" aria-label={tr('close')} onpointerdown={() => alertRules.set(false)}></button>
 <aside class="ar panel caps">
-  <header class="tab"><span>/// ALERT RULES</span><button class="x" onclick={() => alertRules.set(false)} aria-label="close">×</button></header>
+  <header class="tab"><span>{tr('/// ALERT RULES')}</span><button class="x" onclick={() => alertRules.set(false)} aria-label={tr('close')}>×</button></header>
 
   <div class="body">
     <div class="new">
-      <div class="cl">NEW RULE</div>
-      <label>NAME<input bind:value={name} placeholder="e.g. LOBBY CROWD" spellcheck="false" /></label>
-      <label>EVENT
+      <div class="cl">{tr('NEW RULE')}</div>
+      <label>{tr('NAME')}<input bind:value={name} placeholder={tr('e.g. LOBBY CROWD')} spellcheck="false" /></label>
+      <label>{tr('EVENT')}
         <select bind:value={ev}>{#each EVENTS as e}<option value={e.v}>{e.label}</option>{/each}</select>
       </label>
       <div class="two">
-        <label>ZONE
+        <label>{tr('ZONE')}
           <select bind:value={zoneId}>
-            <option value="">— SELECT —</option>
+            <option value="">{tr('— SELECT —')}</option>
             {#each zoneOpts as z}<option value={z.id}>{z.name}</option>{/each}
           </select>
         </label>
-        {#if evDef.needsN}<label>THRESHOLD<input type="number" min="1" bind:value={threshold} /></label>{/if}
+        {#if evDef.needsN}<label>{tr('THRESHOLD')}<input type="number" min="1" bind:value={threshold} /></label>{/if}
       </div>
-      <label>SEVERITY
-        <select bind:value={sev}><option value="info">INFO</option><option value="warning">WARNING</option><option value="critical">CRITICAL</option></select>
+      <label>{tr('SEVERITY')}
+        <select bind:value={sev}><option value="info">{tr('INFO')}</option><option value="warning">{tr('WARNING')}</option><option value="critical">{tr('CRITICAL')}</option></select>
       </label>
-      {#if zoneOpts.length === 0}<div class="hintline">NO {evDef.kind.toUpperCase()} ZONES · DRAW ONE FIRST ( Z )</div>{/if}
-      <button class="create" onclick={create}>+ CREATE RULE</button>
+      {#if zoneOpts.length === 0}<div class="hintline">{tr('NO {kind} ZONES · DRAW ONE FIRST ( Z )', { kind: evDef.kind.toUpperCase() })}</div>{/if}
+      <button class="create" onclick={create}>{tr('+ CREATE RULE')}</button>
     </div>
 
     <div class="list">
-      <div class="cl">ACTIVE RULES · {$rules.length}</div>
+      <div class="cl">{tr('ACTIVE RULES · {rules}', { rules: $rules.length })}</div>
       {#each $rules as r}
         <div class="rule sev-{r.severity}">
           <span class="rn">{r.name}</span>
           <span class="rz">{zoneName(r.zoneId)}{r.event === 'crowd' ? ` · >${r.threshold}` : ''}</span>
           <span class="rs">{sevLabel[r.severity]}</span>
-          <button class="del" onclick={() => { sfx('click'); delRule(r.id) }} aria-label="delete">×</button>
+          <button class="del" onclick={() => { sfx('click'); delRule(r.id) }} aria-label={tr('delete')}>×</button>
         </div>
       {/each}
-      {#if $rules.length === 0}<div class="mt">NO RULES</div>{/if}
+      {#if $rules.length === 0}<div class="mt">{tr('NO RULES')}</div>{/if}
     </div>
   </div>
 </aside>

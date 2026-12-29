@@ -1,5 +1,6 @@
 // Client for the AI analysis (server/ai_analyst.py): explanations of what the engines found, case
 // reports, the shift briefing and questions over the record.
+import { tr, locale } from './i18n'
 import { writable, type Readable } from 'svelte/store'
 import { onAi } from './aiFeed'
 import type { Severity } from './types'
@@ -15,14 +16,14 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T 
     if (!r.ok) throw new Error(`${r.status}`)
     return (await r.json()) as T & Fail
   } catch {
-    return { error: 'THE SERVER DID NOT ANSWER.' } as T & Fail
+    return { error: tr('THE SERVER DID NOT ANSWER.') } as T & Fail
   }
 }
 
 /** Why there is no result. Every route answers 200 with one of these instead of failing. */
 export interface Fail { disabled?: boolean; none?: boolean; notEnough?: string; error?: string }
 export const failText = (f: Fail): string =>
-  f.disabled ? 'THIS AI FEATURE IS SWITCHED OFF.' : (f.notEnough ?? f.error ?? '')
+  f.disabled ? tr('THIS AI FEATURE IS SWITCHED OFF.') : (f.notEnough ?? f.error ?? '')
 
 type Level = 'low' | 'medium' | 'high'
 export type InsightKind = 'dreamstate' | 'grain' | 'eardrum' | 'coverage' | 'camera'
@@ -93,10 +94,10 @@ export const analyst = {
 }
 
 export const snapUrl = (u?: string | null) => (u ? (u.startsWith('http') ? u : API_BASE + u) : '')
-export const hhmm = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+export const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
 export const dayTime = (ms: number) =>
   new Date(ms).toDateString() === new Date().toDateString() ? hhmm(ms)
-    : `${new Date(ms).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit' })} ${hhmm(ms)}`
+    : `${new Date(ms).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })} ${hhmm(ms)}`
 
 // ---- the EXPLAIN block of the engine screens (drawn by explainBlock in AiCenter.svelte) ----------
 export interface ExplainState { ref: string | null; busy: boolean; data: Insight | null; note: string }
@@ -138,10 +139,10 @@ export function explainer(kind: InsightKind): Explainer {
 
 /** Any insight in the one shape the block draws: measured first, supposed second. */
 export function insightView(d: Insight) {
-  const harm = { yes: 'LOOKS HARMLESS', no: 'MAY MATTER', unsure: 'CANNOT TELL' }
+  const harm = { yes: tr('LOOKS HARMLESS'), no: tr('MAY MATTER'), unsure: tr('CANNOT TELL') }
   if (d.kind === 'coverage') {
     return {
-      tag: '', lead: d.summary ?? '', title: 'WHAT TO CHANGE', check: '',
+      tag: '', lead: d.summary ?? '', title: tr('WHAT TO CHANGE'), check: '',
       items: (d.steps ?? []).map((s) => ({
         text: s.text, level: '',
         sub: [s.spot, s.gain_m2 ? `RECOVERS ~${s.gain_m2.toFixed(0)} M2` : ''].filter(Boolean).join(' · '),
@@ -149,8 +150,8 @@ export function insightView(d: Insight) {
     }
   }
   return {
-    tag: d.benign ? harm[d.benign] : d.enough_data === false ? 'TOO LITTLE DATA' : '',
-    lead: d.what_changed ?? d.facts ?? '', title: 'POSSIBLE CAUSES · NOT MEASURED', check: d.check ?? '',
+    tag: d.benign ? harm[d.benign] : d.enough_data === false ? tr('TOO LITTLE DATA') : '',
+    lead: d.what_changed ?? d.facts ?? '', title: tr('POSSIBLE CAUSES · NOT MEASURED'), check: d.check ?? '',
     items: d.likely_cause ? [{ text: d.likely_cause, sub: '', level: '' }]
       : (d.guesses ?? []).map((g) => ({ text: g.text, sub: g.why, level: g.likelihood })),
   }
@@ -159,9 +160,9 @@ export function insightView(d: Insight) {
 export function reportText(r: CaseReport): string {
   const list = (title: string, rows: string[]) => (rows.length ? ['', title, ...rows] : [])
   return [
-    r.title, `Written by AI, ${new Date(r.ts).toLocaleString('en-GB')}. Check it against the evidence.`,
+    r.title, `Written by AI, ${new Date(r.ts).toLocaleString(locale)}. Check it against the evidence.`,
     '', r.summary,
-    ...list('TIMELINE', r.timeline.map((t) => `${new Date(t.ts).toLocaleString('en-GB')}  ${t.cam}  ${t.text}`)),
+    ...list('TIMELINE', r.timeline.map((t) => `${new Date(t.ts).toLocaleString(locale)}  ${t.cam}  ${t.text}`)),
     ...list(`HYPOTHESES (confidence in the first: ${r.confidence})`,
       r.hypotheses.flatMap((h, i) => [`${i + 1}. ${h.text}`, `   For: ${h.support}`, `   Against: ${h.against}`])),
     ...list('OPEN QUESTIONS', r.open_questions.map((q) => `- ${q}`)),

@@ -30,9 +30,9 @@
   --jade-dim: rgba(47, 191, 143, 0.16);
 
   /* — Typography — */
-  --font-mono: "JetBrains Mono", "Space Mono", ui-monospace, monospace;
-  --font-type: "Space Mono", "JetBrains Mono", monospace;
-  --font-display: "Chakra Petch", "JetBrains Mono", sans-serif;
+  --font-mono: "JetBrains Mono", "Space Mono", ui-monospace, "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", "Nirmala UI", "Segoe UI", "Noto Sans", "Noto Sans CJK SC", monospace;
+  --font-type: "Space Mono", "JetBrains Mono", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", "Nirmala UI", "Segoe UI", "Noto Sans", "Noto Sans CJK SC", monospace;
+  --font-display: "Chakra Petch", "JetBrains Mono", "Microsoft YaHei UI", "Yu Gothic UI", "Malgun Gothic", "Nirmala UI", "Segoe UI", "Noto Sans", "Noto Sans CJK SC", sans-serif;
   --tracking: 0.14em;
   --tracking-wide: 0.24em;
 

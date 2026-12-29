@@ -19,7 +19,7 @@ Every camera is a live node on a world map. Watch anonymised movement flow betwe
 
 ![AI Operator](demo/operator.png)
 
-Run the whole app by voice or plain language: switch cameras, search, set alert rules, open the roster, or ask what is on screen. Works with any OpenAI compatible provider in English or Turkish, with a switch for every function and nothing required to run without AI.
+Run the whole app by voice or plain language: switch cameras, search, set alert rules, open the roster, or ask what is on screen. Works with any OpenAI compatible provider in [twelve languages](#supported-languages), with a switch for every function and nothing required to run without AI.
 
 ### Anomaly and threat reporting
 
@@ -161,6 +161,12 @@ You can also grab a one-click installer from the [latest release](https://github
 
 There is deliberately no macOS download. Apple's Gatekeeper tells anyone who opens an un-notarized `.dmg` that the app *"is damaged and can't be opened"*, which looks like a broken file rather than the policy block it actually is, and clearing it takes a Terminal command. Rather than ship something that greets Mac users with a false error, Overseer asks them to build it locally, where that block does not apply at all. It takes one command and produces the same desktop app: see [Building from source](https://emreyvz.github.io/overseer/docs/building/). Everything the app does is fully supported on macOS, including Apple Silicon.
 
+### Supported languages
+
+English, Türkçe, Español, Português (Brasil), Français, Deutsch, Русский, 简体中文, 日本語, 한국어, العربية and हिन्दी.
+
+The app starts in your system's language. Change it with **LANGUAGE** at the top of the camera map or in the operator settings; the operator's voice and everything the AI writes follow the same choice. Spoken replies need a voice for that language installed in your operating system.
+
 ### Vision models
 
 On the first launch `overseer.cmd` / `overseer.sh` downloads the vision models for you. If a download is skipped or fails the app still runs, just at reduced accuracy, and it says so on each result, so a failed model fetch never crashes anything. You can re-run the fetch at any time:
@@ -177,7 +183,7 @@ Most models are fully automatic. Two dedicated re-identification models give the
 | YOLO11-seg (`yolo11n-seg.pt`) | Foreground masks for cleaner matching | Automatic |
 | DINOv2 ViT-S/14 (`dinov2_vits14.torchscript`) | Generic appearance embedding; also the person/vehicle fallback | Automatic (torch.hub) |
 | CLIP ViT-B/32 | Zero-shot vehicle body type (sedan / hatchback / SUV / ...) | Automatic (Hugging Face hub, first vehicle) |
-| Whisper `small` | Offline speech-to-text (Turkish + English) for the AI Operator | Automatic (first voice command) |
+| Whisper `small` | Offline speech-to-text for the AI Operator, in every [supported language](#supported-languages) | Automatic (first voice command) |
 | EasyOCR | Plate reading (ANPR) for vehicle identity | Automatic with `uv sync --extra ai-extras` |
 | OSNet-AIN (`osnet_ain_x1_0.torchscript`) | Dedicated person re-identification | Manual checkpoint, see below |
 | VeRi R50-ibn (`veri_sbs_R50-ibn.torchscript`) | Dedicated vehicle re-identification | Manual checkpoint, see below |

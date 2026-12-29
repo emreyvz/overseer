@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { trServer } from '../../lib/serverText'
+  import { tr } from '../../lib/i18n'
   import { untrack, onMount, onDestroy } from 'svelte'
   import { detections, selectedDetection, dossierOpen, flashBanner, forensicSeed, mode, cameras, activeCam, enrollOpen, modules, followOn, followState } from '../../lib/stores'
   import { predictedDetections } from '../../lib/motion'
@@ -36,15 +38,15 @@
   // people: colour + estimated stature (band, with rough cm when known); vehicles carry body-type in the TYPE row, not here
   const attrLine = (d: Detection) => {
     const h = d.cls === 'person' && d.attrs?.height
-      ? (d.attrs?.height_cm ? `${d.attrs.height} · ~${d.attrs.height_cm} cm` : d.attrs.height)
+      ? (d.attrs?.height_cm ? tr('{height} · ~{height_cm} cm', { height: d.attrs.height, height_cm: d.attrs.height_cm }) : d.attrs.height)
       : undefined
     return [d.attrs?.upper_color, h].filter(Boolean).map((s) => trUpper(String(s))).join(' · ')
   }
   // Overseer-style behaviour assessment (anonymized — no identity, OSINT-legal)
   function assess(d: Detection, threat?: string) {
-    if (d.severity === 'critical' || threat === 'high') return { p: 'THREAT', c: 'TRACK', alarm: true }
-    if (d.severity === 'warning' || threat === 'medium' || d.klass === 'ANOMALY') return { p: 'ELEVATED', c: 'OBSERVE', alarm: false }
-    return { p: 'NON-THREAT', c: 'DISREGARD', alarm: false }
+    if (d.severity === 'critical' || threat === 'high') return { p: tr('THREAT'), c: tr('TRACK'), alarm: true }
+    if (d.severity === 'warning' || threat === 'medium' || d.klass === 'ANOMALY') return { p: tr('ELEVATED'), c: tr('OBSERVE'), alarm: false }
+    return { p: tr('NON-THREAT'), c: tr('DISREGARD'), alarm: false }
   }
   // Predicted next camera (feature 8): heuristic from exit edge + nearest camera in that direction.
   function predictNext(cx: number): string | null {
@@ -133,7 +135,7 @@
       // only attempt a re-id briefly after the loss; after that let the card retire
       const cand = (Date.now() - lostSince < REACQUIRE_MS) ? reacquire(cur, dets) : null
       if (cand) {
-        if (cur.lost) { sfx('ping', { volume: 0.35 }); flashBanner('TARGET RE-ACQUIRED', false, 900) }
+        if (cur.lost) { sfx('ping', { volume: 0.35 }); flashBanner(tr('TARGET RE-ACQUIRED'), false, 900) }
         dismissing = false
         target = { ...cur, id: cand.id, bbox: cand.bbox, d: cand, lost: false, lostSince: 0 }
         return
@@ -160,10 +162,10 @@
   // is remembered per class and quietly tightens future searches for that class.
   function rejectMatch(d: Detection) {
     sfx('error'); recordMatchFeedback(d.cls, 'false')
-    flashBanner('MATCH REJECTED · SEARCH TIGHTENED', false, 1500)
+    flashBanner(tr('MATCH REJECTED · SEARCH TIGHTENED'), false, 1500)
     deselect()
   }
-  function addCase(e: MouseEvent, d: Detection) { e.preventDefault(); sfx('sonar'); selectedDetection.set(d); flashBanner('ADDED TO CASE', false, 1200) }
+  function addCase(e: MouseEvent, d: Detection) { e.preventDefault(); sfx('sonar'); selectedDetection.set(d); flashBanner(tr('ADDED TO CASE'), false, 1200) }
 </script>
 
 <div class="layer">
@@ -175,7 +177,7 @@
       role="button" tabindex="-1"
       style={`left:${pc(d.bbox[0])};top:${pc(d.bbox[1])};width:${pc(d.bbox[2])};height:${pc(d.bbox[3])}`}
       onclick={() => pick(d)} onkeydown={(e) => { if (e.key === 'Enter') pick(d) }} oncontextmenu={(e) => addCase(e, d)}>
-      {#if d.occluded}<span class="xray caps">◊ THRU COVER</span>{/if}
+      {#if d.occluded}<span class="xray caps">{tr('◊ THRU COVER')}</span>{/if}
       <span class="cnr a"></span><span class="cnr b"></span><span class="cnr c"></span><span class="cnr d"></span>
       <span class="marker m-{m}">
         {#if m === 'ring'}
@@ -193,7 +195,7 @@
         {/if}
       </span>
       {#if $selectedDetection?.id !== d.id}
-        <span class="tag caps" class:hot={isAlarm(d)}>{a.alias || d.klass}{#if d.speed !== undefined} · {d.speed === 0 ? 'STOPPED' : `${d.speed} KM/H`}{/if}</span>
+        <span class="tag caps" class:hot={isAlarm(d)}>{a.alias || trServer(d.klass)}{#if d.speed !== undefined} · {d.speed === 0 ? tr('STOPPED') : tr('{speed} KM/H', { speed: d.speed })}{/if}</span>
       {/if}
     </div>
   {/each}
@@ -210,28 +212,28 @@
       <span class="lock"></span>
       <div class="track panel" class:alarm class:flip={tb[0] + tb[2] / 2 > 0.62}
         role="group" onmouseenter={() => (hovering = true)} onmouseleave={() => (hovering = false)}>
-        <div class="ttab caps"><span>/// {a.alias || t.d.klass}{#if t.lost} · LOST{/if}</span><button class="tx" onpointerdown={(e) => { e.stopPropagation(); deselect() }} aria-label="close">×</button></div>
+        <div class="ttab caps"><span>/// {a.alias || trServer(t.d.klass)}{#if t.lost} {tr('· LOST')}{/if}</span><button class="tx" onpointerdown={(e) => { e.stopPropagation(); deselect() }} aria-label={tr('close')}>×</button></div>
         <div class="trow caps"><span class="tk">{t.key}</span>
           {#if t.d.klass === 'TARGET'}{@const v = matchVerdict(t.d.conf)}<span class="cf vc vc-{v.tone}">{v.label} {v.bars}</span>
           {:else}<span class="cf">{Math.round(t.d.conf * 100)}%</span>{/if}</div>
-        <div class="trow caps"><span class="kk">CLASS</span><span class="vv">{trUpper(t.d.cls)}</span></div>
-        {#if t.d.make}<div class="trow caps"><span class="kk">MAKE</span><span class="vv">{trUpper(t.d.make)}<span class="est"> ~est</span></span></div>{/if}
-        {#if t.d.bodytype || t.d.subtype}<div class="trow caps"><span class="kk">TYPE</span><span class="vv">{trUpper(t.d.bodytype || t.d.subtype || '')}{#if t.d.bodytype}<span class="est"> ~est</span>{/if}</span></div>{/if}
-        {#if t.d.speed !== undefined}<div class="trow caps"><span class="kk">SPEED</span><span class="vv">{t.d.speed === 0 ? 'STOPPED' : `${t.d.speed} KM/H`}{#if t.d.speed !== 0}<span class="est"> ~est</span>{/if}</span></div>{/if}
-        {#if t.d.plate}<div class="trow caps"><span class="kk">PLATE</span><span class="vv plate">{t.d.plate}<span class="est"> ~est</span></span></div>{/if}
-        {#if attrLine(t.d)}<div class="trow caps"><span class="kk">ATTR</span><span class="vv">{attrLine(t.d)}</span></div>{/if}
-        {#if t.d.intent}<div class="trow caps" title={t.d.intent.why}><span class="kk">INTENT</span><span class="vv intent">{trUpper(t.d.intent.intent)}<span class="est"> {Math.round(t.d.intent.confidence * 100)}%</span></span></div>{/if}
-        {#if a.owner}<div class="trow caps"><span class="kk">OWNER</span><span class="vv">{trUpper(a.owner)}</span></div>{/if}
+        <div class="trow caps"><span class="kk">{tr('CLASS')}</span><span class="vv">{trUpper(t.d.cls)}</span></div>
+        {#if t.d.make}<div class="trow caps"><span class="kk">{tr('MAKE')}</span><span class="vv">{trUpper(t.d.make)}<span class="est"> {tr('~est')}</span></span></div>{/if}
+        {#if t.d.bodytype || t.d.subtype}<div class="trow caps"><span class="kk">{tr('TYPE')}</span><span class="vv">{trUpper(t.d.bodytype || t.d.subtype || '')}{#if t.d.bodytype}<span class="est"> {tr('~est')}</span>{/if}</span></div>{/if}
+        {#if t.d.speed !== undefined}<div class="trow caps"><span class="kk">{tr('SPEED')}</span><span class="vv">{t.d.speed === 0 ? tr('STOPPED') : tr('{speed} KM/H', { speed: t.d.speed })}{#if t.d.speed !== 0}<span class="est"> {tr('~est')}</span>{/if}</span></div>{/if}
+        {#if t.d.plate}<div class="trow caps"><span class="kk">{tr('PLATE')}</span><span class="vv plate">{t.d.plate}<span class="est"> {tr('~est')}</span></span></div>{/if}
+        {#if attrLine(t.d)}<div class="trow caps"><span class="kk">{tr('ATTR')}</span><span class="vv">{attrLine(t.d)}</span></div>{/if}
+        {#if t.d.intent}<div class="trow caps" title={t.d.intent.why}><span class="kk">{tr('INTENT')}</span><span class="vv intent">{trUpper(t.d.intent.intent)}<span class="est"> {Math.round(t.d.intent.confidence * 100)}%</span></span></div>{/if}
+        {#if a.owner}<div class="trow caps"><span class="kk">{tr('OWNER')}</span><span class="vv">{trUpper(a.owner)}</span></div>{/if}
         {#if a.notes}<div class="tnote caps">“{a.notes}”</div>{/if}
         <div class="asep"></div>
-        <div class="trow caps"><span class="kk">PROJECTION</span><span class="chip" class:chip--alarm={asx.alarm} class:chip--invert={!asx.alarm}>{asx.p}</span></div>
-        <div class="trow caps"><span class="kk">CONCLUSION</span><span class="chip" class:chip--alarm={asx.alarm} class:chip--invert={!asx.alarm}>{asx.c}</span></div>
-        {#if nxt}<div class="trow caps"><span class="kk">NEXT</span><span class="vv" style="color:var(--cyan)">{nxt}</span></div>{/if}
+        <div class="trow caps"><span class="kk">{tr('PROJECTION')}</span><span class="chip" class:chip--alarm={asx.alarm} class:chip--invert={!asx.alarm}>{asx.p}</span></div>
+        <div class="trow caps"><span class="kk">{tr('CONCLUSION')}</span><span class="chip" class:chip--alarm={asx.alarm} class:chip--invert={!asx.alarm}>{asx.c}</span></div>
+        {#if nxt}<div class="trow caps"><span class="kk">{tr('NEXT')}</span><span class="vv" style="color:var(--cyan)">{nxt}</span></div>{/if}
         <div class="tbtns">
-          <button class="tfile caps" onclick={() => enrollOpen.set(t.d)}>⊕ ENROLL</button>
-          <button class="tfile caps" onclick={openFile}>FILE ▸</button>
-          <button class="tfile foll caps" class:on={$followOn} onclick={toggleFollow} title="Follow this target with the camera (F)">◎ {$followOn ? 'FOLLOWING' : 'FOLLOW'}</button>
-          {#if t.d.klass === 'TARGET'}<button class="tfile rej caps" onclick={() => rejectMatch(t.d)} title="Not the right match — tighten future searches">✕ NOT THIS</button>{/if}
+          <button class="tfile caps" onclick={() => enrollOpen.set(t.d)}>{tr('⊕ ENROLL')}</button>
+          <button class="tfile caps" onclick={openFile}>{tr('FILE ▸')}</button>
+          <button class="tfile foll caps" class:on={$followOn} onclick={toggleFollow} title={tr('Follow this target with the camera (F)')}>◎ {$followOn ? tr('FOLLOWING') : tr('FOLLOW')}</button>
+          {#if t.d.klass === 'TARGET'}<button class="tfile rej caps" onclick={() => rejectMatch(t.d)} title={tr('Not the right match — tighten future searches')}>{tr('✕ NOT THIS')}</button>{/if}
         </div>
       </div>
     </div>
