@@ -180,6 +180,26 @@ _OPERATOR_ACTIONS = (
 )
 
 
+#: Extra output budget for models that always think: thinking is spent out of max_tokens, and
+#: the limits below are sized for the answer alone. It is a ceiling, not a cost.
+_THINKING_ROOM = 8000
+
+
+def _for_provider(payload: dict, base: str) -> dict:
+    """The same request, in the form this provider accepts.
+
+    Everything here wants a quick, direct answer, so requests ask for thinking to be off. Current
+    Claude models reject that with a 400, and also any temperature below 1, so for them both are
+    left out and the answer gets room beside the thinking.
+    """
+    out = dict(payload)
+    if "api.anthropic.com" in base.lower() or "claude" in str(out.get("model", "")).lower():
+        out.pop("thinking", None)
+        out.pop("temperature", None)
+        out["max_tokens"] = int(out.get("max_tokens", 700)) + _THINKING_ROOM
+    return out
+
+
 class LLMClient:
     def __init__(self) -> None:
         self.base = ""
@@ -286,8 +306,10 @@ class LLMClient:
         try:
             r = requests.post(f"{base}/chat/completions",
                               headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-                              json={"model": model, "messages": [{"role": "user", "content": "ping"}],
-                                    "max_tokens": 5, "thinking": {"type": "disabled"}}, timeout=20.0)
+                              json=_for_provider(
+                                  {"model": model, "max_tokens": 5, "thinking": {"type": "disabled"},
+                                   "messages": [{"role": "user", "content": "ping"}]}, base),
+                              timeout=20.0)
             if r.status_code == 200:
                 return {"ok": True, "detail": f"{model} reachable"}
             msg = ""
@@ -305,8 +327,11 @@ class LLMClient:
         try:
             r = requests.post(f"{self.base}/chat/completions",
                               headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"},
-                              json=payload, timeout=timeout)
-            r.raise_for_status()
+                              json=_for_provider(payload, self.base), timeout=timeout)
+            if r.status_code >= 400:
+                # the body says which field was refused; the status line alone does not
+                log.warning("LLM call refused: HTTP %s %s", r.status_code, r.text[:300])
+                return None
             data = r.json()
             return (data.get("choices") or [{}])[0].get("message", {}).get("content") or None
         except Exception as exc:  # noqa: BLE001
