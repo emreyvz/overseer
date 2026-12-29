@@ -8,7 +8,11 @@ import base64
 import json
 import logging
 import os
+import threading
+import time
+from collections import OrderedDict
 from pathlib import Path
+from typing import Any
 
 import requests
 
@@ -47,7 +51,22 @@ DEFAULT_FEATURES: dict[str, bool] = {
     "advise": True,      # recommended action / SOP per alert (idea 7)
     "semantic": True,    # semantic search over the event timeline (idea 10)
     "operate": True,     # AI Operator: natural-language command → chain of system actions
+    "triage": True,      # looks at each alert's picture: real, doubtful or false
+    "incidents": True,   # groups related alerts, opens a case for a confirmed critical one
+    "insights": True,    # explains Dreamstate, Grain, Eardrum and coverage findings
+    "casework": True,    # case reports: timeline, hypotheses, next steps
+    "briefing": True,    # shift briefing
 }
+
+#: Limits and authority for the AI's background work (see ai_brain.py). Saved with the provider.
+DEFAULT_LIMITS: dict[str, Any] = {
+    "autonomy": "act",       # observe | assist | act
+    "calls_per_hour": 120,
+    "images_per_hour": 60,
+    "patrol_minutes": 0,     # look at the active camera this often; 0 = never
+    "language": "en",        # language of everything the AI writes for the operator
+}
+_LANG_NAMES = {"en": "English", "tr": "Turkish"}
 
 # The whole controllable surface the AI Operator can drive. Mirrors the frontend action
 # registry (web/src/lib/operator.ts ACTIONS); keep the two in sync.
@@ -200,6 +219,77 @@ def _for_provider(payload: dict, base: str) -> dict:
     return out
 
 
+def _is_claude(base: str, model: str) -> bool:
+    return "api.anthropic.com" in base.lower() or "claude" in model.lower()
+
+
+def strict_schema(schema: dict) -> dict:
+    """The schema in the form strict structured output wants: every object closed, every property
+    required. Say "may be absent" with a null type, not by leaving a property out of `required`."""
+    out = dict(schema)
+    if "properties" in out:
+        out["properties"] = {k: strict_schema(v) for k, v in out["properties"].items()}
+        out["required"] = list(out["properties"])
+        out["additionalProperties"] = False
+    if "items" in out:
+        out["items"] = strict_schema(out["items"])
+    return out
+
+
+_JSON_TYPES: dict[str, Any] = {
+    "object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
+
+
+def schema_error(value: Any, schema: dict, path: str = "reply") -> str | None:
+    """Why `value` does not fit `schema`, or None. Covers what our own schemas use: type, enum,
+    properties and items. Missing properties count as errors."""
+    types = schema.get("type")
+    if types:
+        types = [types] if isinstance(types, str) else types
+        number = isinstance(value, (int, float)) and not isinstance(value, bool)
+        ok = any(
+            number if t == "number"
+            else (number and float(value).is_integer()) if t == "integer"
+            else isinstance(value, _JSON_TYPES[t])
+            for t in types)
+        if not ok:
+            return f"{path} must be {' or '.join(types)}"
+    if "enum" in schema and value not in schema["enum"]:
+        return f"{path} must be one of {schema['enum']}"
+    if isinstance(value, dict):
+        for k, sub in (schema.get("properties") or {}).items():
+            if k not in value:
+                return f"{path}.{k} is missing"
+            err = schema_error(value[k], sub, f"{path}.{k}")
+            if err:
+                return err
+    if isinstance(value, list) and "items" in schema:
+        for n, item in enumerate(value):
+            err = schema_error(item, schema["items"], f"{path}[{n}]")
+            if err:
+                return err
+    return None
+
+
+def image_part(image_bgr: Any, max_side: int = 1024, quality: int = 82) -> dict | None:
+    """A frame as a message part. Scaled down first: beyond this size a picture only costs more."""
+    try:
+        import cv2
+        h, w = image_bgr.shape[:2]
+        scale = max_side / max(h, w)
+        if scale < 1.0:
+            image_bgr = cv2.resize(image_bgr, (max(1, int(w * scale)), max(1, int(h * scale))),
+                                   interpolation=cv2.INTER_AREA)
+        ok, buf = cv2.imencode(".jpg", image_bgr, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+        if not ok:
+            return None
+        b64 = base64.b64encode(buf.tobytes()).decode()
+        return {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}}
+    except Exception as exc:  # noqa: BLE001
+        log.warning("could not encode a frame for the model: %s", str(exc)[:160])
+        return None
+
+
 class LLMClient:
     def __init__(self) -> None:
         self.base = ""
@@ -208,6 +298,13 @@ class LLMClient:
         self.vision_model = ""
         self.provider = "openai"
         self.features: dict[str, bool] = dict(DEFAULT_FEATURES)
+        self.limits: dict[str, Any] = dict(DEFAULT_LIMITS)
+        self._ulock = threading.Lock()
+        self._usage = {"calls": 0, "failed": 0, "cached": 0, "tokensIn": 0, "tokensOut": 0}
+        self._failures = 0              # in a row
+        self._cool_until = 0.0
+        self._cache: OrderedDict[str, tuple[float, str]] = OrderedDict()
+        self._no_schema: set[str] = set()   # endpoints that refused a json_schema response format
         self._load()
 
     def _load(self) -> None:
@@ -232,6 +329,50 @@ class LLMClient:
                 if k in saved:
                     feats[k] = bool(saved[k])
         self.features = feats
+        self.limits = self._clean_limits(cfg.get("limits"))
+
+    @staticmethod
+    def _clean_limits(saved: Any, base: dict | None = None) -> dict[str, Any]:
+        """Known keys only, in range; anything unusable keeps the value it had."""
+        out = dict(base or DEFAULT_LIMITS)
+        if not isinstance(saved, dict):
+            return out
+        if saved.get("autonomy") in ("observe", "assist", "act"):
+            out["autonomy"] = saved["autonomy"]
+        if saved.get("language") in _LANG_NAMES:
+            out["language"] = saved["language"]
+        for k, top in (("calls_per_hour", 2000), ("images_per_hour", 1000), ("patrol_minutes", 1440)):
+            try:
+                out[k] = max(0, min(top, int(saved[k])))
+            except (KeyError, TypeError, ValueError):
+                pass
+        return out
+
+    @property
+    def autonomy(self) -> str:
+        return self.limits["autonomy"]
+
+    @property
+    def calls_per_hour(self) -> int:
+        return self.limits["calls_per_hour"]
+
+    @property
+    def images_per_hour(self) -> int:
+        return self.limits["images_per_hour"]
+
+    @property
+    def language_name(self) -> str:
+        return _LANG_NAMES[self.limits["language"]]
+
+    @property
+    def cooling_down(self) -> bool:
+        """True for a minute after several failures in a row. Background work waits; a request the
+        operator makes themselves is still tried."""
+        return time.monotonic() < self._cool_until
+
+    def usage(self) -> dict:
+        with self._ulock:
+            return dict(self._usage)
 
     def reload(self) -> None:
         self._load()
@@ -255,7 +396,7 @@ class LLMClient:
         return {"enabled": self.enabled, "provider": self.provider, "model": self.model,
                 "base": self.base, "vision": bool(self.vision_model),
                 "vision_model": self.vision_model, "keyHint": self._key_hint(),
-                "features": dict(self.features)}
+                "features": dict(self.features), "limits": dict(self.limits)}
 
     def save_config(self, cfg: dict) -> dict:
         """Persist provider/base_url/api_key/model to config/ai_secret.json and reload.
@@ -280,6 +421,8 @@ class LLMClient:
                 if k in feats:
                     stored[k] = bool(feats[k])
             cur["features"] = stored
+        if isinstance(cfg.get("limits"), dict):
+            cur["limits"] = self._clean_limits(cfg["limits"], self._clean_limits(cur.get("limits")))
         new_key = (cfg.get("api_key") or "").strip()
         if new_key and not set(new_key) <= {"•", "*", "…"}:  # ignore a masked placeholder
             cur["api_key"] = new_key
@@ -322,21 +465,138 @@ class LLMClient:
             return {"ok": False, "detail": str(exc)[:160]}
 
     def _post(self, payload: dict, timeout: float = 60.0) -> str | None:
+        msg = self._request(payload, timeout)
+        return (msg or {}).get("content") or None
+
+    def _request(self, payload: dict, timeout: float = 60.0, retries: int = 2) -> dict | None:
+        """One completion; returns the reply message or None. Rate limits, server errors and
+        dropped connections are tried again; a refused request is not, it would be refused again."""
         if not self.enabled:
             return None
-        try:
-            r = requests.post(f"{self.base}/chat/completions",
-                              headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"},
-                              json=_for_provider(payload, self.base), timeout=timeout)
-            if r.status_code >= 400:
+        for attempt in range(retries + 1):
+            wait = 1.5 * (attempt + 1)
+            try:
+                r = requests.post(f"{self.base}/chat/completions",
+                                  headers={"Authorization": f"Bearer {self.key}", "Content-Type": "application/json"},
+                                  json=_for_provider(payload, self.base), timeout=timeout)
+                if r.status_code < 400:
+                    data = r.json()
+                    self._count(data.get("usage"))
+                    choice = (data.get("choices") or [{}])[0]
+                    return {**(choice.get("message") or {}), "finish_reason": choice.get("finish_reason")}
                 # the body says which field was refused; the status line alone does not
                 log.warning("LLM call refused: HTTP %s %s", r.status_code, r.text[:300])
-                return None
-            data = r.json()
-            return (data.get("choices") or [{}])[0].get("message", {}).get("content") or None
-        except Exception as exc:  # noqa: BLE001
-            log.warning("LLM call failed: %s", str(exc)[:200])
+                if r.status_code == 400 and "response_format" in payload:
+                    self._no_schema.add(f"{self.base}|{payload.get('model')}")
+                    return None         # structured() asks again without the schema
+                if r.status_code != 429 and r.status_code < 500:
+                    break
+                try:
+                    wait = min(10.0, float(r.headers.get("retry-after") or wait))
+                except (AttributeError, TypeError, ValueError):
+                    pass
+            except requests.ConnectionError as exc:
+                log.warning("LLM call failed: %s", str(exc)[:200])
+            except Exception as exc:  # noqa: BLE001
+                log.warning("LLM call failed: %s", str(exc)[:200])
+                break
+            if attempt < retries:
+                time.sleep(wait)
+        self._count(None, ok=False)
+        return None
+
+    def _count(self, usage: dict | None, ok: bool = True) -> None:
+        with self._ulock:
+            self._usage["calls"] += 1
+            if ok:
+                self._failures = 0
+                self._usage["tokensIn"] += int((usage or {}).get("prompt_tokens") or 0)
+                self._usage["tokensOut"] += int((usage or {}).get("completion_tokens") or 0)
+            else:
+                self._usage["failed"] += 1
+                self._failures += 1
+                if self._failures >= 3:
+                    self._cool_until = time.monotonic() + 60.0
+
+    def structured(self, prompt: str, schema: dict, *, system: str | None = None,
+                   images: list | None = None, max_tokens: int = 900,
+                   cache_s: float = 0.0) -> dict | None:
+        """Ask for a JSON object that fits `schema`; returns it checked, or None.
+
+        `images` are BGR frames (they go to the vision model). `cache_s` reuses the reply to an
+        identical text request for that long. Text the operator will read should be asked for in
+        `self.language_name`."""
+        if not self.enabled:
             return None
+        schema = strict_schema(schema)
+        cache_key = ""
+        if cache_s > 0 and not images:
+            cache_key = json.dumps([self.base, self.model, system, prompt, schema], sort_keys=True)
+            with self._ulock:
+                hit = self._cache.get(cache_key)
+                if hit and time.monotonic() < hit[0]:
+                    self._usage["cached"] += 1
+                    return json.loads(hit[1])   # a fresh object each time
+        model = self.vision_model if images else self.model
+        content: Any = prompt
+        if images:
+            parts = [p for p in (image_part(i) for i in images) if p]
+            if not parts or not model:
+                return None
+            content = [*parts, {"type": "text", "text": prompt}]
+        # Only some providers take a schema; the others are told about it in words.
+        native = _is_claude(self.base, model) or "api.openai.com" in self.base.lower()
+        spoken = ("Reply with ONLY a JSON object that fits this JSON Schema, no prose:\n"
+                  + json.dumps(schema))
+
+        def ask(extra: list[dict]) -> str | None:
+            use_schema = native and f"{self.base}|{model}" not in self._no_schema
+            sys_text = "\n\n".join(t for t in (system, None if use_schema else spoken) if t)
+            msgs = ([{"role": "system", "content": sys_text}] if sys_text else [])
+            msgs += [{"role": "user", "content": content}, *extra]
+            payload = {"model": model, "messages": msgs, "max_tokens": max_tokens,
+                       "temperature": 0.2, "thinking": {"type": "disabled"}}
+            if use_schema:
+                payload["response_format"] = {
+                    "type": "json_schema",
+                    "json_schema": {"name": "reply", "strict": True, "schema": schema}}
+            out = self._post(payload, timeout=90.0)
+            if out is None and use_schema and f"{self.base}|{model}" in self._no_schema:
+                return ask(extra)       # the schema itself was refused: describe it instead
+            return out
+
+        extra: list[dict] = []
+        for _ in range(2):              # the reply, then one chance to repair it
+            out = ask(extra)
+            if not out:
+                return None
+            obj = self._json(out)
+            err = "it is not a JSON object" if obj is None else schema_error(obj, schema)
+            if err is None:
+                if cache_key:
+                    with self._ulock:
+                        self._cache[cache_key] = (time.monotonic() + cache_s, json.dumps(obj))
+                        while len(self._cache) > 256:
+                            self._cache.popitem(last=False)
+                return obj
+            extra = [{"role": "assistant", "content": out},
+                     {"role": "user", "content": f"That does not fit: {err}. Send the corrected "
+                                                 "JSON object only."}]
+        log.warning("LLM reply did not fit its schema: %s", err)
+        return None
+
+    def converse(self, messages: list[dict], tools: list[dict] | None = None,
+                 max_tokens: int = 1200) -> dict | None:
+        """One turn of a conversation that may call tools. `messages` and `tools` use the
+        chat-completions shapes. Returns the assistant message ({content, tool_calls?,
+        finish_reason}); append it to `messages` without finish_reason, then one
+        {"role": "tool", "tool_call_id", "content"} per call."""
+        payload: dict[str, Any] = {"model": self.model, "messages": messages,
+                                   "max_tokens": max_tokens, "temperature": 0.2,
+                                   "thinking": {"type": "disabled"}}
+        if tools:
+            payload["tools"] = tools    # tool_choice stays at its default: forcing a call is refused
+        return self._request(payload, timeout=90.0)
 
     def chat(self, prompt: str, system: str | None = None, max_tokens: int = 700,
              temperature: float = 0.4) -> str | None:

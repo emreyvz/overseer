@@ -579,6 +579,21 @@ async def api_ai_searchevents(payload: dict[str, Any]) -> Any:
     return {"result": result}
 
 
+# The AI subsystems keep their routes beside their code.
+from . import routes_agent, routes_analyst, routes_sentinel  # noqa: E402
+
+for _mod in (routes_agent, routes_sentinel, routes_analyst):
+    app.include_router(_mod.make_router(lambda: backend))
+
+
+@app.get("/api/ai/brain")
+async def api_ai_brain() -> Any:
+    """Background AI work: queue, hourly budget, token use, and what the AI did on its own."""
+    if backend is None:
+        return JSONResponse({"error": "backend down"}, status_code=503)
+    return {**backend.brain.status(), "actions": backend.brain.actions()}
+
+
 @app.post("/api/visualmatch")
 async def api_visualmatch(payload: dict[str, Any]) -> Any:
     """Find a watchlist entity across cameras by appearance (image processing)."""

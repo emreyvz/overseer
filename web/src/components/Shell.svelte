@@ -15,7 +15,7 @@
   import DominantRail from './rails/DominantRail.svelte'
   import AuxiliaryRail from './rails/AuxiliaryRail.svelte'
   import TimelineDrawer from './TimelineDrawer.svelte'
-  import { mode, stage, pickerView, watchlistOpen, operatorOpen, suggestionsOpen, commandOpen, triggerGlitch, perceptionPanel } from '../lib/stores'
+  import { mode, stage, pickerView, watchlistOpen, operatorOpen, aiCenterOpen, suggestionsOpen, commandOpen, triggerGlitch, perceptionPanel } from '../lib/stores'
   import { sfx } from '../lib/audio'
 
   // Bottom nav — clickable, active-highlighted. Kept lean; heavier tools live in ⌘.
@@ -28,6 +28,7 @@
     { label: 'PERCEPTION', key: 'P', mode: '', act: () => perceptionPanel.update((v) => !v) },
     { label: 'WATCHLIST', key: 'W', mode: '', act: () => watchlistOpen.set(true) },
     { label: 'OPERATOR', key: 'I', mode: '', act: () => operatorOpen.set(true) },
+    { label: 'AI CENTER', key: 'J', mode: '', act: () => aiCenterOpen.set(true) },
     { label: 'SUGGEST', key: 'G', mode: '', act: () => suggestionsOpen.set(true) },
     { label: 'ARCHIVE', key: 'R', mode: 'archive', act: () => mode.set('archive') },
   ]

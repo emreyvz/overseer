@@ -207,6 +207,7 @@ export function applyProbeFrame(f: ProbeFrame) {
 
 export const dossierOpen = writable(false)  // stationary editor panel for the selected tracklet
 export const alertsScreen = writable(false)                  // cross-camera alerts board (all cameras)
+export const aiCenterOpen = writable(false)                  // AI center: briefing, incidents, what the AI did
 export const operatorOpen = writable(false)                  // central AI Operator console (voice + text)
 // Roster filter the AI Operator can drive (applied on mount AND live while the roster is open):
 // class, free-text query, BOLO-only, and attribute filters (colour / vehicle subtype / height).

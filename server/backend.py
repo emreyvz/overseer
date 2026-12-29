@@ -13,6 +13,7 @@ import json
 import logging
 import threading
 import time
+import uuid
 from collections import deque
 from pathlib import Path
 from typing import Any, Awaitable, Callable
@@ -322,6 +323,17 @@ class Backend:
         self.ear = ProbeBank(self.db, self.config)
         self._last_probe_push = 0.0
 
+        # AI beside the local engines. Each of these only ever queues work on `brain`, so nothing
+        # on the detection or alert path waits for a model; without a provider they do nothing.
+        from .ai_agent import OperatorAgent
+        from .ai_analyst import Analyst
+        from .ai_brain import AiBrain
+        from .ai_sentinel import Sentinel
+        self.brain = AiBrain(self.ai, self._emit)
+        self.agent = OperatorAgent(self)
+        self.sentinel = Sentinel(self)
+        self.analyst = Analyst(self)
+
         self._loop: Any = None
         self._broadcast: Broadcaster | None = None
         self._unsub = self.bus.subscribe(None, self._on_event)
@@ -341,6 +353,7 @@ class Backend:
         # alert card (and any case opened from it) always has footage.
         if msg.get("t") == "alert" and isinstance(msg.get("d"), dict):
             d = msg["d"]
+            d.setdefault("uid", uuid.uuid4().hex[:12])   # so a later AI verdict can find this alert
             if not d.get("snapshot") and not d.get("clip"):
                 snap = self._alert_snapshot()
                 if snap:
@@ -355,17 +368,30 @@ class Backend:
                 self.bedrock.observe_alert(d, time.time())
             except Exception:
                 log.debug("bedrock alert projection failed", exc_info=True)
+            self._ai_hook(self.sentinel.on_alert, d)
+            self._ai_hook(self.analyst.on_alert, d)
         elif msg.get("t") == "divergence" and isinstance(msg.get("d"), dict):
             try:
                 self.bedrock.observe_divergence(msg["d"].get("cam", "?"), msg["d"], time.time())
             except Exception:
                 log.debug("bedrock divergence projection failed", exc_info=True)
+            self._ai_hook(self.analyst.on_divergence, msg["d"])
+        elif msg.get("t") == "grain" and isinstance(msg.get("d"), dict):
+            self._ai_hook(self.analyst.on_grain, msg["d"])
         if self._loop is None or self._broadcast is None:
             return
         try:
             self._loop.call_soon_threadsafe(lambda: self._loop.create_task(self._broadcast(msg)))
         except RuntimeError:
             pass
+
+    @staticmethod
+    def _ai_hook(fn: Any, d: dict[str, Any]) -> None:
+        """Offer a message to an AI subsystem. It gets a copy and may not raise into the caller."""
+        try:
+            fn(dict(d))
+        except Exception:
+            log.warning("AI hook failed", exc_info=True)
 
     # distinct world cities so coordless sources spread out on the map (not overlapping)
     _CITIES = [
@@ -2814,6 +2840,8 @@ class Backend:
         self.thumbs.reap()
 
     def shutdown(self) -> None:
+        self.sentinel.stop()
+        self.brain.stop()
         self.disconnect()
         if self._roster_harvester is not None:
             self._roster_harvester.stop()
