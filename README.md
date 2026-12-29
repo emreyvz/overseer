@@ -208,6 +208,8 @@ cp config/ai_secret.json.example config/ai_secret.json
 
 Then edit `config/ai_secret.json`. It is git ignored and never leaves your machine. Any OpenAI compatible endpoint works, and you can also set it up from the settings panel inside the assistant.
 
+With a provider set, AI also works beside the local engines: it checks alerts against their picture, groups related ones, explains Dreamstate, Grain and Eardrum findings, and writes case reports and shift briefings (key `J`). This sends alert pictures and event data to that provider. The operator settings hold a switch for each function, hourly limits for calls and pictures, and how much the AI may do on its own: `OBSERVE`, `ASSIST` or `ACT`. It never deletes, silences or acknowledges an alert by itself.
+
 ### Developer setup
 
 Working on the code? Run the pieces yourself:

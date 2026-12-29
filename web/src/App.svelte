@@ -3,7 +3,7 @@
   import { get } from 'svelte/store'
   import {
     stage, pickerView, mode, commandOpen, zoneEditor, alertRules, shuttingDown, objectRegister, storageScreen,
-    selectedDetection, dossierOpen, activeCam, cameras, triggerGlitch, flashBanner, enrollOpen, watchlistOpen, aiOpen, suggestionsOpen, spatialOpen, alertsScreen, operatorOpen, narrateOn, followOn, enhanceMode, enhanceResult, hydrateAlerts, hydrateModules, toggleModule,
+    selectedDetection, dossierOpen, activeCam, cameras, triggerGlitch, flashBanner, enrollOpen, watchlistOpen, aiOpen, aiCenterOpen, suggestionsOpen, spatialOpen, alertsScreen, operatorOpen, narrateOn, followOn, enhanceMode, enhanceResult, hydrateAlerts, hydrateModules, toggleModule,
     dreamConsole, coverageScreen, grainScreen, eardrumDrawer, listenPlacing, modules, perceptionPanel, type Mode,
   } from './lib/stores'
   import { connectWs, sendCommand } from './lib/ws'
@@ -43,6 +43,7 @@
   import OperatorLauncher from './components/OperatorLauncher.svelte'
   import OperatorBorder from './components/OperatorBorder.svelte'
   import AlertsBoard from './components/AlertsBoard.svelte'
+  import AiCenter from './components/AiCenter.svelte'
   import SmartSuggestions from './components/suggestions/SmartSuggestions.svelte'
   import CoverageScreen from './components/coverage/CoverageScreen.svelte'
   import GrainScreen from './components/grain/GrainScreen.svelte'
@@ -181,6 +182,7 @@
       if ($eardrumDrawer) { eardrumDrawer.set(false); return }
       if ($operatorOpen) { operatorOpen.set(false); return }
       if ($alertsScreen) { alertsScreen.set(false); return }
+      if ($aiCenterOpen) { aiCenterOpen.set(false); return }
       if ($suggestionsOpen) { suggestionsOpen.set(false); return }
       if ($aiOpen) { aiOpen.set(false); return }
       if ($enrollOpen) { enrollOpen.set(null); return }
@@ -201,6 +203,7 @@
     if (k === 'o') { objectRegister.set(true); return }
     if (k === 'w') { watchlistOpen.set(true); return }
     if (k === 'g') { suggestionsOpen.set(true); sfx('click'); return }
+    if (k === 'j') { aiCenterOpen.update((v) => !v); sfx('click'); return }
     if (k === 'd' && $activeCam) { spatialOpen.set($activeCam); sfx('click'); return }
     if (k === 'n' && $mode === 'pov') { narrateOn.update((v) => !v); sfx('click'); return }
     if (k === 'e' && $mode === 'pov') { enhanceMode.update((v) => !v); sfx('click'); return }
@@ -271,6 +274,7 @@
 {#if $operatorOpen}<OperatorConsole />{/if}
 {#if !$operatorOpen && $aiStatus.enabled && ($stage === 'live' || $stage === 'select')}<OperatorLauncher />{/if}
 {#if $alertsScreen}<AlertsBoard onclose={() => alertsScreen.set(false)} />{/if}
+{#if $aiCenterOpen}<AiCenter onclose={() => aiCenterOpen.set(false)} />{/if}
 {#if $suggestionsOpen}<SmartSuggestions onclose={() => suggestionsOpen.set(false)} />{/if}
 {#if $coverageScreen}<CoverageScreen onclose={() => coverageScreen.set(false)} />{/if}
 {#if $grainScreen}<GrainScreen onclose={() => grainScreen.set(false)} />{/if}

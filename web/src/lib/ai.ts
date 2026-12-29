@@ -36,5 +36,10 @@ export const AI_FEATURES: { key: AiFeatureKey; label: string; desc: string }[] =
   { key: 'correlate', label: 'ALERT CORRELATION', desc: 'Links multiple alerts into one incident' },
   { key: 'semantic', label: 'SEMANTIC EVENT SEARCH', desc: 'Meaning-based search over the timeline' },
   { key: 'rules', label: 'NATURAL-LANGUAGE RULE', desc: 'Turns a sentence into an alert rule' },
+  { key: 'triage', label: 'ALERT VERIFICATION', desc: 'Looks at each alert picture: real, doubtful or false alarm' },
+  { key: 'incidents', label: 'INCIDENTS', desc: 'Groups related alerts and opens a case for a confirmed critical one' },
+  { key: 'insights', label: 'INSIGHTS', desc: 'Explains Dreamstate, Grain, Eardrum and coverage findings' },
+  { key: 'casework', label: 'CASE REPORTS', desc: 'Timeline, hypotheses and next steps for a case' },
+  { key: 'briefing', label: 'SHIFT BRIEFING', desc: 'What happened, what is open and what to watch' },
   { key: 'vision', label: 'VLM SCENE DESCRIPTION', desc: 'Describes the frame with a vision model' },
 ]

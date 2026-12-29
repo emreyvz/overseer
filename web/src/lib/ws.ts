@@ -4,6 +4,7 @@ import {
   pushDivergence, applyProbeFrame, dreamStatus, coverage, grainTracks,
 } from './stores'
 import { pushColumn as pushProbeColumn } from './eardrum'
+import { pushAi } from './aiFeed'
 import type { WsMessage } from './types'
 
 const WS_URL = (import.meta.env.VITE_WS_URL as string | undefined) ?? 'ws://127.0.0.1:8787/ws'
@@ -30,6 +31,7 @@ function apply(msg: WsMessage) {
     case 'probe': applyProbeFrame(msg.d); pushProbeColumn(msg.d); break
     case 'grain': grainTracks.update((l) => [msg.d, ...l.filter((x) => x.id !== msg.d.id)].slice(0, 200)); break
     case 'coverage': coverage.set(msg.d); break
+    case 'ai': pushAi(msg.d); break
   }
 }
 

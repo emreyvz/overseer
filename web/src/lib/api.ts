@@ -117,7 +117,7 @@ export const api = {
   watchedPlates: () => get<{ plates: string[] }>(`/api/plates`),
   watchPlate: (plate: string, on: boolean) => post<{ plates: string[] }>(`/api/plates`, { plate, on }),
   aiStatus: () => get<AiStatus>(`/api/ai/status`),
-  aiConfig: (cfg: { provider?: string; base_url?: string; api_key?: string; model?: string; vision_model?: string; features?: Record<string, boolean> }) =>
+  aiConfig: (cfg: { provider?: string; base_url?: string; api_key?: string; model?: string; vision_model?: string; features?: Record<string, boolean>; limits?: Partial<AiLimits> }) =>
     post<AiStatus>(`/api/ai/config`, cfg),
   aiTest: (cfg: { provider?: string; base_url?: string; api_key?: string; model?: string }) =>
     post<{ ok: boolean; detail: string }>(`/api/ai/test`, cfg),
@@ -134,9 +134,6 @@ export const api = {
   aiAdvise: (alert: { type: string; summary: string; cam: string }) => post<{ action: string | null; disabled?: boolean }>(`/api/ai/advise`, { alert }),
   aiSearchEvents: (text: string, events: { ts: string; type: string; cam: string; label?: string }[]) =>
     post<{ result: { answer?: string; matches?: number[] } | null; disabled?: boolean }>(`/api/ai/searchevents`, { text, events }),
-  // AI Operator: plan a natural-language command into a chain of system actions.
-  aiOperate: (command: string, context: unknown) =>
-    post<{ steps?: { action: string; args?: Record<string, unknown>; as?: string }[]; say?: string; ask?: string; border?: 'nav' | 'alert'; disabled?: boolean }>(`/api/ai/operate`, { command, context }),
   // Offline speech-to-text: POST recorded audio bytes, get back the transcript.
   stt: async (audio: Blob, lang?: string): Promise<{ text: string | null; disabled?: boolean }> => {
     const r = await fetch(`${API_BASE}/api/stt${lang ? `?lang=${lang}` : ''}`, { method: 'POST', body: audio })
@@ -223,6 +220,9 @@ export const api = {
 }
 
 export type AiFeatureKey = 'chat' | 'search' | 'summarize' | 'explain' | 'vision' | 'rules' | 'correlate' | 'advise' | 'semantic' | 'operate'
+  | 'triage' | 'incidents' | 'insights' | 'casework' | 'briefing'
+// Authority and hourly budget of the AI's background work.
+export interface AiLimits { autonomy: 'observe' | 'assist' | 'act'; calls_per_hour: number; images_per_hour: number; patrol_minutes: number; language: 'en' | 'tr' }
 export interface AiStatus {
   enabled: boolean
   provider?: string
@@ -232,6 +232,7 @@ export interface AiStatus {
   vision_model?: string
   keyHint?: string
   features?: Record<string, boolean>
+  limits?: AiLimits
 }
 export interface AiRule {
   name?: string

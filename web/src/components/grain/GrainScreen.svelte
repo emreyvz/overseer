@@ -17,6 +17,9 @@
   import { sfx } from '../../lib/audio'
   import { SIM } from '../../lib/sim'
   import type { GrainCellStat, GrainStatus, GrainTrackRow } from '../../lib/types'
+  import { aiOn, aiStatus } from '../../lib/ai'
+  import { explainer } from '../../lib/aiAnalyst'
+  import { explainBlock } from '../AiCenter.svelte'
   import LiveThumb from '../LiveThumb.svelte'
   import Explain from '../Explain.svelte'
   import ScreenIntro from '../ScreenIntro.svelte'
@@ -48,6 +51,9 @@
   const unjudged = $derived(ledger.filter((t) => t.state === 'unjudged' || !t.verdict))
   const marked = $derived(ledger.filter((t) => t.verdict))
   const sel = $derived(ledger.find((t) => t.id === selTrack) ?? null)
+
+  const explain = explainer('grain')
+  $effect(() => explain.follow(sel?.id))
 
   $effect(() => {
     const s = st
@@ -390,6 +396,7 @@
                 </div>
               {/each}
             </div>
+            {#if aiOn($aiStatus, 'insights')}{@render explainBlock($explain, explain.run, 'THIS JOURNEY')}{/if}
             <div class="sact">
               <button class="ok caps" onclick={() => verdict(sel, 'ordinary')}>✓ ORDINARY<span class="k">⏎</span></button>
               <button class="flag caps" onclick={() => verdict(sel, 'noteworthy')}>⚑ NOTEWORTHY<span class="k">N</span></button>

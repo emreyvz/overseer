@@ -2,6 +2,7 @@
 // locally and rolled up per alert-type+camera, so the system can later down-weight
 // noisy sources and auto-tune thresholds. Session-local (localStorage).
 import { writable, get } from 'svelte/store'
+import { api } from './api'
 
 export type Verdict = 'real' | 'false'
 export interface Feedback { key: string; type: string; cam: string; verdict: Verdict; ts: number }
@@ -11,8 +12,13 @@ function load(): Feedback[] { try { return JSON.parse(localStorage.getItem(KEY) 
 export const feedback = writable<Feedback[]>(load())
 feedback.subscribe((l) => { try { localStorage.setItem(KEY, JSON.stringify(l.slice(-500))) } catch { /* quota */ } })
 
-export function recordFeedback(type: string, cam: string, verdict: Verdict) {
+export function recordFeedback(type: string, cam: string, verdict: Verdict, uid?: string) {
   feedback.update((l) => [...l, { key: `${type}|${cam}`, type, cam, verdict, ts: Date.now() }])
+  // The server keeps it too, so the AI's alert verification learns from it.
+  fetch(`${api.base}/api/ai/feedback`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ type, cam, verdict, uid }),
+  }).catch(() => { /* offline: the local log still has it */ })
 }
 
 // False-positive rate per type+camera — drives noisy-source suppression / tuning.

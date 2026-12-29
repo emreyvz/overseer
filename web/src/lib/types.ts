@@ -269,8 +269,22 @@ export interface Alert {
   hits?: number         // how many times this incident repeated while deduped
   reason?: string       // AI 'why this matters' explanation (on demand)
   action?: string       // AI recommended operator action (on demand)
+  uid?: string          // server id of this alert; AI verdicts refer to it
+  ai?: AiVerdict        // what the AI made of the alert's picture
   mark?: AlertMark      // where to look in the replay: triggering object + zone
 }
+
+// AI triage of one alert. The alert itself is never hidden or removed because of it.
+export interface AiVerdict {
+  verdict: 'real' | 'doubtful' | 'false'
+  confidence: number    // 0..1
+  severity: Severity    // the severity the AI would give it
+  reason: string        // one sentence, in the operator's language
+  action?: string | null // suggested next step
+}
+
+// Everything the AI pushes on its own (websocket type 'ai'); `kind` says what it is.
+export interface AiMessage { kind: string; ts: number; [k: string]: unknown }
 
 // Incident marker for the annotated replay overlay.
 export interface AlertMark {
@@ -361,3 +375,4 @@ export type WsMessage =
   | { t: 'probe'; d: ProbeFrame }          // EARDRUM spectral frame (~4 Hz per probe)
   | { t: 'grain'; d: GrainTrackRow }       // GRAIN scored a closed track as unusual
   | { t: 'coverage'; d: Coverage }         // FOG OF WAR field refreshed
+  | { t: 'ai'; d: AiMessage }              // AI verdicts, incidents, insights, actions

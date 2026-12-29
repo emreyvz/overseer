@@ -443,20 +443,6 @@ async def api_tts(text: str = "", lang: str = "") -> Any:
     return Response(content=data, media_type="audio/wav")
 
 
-@app.post("/api/ai/operate")
-async def api_ai_operate(payload: dict[str, Any]) -> Any:
-    """AI Operator: plan a natural-language command into a chain of UI actions. The frontend
-    router handles the common commands locally with zero latency and only falls back here for
-    complex / multi-step / referential ones."""
-    if backend is None:
-        return JSONResponse({"error": "backend down"}, status_code=503)
-    if not backend.ai.feature("operate"):
-        return {"steps": [], "disabled": True}
-    plan = await asyncio.to_thread(
-        backend.ai.plan_command, str(payload.get("command", "")), payload.get("context") or {})
-    return plan or {"steps": [], "say": "I could not turn that into an action."}
-
-
 @app.post("/api/ai/summarize")
 async def api_ai_summarize(payload: dict[str, Any]) -> Any:
     if backend is None:
@@ -577,6 +563,21 @@ async def api_ai_searchevents(payload: dict[str, Any]) -> Any:
         return {"result": None, "disabled": True}
     result = await asyncio.to_thread(backend.ai.search_events, payload.get("text", ""), payload.get("events") or [])
     return {"result": result}
+
+
+# The AI subsystems keep their routes beside their code.
+from . import routes_agent, routes_analyst, routes_sentinel  # noqa: E402
+
+for _mod in (routes_agent, routes_sentinel, routes_analyst):
+    app.include_router(_mod.make_router(lambda: backend))
+
+
+@app.get("/api/ai/brain")
+async def api_ai_brain() -> Any:
+    """Background AI work: queue, hourly budget, token use, and what the AI did on its own."""
+    if backend is None:
+        return JSONResponse({"error": "backend down"}, status_code=503)
+    return {**backend.brain.status(), "actions": backend.brain.actions()}
 
 
 @app.post("/api/visualmatch")

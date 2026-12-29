@@ -12,6 +12,9 @@
   import { sfx } from '../../lib/audio'
   import { SIM } from '../../lib/sim'
   import type { Probe, ProbeSpectrum } from '../../lib/types'
+  import { aiOn, aiStatus } from '../../lib/ai'
+  import { explainer } from '../../lib/aiAnalyst'
+  import { explainBlock } from '../AiCenter.svelte'
   import Explain from '../Explain.svelte'
   import ScreenIntro from '../ScreenIntro.svelte'
 
@@ -38,6 +41,9 @@
   const saturated = $derived(Object.values(frames).some((f) => f.saturated))
   // a baseline taken from two seconds of noise is worse than none, so the action waits
   const enoughSignal = $derived(!!spec && spec.psd.length > 8)
+
+  const explain = explainer('eardrum')
+  $effect(() => explain.follow(sel?.id))
 
   $effect(() => {
     const p = sel
@@ -356,6 +362,8 @@
             </div>
           </section>
         {/if}
+
+        {#if sel && aiOn($aiStatus, 'insights')}{@render explainBlock($explain, explain.run, 'THIS READING')}{/if}
 
         <section class="card">
           <div class="ck caps">WHAT YOU CAN HEAR <Explain term="structural band" bare /></div>

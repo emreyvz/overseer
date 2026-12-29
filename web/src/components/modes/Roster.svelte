@@ -8,6 +8,8 @@
   import { annotations } from '../../lib/annotations'
   import { trUpper } from '../../lib/lexicon'
   import { sfx } from '../../lib/audio'
+  import { aiOn, aiStatus } from '../../lib/ai'
+  import { analyst, failText } from '../../lib/aiAnalyst'
   import PoiDossier from '../roster/PoiDossier.svelte'
   import type { RosterEntry } from '../../lib/types'
 
@@ -45,10 +47,26 @@
   const attrActive = $derived(!!(color || subtype || height))
   function clearAttrs() { color = ''; subtype = ''; height = '' }
 
+  // "ask in words": the AI turns a sentence into a filter, the server applies it to the whole roster
+  let askText = $state('')
+  let askIds = $state<Set<string> | null>(null)
+  let askBusy = $state(false)
+  let askNote = $state('')
+  async function askRoster() {
+    const q = askText.trim()
+    if (!q || askBusy) return
+    askBusy = true; askNote = ''; sfx('sonar')
+    const r = await analyst.askRoster(q)
+    askBusy = false
+    if (r.subjects) askIds = new Set(r.subjects.map((s) => s.id)); else askNote = failText(r)
+  }
+  function clearAsk() { askIds = null; askText = ''; askNote = '' }
+
   let shown = $derived.by(() => {
     const q = query.trim().toLowerCase()
     const anns = $annotations
     return entries
+      .filter((e) => !askIds || askIds.has(e.id))
       .filter((e) => filter === 'all' || e.cls === filter)
       .filter((e) => !bolo || e.watched)
       .filter((e) => !color || (e.attrs?.upper_color ?? '').toLowerCase() === color)
@@ -134,6 +152,16 @@
     </div>
     <button class="chip caps platebtn" class:on={platePanel || platesWatched.length > 0} onclick={() => (platePanel = !platePanel)}>▤ PLATE BOLO{#if platesWatched.length} {platesWatched.length}{/if}</button>
   </div>
+  {#if aiOn($aiStatus, 'semantic')}
+    <form class="askrow" onsubmit={(e) => { e.preventDefault(); askRoster() }}>
+      <span class="mag caps">◇</span>
+      <input class="q" bind:value={askText} placeholder="Ask in words: white vans seen this morning" maxlength="500" spellcheck="false" aria-label="Ask in words" />
+      {#if askNote}<span class="asknote caps">{askNote}</span>{/if}
+      {#if askIds}<span class="askn caps">{askIds.size} MATCH{askIds.size === 1 ? '' : 'ES'}</span>{/if}
+      {#if askIds || askNote}<button type="button" class="clr" onclick={clearAsk} aria-label="clear">×</button>{/if}
+      <button type="submit" class="askgo caps" disabled={askBusy || !askText.trim()}>{askBusy ? 'ASKING_' : 'ASK'}</button>
+    </form>
+  {/if}
   <!-- detailed attribute filters (colour · vehicle type · height) -->
   <div class="attrbar caps">
     <span class="al">COLOUR</span>
@@ -167,7 +195,7 @@
   {/if}
 
   {#if shown.length === 0}
-    <div class="empty caps">SCANNING ALL CAMERAS · THE ROSTER FILLS AUTOMATICALLY AS PEOPLE AND VEHICLES ARE SEEN</div>
+    <div class="empty caps">{#if askIds}NO SUBJECT MATCHES · CLEAR THE QUESTION TO SEE EVERYONE{:else}SCANNING ALL CAMERAS · THE ROSTER FILLS AUTOMATICALLY AS PEOPLE AND VEHICLES ARE SEEN{/if}</div>
   {:else}
     <div class="grid">
       {#each shown as e (e.id)}
@@ -225,6 +253,11 @@
   .q::placeholder { color: var(--ink-ghost); }
   .clr { background: none; border: 0; color: var(--ink-dim); font-size: 15px; cursor: pointer; padding: 0 2px; }
   .clr:hover { color: var(--scarlet); }
+  .askrow { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; padding: 5px 10px; border: 1px solid var(--hairline); }
+  .askrow:focus-within { border-color: var(--cyan); }
+  .askrow .mag, .askn, .askgo { color: var(--cyan); font-size: 10px; }
+  .askgo:disabled { opacity: 0.4; }
+  .asknote { color: var(--amber); font-size: 10px; }
   .sort { display: flex; gap: 1px; background: var(--hairline); border: 1px solid var(--hairline); }
   .schip { padding: 5px 12px; background: #0a0d10; color: var(--ink-dim); border: 0; font-size: 9px; letter-spacing: var(--tracking); cursor: pointer; }
   .schip.on { background: #14161a; color: var(--ink); }
