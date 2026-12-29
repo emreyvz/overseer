@@ -28,7 +28,7 @@
     { label: 'PERCEPTION', key: 'P', mode: '', act: () => perceptionPanel.update((v) => !v) },
     { label: 'WATCHLIST', key: 'W', mode: '', act: () => watchlistOpen.set(true) },
     { label: 'OPERATOR', key: 'I', mode: '', act: () => operatorOpen.set(true) },
-    { label: 'AI CENTER', key: 'J', mode: '', act: () => aiCenterOpen.set(true) },
+    { label: 'AI', key: 'J', mode: '', act: () => aiCenterOpen.set(true) },
     { label: 'SUGGEST', key: 'G', mode: '', act: () => suggestionsOpen.set(true) },
     { label: 'ARCHIVE', key: 'R', mode: 'archive', act: () => mode.set('archive') },
   ]
@@ -67,7 +67,7 @@
   .shell { position: absolute; inset: 0; z-index: var(--z-video); }
   .modes { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); z-index: var(--z-panel);
     display: flex; gap: 18px; font-size: 13px; color: var(--ink-dim); letter-spacing: var(--tracking); }
-  .mode { display: inline-flex; align-items: center; gap: 7px; background: none; border: none; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; }
+  .mode { display: inline-flex; white-space: nowrap; align-items: center; gap: 7px; background: none; border: none; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; }
   .mode .key { color: var(--ink); border: 1px solid var(--ink-dim); padding: 1px 6px; font-size: 11px; min-width: 18px; text-align: center; }
   .mode:hover { color: var(--ink); }
   .mode.on { color: var(--scarlet); }
