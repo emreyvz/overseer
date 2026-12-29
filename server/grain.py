@@ -328,6 +328,20 @@ def shape_vector(path: list[dict], n: int = 16) -> np.ndarray:
     return np.concatenate([rx / scale, ry / scale]).astype(np.float32)
 
 
+def route_vector(path: list[dict], n: int = 48) -> np.ndarray:
+    """Where the journey was walked, in frame coordinates: 2n values, for replay.
+
+    Kept beside the shape vector, which drops position and scale on purpose and therefore cannot
+    be drawn back onto the picture.
+    """
+    if len(path) < 2:
+        return np.zeros(0, np.float32)
+    idx = np.linspace(0, len(path) - 1, n)
+    at = np.arange(len(path))
+    return np.concatenate([np.interp(idx, at, [p["x"] for p in path]),
+                           np.interp(idx, at, [p["y"] for p in path])]).astype(np.float32)
+
+
 # ── the engine ──────────────────────────────────────────────────────────────────────────────
 
 class GrainEngine:
@@ -661,18 +675,19 @@ class GrainEngine:
         # discount the sentence when it matters.
         why = self.explain(factors) if state == "unusual" else ""
         shape = shape_vector(path)
+        route = route_vector(path)
         row_id = 0
         try:
             row_id = self.db.execute(
                 "INSERT INTO grain_track (source_id, det_id, cls, start_ts, end_ts, percentile,"
-                " score, factors, why, path, state) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                " score, factors, why, path, state, route) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 (int(sid), det_id, cls, float(samples[0]["t"]), float(samples[-1]["t"]),
                  float(pct), float(scored["score"]),
                  # both are kept: `pct` is what the WHY card shows, `raw` is what the next
                  # track's percentile is computed against (a percentile of a percentile would
                  # be meaningless)
                  json.dumps({"pct": factors, "raw": {k: round(v, 4) for k, v in raw.items()}}),
-                 why, shape.tobytes(), state))
+                 why, shape.tobytes(), state, route.tobytes()))
             self._track_counts[sid] = self._track_counts.get(sid, 0) + 1
         except Exception:
             pass
@@ -684,7 +699,7 @@ class GrainEngine:
             "start_ts": float(samples[0]["t"]) * 1000.0,
             "end_ts": float(samples[-1]["t"]) * 1000.0,
             "percentile": round(pct, 2), "state": state, "factors": factors, "why": why,
-            "path": [[round(p["x"], 4), round(p["y"], 4)] for p in path[::2]][:64],
+            **_drawable(shape.tobytes(), route.tobytes()),
         }
 
     def _factor_pct(self, sid: int, factor: str, value: float) -> float:
@@ -801,7 +816,7 @@ class GrainEngine:
             return []
         try:
             cand = self.db.query(
-                "SELECT id, det_id, start_ts, end_ts, percentile, state, verdict, why, path"
+                "SELECT id, det_id, start_ts, end_ts, percentile, state, verdict, why, path, route"
                 " FROM grain_track WHERE source_id = ? AND id != ? ORDER BY id DESC LIMIT 4000",
                 (sid, int(track_id)))
         except Exception:
@@ -820,13 +835,13 @@ class GrainEngine:
                 "start_ts": float(row[2]) * 1000.0, "end_ts": float(row[3]) * 1000.0,
                 "percentile": float(row[4]), "state": row[5], "verdict": row[6],
                 "why": row[7], "distance": round(dist, 4),
-                "path": _unshape(np.frombuffer(row[8], np.float32)),
+                **_drawable(row[8], row[9]),
             })
         return out
 
     def ledger(self, sid: int, limit: int = 100, unusual_only: bool = False) -> list[dict]:
         q = ("SELECT id, det_id, cls, start_ts, end_ts, percentile, state, factors, why, verdict,"
-             " path FROM grain_track WHERE source_id = ?")
+             " path, route FROM grain_track WHERE source_id = ?")
         params: list[Any] = [int(sid)]
         if unusual_only:
             q += " AND state = 'unusual'"
@@ -848,7 +863,7 @@ class GrainEngine:
                 "start_ts": float(r[3]) * 1000.0, "end_ts": float(r[4]) * 1000.0,
                 "percentile": float(r[5]), "state": r[6], "factors": factors,
                 "why": r[8], "verdict": r[9],
-                "path": _unshape(np.frombuffer(r[10], np.float32)),
+                **_drawable(r[10], r[11]),
             })
         return out
 
@@ -883,6 +898,20 @@ class GrainEngine:
                 except Exception:
                     pass
         return sorted(s)
+
+
+def _drawable(shape: bytes, route: bytes | None) -> dict:
+    """The polyline for one stored journey, and whether it can be placed on the frame.
+
+    Journeys recorded before routes were kept have only a shape. It still makes a thumbnail, but
+    where it happened is unknown, so `placed` is False and the UI must not draw it on the frame.
+    """
+    v = np.frombuffer(route, np.float32) if route else np.zeros(0, np.float32)
+    if v.size < 4 or v.size % 2:
+        return {"path": _unshape(np.frombuffer(shape, np.float32)), "placed": False}
+    n = v.size // 2
+    return {"path": [[round(float(x), 4), round(float(y), 4)] for x, y in zip(v[:n], v[n:])],
+            "placed": True}
 
 
 def _unshape(v: np.ndarray) -> list[list[float]]:

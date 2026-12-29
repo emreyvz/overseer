@@ -502,3 +502,72 @@ def test_playback_rate_matches_the_octave_shift_it_claims(scene: np.ndarray) -> 
         f"{n_samples / rate:.3f}s of audio for {captured_s:.3f}s of capture is "
         f"{math.log2(max(1e-9, captured_s / (n_samples / rate))):.1f} octaves, not "
         f"{math.log2(bank.OCTAVES_UP):.0f}")
+
+
+# ── phantom peaks: noise is not white ───────────────────────────────────────────────────────
+
+def _coloured(rng: np.random.Generator, n: int, power: float) -> np.ndarray:
+    """Noise whose level falls with frequency, which is what a real still surface measures."""
+    spec = np.fft.rfft(rng.normal(0, 1, n))
+    spec[1:] /= np.arange(1, spec.size) ** power
+    x = np.fft.irfft(spec, n)
+    return (x / x.std() * 0.05).astype(np.float32)
+
+
+@pytest.mark.parametrize("power", [0.0, 0.5, 1.0])
+@pytest.mark.parametrize("n", [1200, 4096])
+def test_a_still_surface_has_no_peaks_and_no_diagnosis(power: float, n: int) -> None:
+    """One floor for the whole spectrum, taken from its quiet upper half, made every ripple of
+    the louder low end a peak. A shop with no machine in it was diagnosed with looseness."""
+    rng = np.random.default_rng(5)
+    phantoms = 0
+    for _ in range(30):
+        f, p = spectrum(_coloured(rng, n, power), 30.0, 1024)
+        peaks = find_peaks(f, p, noise_floor(p))
+        phantoms += len(peaks)
+        assert interpret(peaks) is None
+    assert phantoms <= 1
+
+
+def test_a_machine_is_read_through_coloured_noise_without_extras() -> None:
+    rng = np.random.default_rng(6)
+    t = np.arange(4096) / 30.0
+    x = (_coloured(rng, 4096, 0.5) + 0.2 * np.sin(2 * np.pi * 6.1 * t)
+         + 0.04 * np.sin(2 * np.pi * 12.2 * t))
+    f, p = spectrum(x.astype(np.float32), 30.0, 1024)
+    peaks = find_peaks(f, p, noise_floor(p))
+    assert [round(q["hz"], 1) for q in peaks] == [6.1, 12.2]
+    got = interpret(peaks)
+    assert got and got["rpm"] == pytest.approx(366, abs=3)
+
+
+def test_a_baseline_saved_with_phantom_peaks_is_read_again(scene: np.ndarray) -> None:
+    """Baselines saved before the floor was fixed carry phantom peaks. The spectrum was stored
+    beside them, so the peaks are picked again instead of trusted."""
+    bank = _bank()
+    bank.open(1)
+    bank.add(1, [0.3, 0.3, 0.25, 0.25], "REF", "ref", _frame(scene))
+    p = list(bank.probes.values())[0]
+    rng = np.random.default_rng(7)
+    noise = _coloured(rng, 1200, 0.5)
+    for i in range(1200):
+        p.ts.append(i / 30.0); p.dy.append(0.0)
+        p.dx.append(float(0.2 * np.sin(2 * np.pi * 7.0 * i / 30.0) + noise[i]))
+    assert bank.set_baseline(p.id)["ok"]
+    bank.db.execute("UPDATE probe_baseline SET peaks = ? WHERE probe_id = ?",
+                    (json.dumps([{"hz": 6.8, "db": -30.0, "prominence": 11.0}]), p.id))
+    assert [round(q["hz"], 1) for q in bank._baseline(p.id)["peaks"]] == [7.0]
+
+
+def test_the_drawn_floor_follows_the_noise(scene: np.ndarray) -> None:
+    bank = _bank()
+    bank.open(1)
+    bank.add(1, [0.3, 0.3, 0.25, 0.25], "REF", "ref", _frame(scene))
+    p = list(bank.probes.values())[0]
+    for i, v in enumerate(_coloured(np.random.default_rng(8), 1200, 1.0)):
+        p.ts.append(i / 30.0); p.dx.append(float(v)); p.dy.append(0.0)
+    spec = bank.spectrum_full(p.id)
+    curve = spec["floor_curve"]
+    assert len(curve) == len(spec["psd"])
+    assert min(curve) >= spec["floor"] - 0.01
+    assert np.mean(curve[14:60]) > spec["floor"] + 6.0        # louder at the low end

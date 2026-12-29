@@ -417,3 +417,56 @@ def test_muting_is_idempotent_and_unmute_is_explicit() -> None:
     assert g.mute(1, [4]) == [4]
     assert g.mute(1, [4]) == [4]
     assert g.mute(1, [4], on=False) == []
+
+
+# ── replay: a stored journey is drawn where it was walked ───────────────────────────────────
+
+def _walk(g: GrainEngine, det: str, base: float) -> dict:
+    """A short walk confined to one corner of the frame."""
+    for k in range(12):
+        g.observe(1, det, "person", 0.60 + k * 0.01, 0.30 + k * 0.005, base + k * 0.5)
+    return g.sweep(base + 60)[0]
+
+
+def test_a_stored_track_replays_where_it_was_walked() -> None:
+    """The ledger used to return the shape vector stretched to its own box, so a two-metre walk
+    in one corner was replayed as a line across the entire picture."""
+    g = _engine()
+    row = _walk(g, "TK_1.corner", time.time())
+    got = next(r for r in g.ledger(1) if r["id"] == row["id"])
+    xs, ys = [p[0] for p in got["path"]], [p[1] for p in got["path"]]
+    assert got["placed"] is True
+    assert min(xs) == pytest.approx(0.60, abs=0.02) and max(xs) == pytest.approx(0.71, abs=0.02)
+    assert min(ys) == pytest.approx(0.30, abs=0.02) and max(ys) == pytest.approx(0.355, abs=0.02)
+
+
+def test_precedents_are_traced_where_they_were_walked() -> None:
+    g = _engine()
+    base = time.time()
+    _train(g, base, n=30)
+    row = _walk(g, "TK_1.corner", base + 900)
+    prec = g.precedents(row["id"], 3)
+    assert prec and all(p["placed"] for p in prec)
+    # every training walk ran along y=0.70; none of them ever touched the top of the frame
+    assert all(0.65 < y < 0.75 for p in prec for _x, y in p["path"])
+
+
+def test_a_track_from_before_routes_were_kept_says_it_has_no_place() -> None:
+    """Its position was never recorded. Drawing it anywhere on the frame would be invented."""
+    g = _engine()
+    row = _walk(g, "TK_1.old", time.time())
+    g.db.execute("UPDATE grain_track SET route = NULL WHERE id = ?", (row["id"],))
+    got = g.ledger(1)[0]
+    assert got["placed"] is False
+    assert len(got["path"]) > 1            # the thumbnail still has a shape to show
+
+
+def test_an_existing_database_gains_the_route_column() -> None:
+    import sqlite3
+    path = Path(tempfile.mkdtemp()) / "old.db"
+    Database(path)
+    con = sqlite3.connect(path)
+    con.execute("ALTER TABLE grain_track DROP COLUMN route")
+    con.commit(); con.close()
+    cols = {r[1] for r in Database(path).query("PRAGMA table_info(grain_track)")}
+    assert "route" in cols

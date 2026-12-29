@@ -318,7 +318,8 @@ CREATE TABLE IF NOT EXISTS grain_track (
     state TEXT NOT NULL DEFAULT 'unjudged',
     verdict TEXT,
     verdict_ts REAL,
-    snapshot_path TEXT
+    snapshot_path TEXT,
+    route BLOB
 );
 CREATE INDEX IF NOT EXISTS idx_grain_track ON grain_track(source_id, start_ts DESC);
 CREATE INDEX IF NOT EXISTS idx_grain_pct ON grain_track(percentile);
@@ -549,6 +550,10 @@ class Database:
                       self._conn.execute("PRAGMA table_info(alerts)").fetchall()}
         if "clip_path" not in alert_cols:  # persist the alert's video clip so history can replay it
             self._conn.execute("ALTER TABLE alerts ADD COLUMN clip_path TEXT")
+        grain_cols = {r[1] for r in
+                      self._conn.execute("PRAGMA table_info(grain_track)").fetchall()}
+        if "route" not in grain_cols:  # where a journey was walked, so it can be replayed there
+            self._conn.execute("ALTER TABLE grain_track ADD COLUMN route BLOB")
 
     # -- generic locked access ------------------------------------------------
     # The perception engines (dreamstate / coverage / grain / eardrum / bedrock) each own a

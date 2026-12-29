@@ -167,17 +167,29 @@ function simTracks(): GrainTrackRow[] {
       percentile: 0.3, state: 'unusual',
       factors: { path: 1.2, speed: 46, heading: 8.1, dwell: 0.4 },
       why: 'Stood still far longer than anyone normally does here, and took a route this place almost never sees.',
-      path: line(24, (u) => [0.18 + u * 0.34, 0.68 - u * 0.06]),
+      placed: true, path: line(24, (u) => [0.18 + u * 0.34, 0.68 - u * 0.06]),
     },
     {
       id: 900, det_id: 'TK_009.41', start_ts: now - 900000, end_ts: now - 880000,
       percentile: 62.4, state: 'ordinary', factors: { path: 71, speed: 55, heading: 88, dwell: 50 },
-      why: '', path: line(24, (u) => [0.10 + u * 0.78, 0.70]),
+      why: '', placed: true, path: line(24, (u) => [0.10 + u * 0.78, 0.70]),
     },
     {
       id: 899, det_id: 'TK_009.38', start_ts: now - 1800000, end_ts: now - 1780000,
       percentile: 50, state: 'unjudged', factors: { path: 50, speed: 50, heading: 50, dwell: 50 },
-      why: '', path: line(18, (u) => [0.06 + u * 0.10, 0.90 - u * 0.04]),
+      why: '', placed: true, path: line(18, (u) => [0.06 + u * 0.10, 0.90 - u * 0.04]),
     },
   ]
+}
+
+/** A journey's shape fitted to a small thumbnail, whatever part of the frame it covered. */
+export function thumbPoints(path: [number, number][], w = 40, h = 26, pad = 3): string {
+  if (!path.length) return ''
+  const xs = path.map((p) => p[0]), ys = path.map((p) => p[1])
+  const x0 = Math.min(...xs), y0 = Math.min(...ys)
+  const dx = Math.max(...xs) - x0, dy = Math.max(...ys) - y0
+  // one scale for both axes, so a straight walk stays straight instead of filling the box
+  const k = Math.min((w - 2 * pad) / Math.max(dx, 1e-6), (h - 2 * pad) / Math.max(dy, 1e-6))
+  const ox = (w - dx * k) / 2, oy = (h - dy * k) / 2
+  return path.map((p) => `${(ox + (p[0] - x0) * k).toFixed(2)},${(oy + (p[1] - y0) * k).toFixed(2)}`).join(' ')
 }

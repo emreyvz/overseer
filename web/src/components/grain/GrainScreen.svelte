@@ -12,7 +12,7 @@
   import { api } from '../../lib/api'
   import {
     FACTOR_LABEL, buildStreaks, cellAt, cellStat, grainBucket, grainClass, refreshGrain,
-    setGrainBucket, setGrainClass, type Streak,
+    setGrainBucket, setGrainClass, thumbPoints, type Streak,
   } from '../../lib/grain'
   import { sfx } from '../../lib/audio'
   import { SIM } from '../../lib/sim'
@@ -108,7 +108,7 @@
       ctx.stroke()
     }
     // the replaying track
-    if (sel && sel.path.length > 1) {
+    if (sel && sel.placed && sel.path.length > 1) {
       const prog = (replay % 1000) / 1000
       const n = Math.max(2, Math.floor(sel.path.length * prog))
       ctx.beginPath()
@@ -340,7 +340,7 @@
         {#each unjudged as t (t.id)}
           <button class="qrow" class:on={selTrack === t.id} onclick={() => { selTrack = t.id; replay = 0 }}>
             <svg class="pthumb" viewBox="0 0 40 26" preserveAspectRatio="none">
-              <polyline points={t.path.map((p) => `${p[0] * 40},${p[1] * 26}`).join(' ')} />
+              <polyline points={thumbPoints(t.path)} />
             </svg>
             <span class="qmid">
               <span class="qttl">{t.det_id}</span>
@@ -354,7 +354,7 @@
           {#each marked as t (t.id)}
             <button class="qrow off" class:on={selTrack === t.id} onclick={() => { selTrack = t.id; replay = 0 }}>
               <svg class="pthumb" viewBox="0 0 40 26" preserveAspectRatio="none">
-                <polyline points={t.path.map((p) => `${p[0] * 40},${p[1] * 26}`).join(' ')} />
+                <polyline points={thumbPoints(t.path)} />
               </svg>
               <span class="qmid">
                 <span class="qttl">{t.det_id}</span>
@@ -378,6 +378,7 @@
               <Explain term="percentile" bare />
             </p>
             {#if sel.why}<p class="swhy">{sel.why}</p>{/if}
+            {#if !sel.placed}<p class="swhy">This is an older record. Where it happened was not saved, so it cannot be replayed on the picture.</p>{/if}
             <div class="fhead">WHAT MADE IT RARE</div>
             <div class="facs">
               {#each Object.entries(sel.factors) as [k, v]}
