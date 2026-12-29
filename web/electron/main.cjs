@@ -14,6 +14,25 @@ const SPAWN = process.env.OVERSEER_NO_SERVER !== '1'
 let win = null
 let server = null
 let spawnedByUs = false
+let serverGone = false   // the server we started has exited
+let quitting = false
+
+// ---- startup screen language: the one chosen in the app, else the system's, else English ----
+const TEXT = require('./splash-text.json')
+const langFile = () => path.join(app.getPath('userData'), 'language.txt')
+let lang = 'en'
+function pickLanguage() {
+  try {
+    const saved = fs.readFileSync(langFile(), 'utf8').trim()
+    if (Object.hasOwn(TEXT, saved)) return saved
+  } catch (_) { /* nothing chosen yet */ }
+  for (const l of [app.getLocale(), ...app.getPreferredSystemLanguages()]) {
+    const short = String(l).slice(0, 2).toLowerCase()
+    if (Object.hasOwn(TEXT, short)) return short
+  }
+  return 'en'
+}
+const t = (key, vars = {}) => (TEXT[lang][key] ?? TEXT.en[key]).replace(/\{(\w+)\}/g, (m, k) => vars[k] ?? m)
 
 // ---- packaged backend (Python source + a uv binary ship as resources) --------------------
 function packagedBackend() {
@@ -38,7 +57,7 @@ function runOnce(cmd, args, opts) {
 async function runWithHeartbeat(label, cmd, args, opts) {
   const t0 = Date.now()
   setStatus(label + '...')
-  const iv = setInterval(() => setStatus(label + ' (' + Math.round((Date.now() - t0) / 1000) + 's, one-time download)...'), 3000)
+  const iv = setInterval(() => setStatus(t('download', { label, s: Math.round((Date.now() - t0) / 1000) })), 3000)
   const code = await runOnce(cmd, args, opts)
   clearInterval(iv)
   return code
@@ -54,15 +73,15 @@ async function firstRunSetup(b) {
   const current = app.getVersion()
   const prev = fs.existsSync(verFile) ? fs.readFileSync(verFile, 'utf8').trim() : ''
   if (prev === current) return   // this version is already set up
-  setStatus('First run: preparing Overseer (this can take several minutes)...')
+  setStatus(t('prepare'))
   fs.mkdirSync(b.run, { recursive: true })
   fs.cpSync(b.src, b.run, { recursive: true })   // (re)stage source; .venv/data/models live here too but are not in b.src, so preserved
-  const syncCode = await runWithHeartbeat('Installing the AI runtime', b.uv, ['sync'], { cwd: b.run, stdio: 'inherit', env })
-  if (syncCode !== 0) throw new Error('installing the AI runtime failed (uv sync exit ' + syncCode + ')')
+  const syncCode = await runWithHeartbeat(t('runtime'), b.uv, ['sync'], { cwd: b.run, stdio: 'inherit', env })
+  if (syncCode !== 0) throw new Error('uv sync, exit ' + syncCode)
   const modelsDone = path.join(b.run, '.models-ok')
   if (!fs.existsSync(modelsDone)) {
     // Models are best-effort: the app runs (at reduced accuracy) if some fail, so this must not block.
-    await runWithHeartbeat('Fetching AI models', b.uv, ['run', 'python', '-m', 'match.tools.export_models'], { cwd: b.run, stdio: 'inherit', env })
+    await runWithHeartbeat(t('models'), b.uv, ['run', 'python', '-m', 'match.tools.export_models'], { cwd: b.run, stdio: 'inherit', env })
     fs.writeFileSync(modelsDone, new Date().toISOString())
   }
   fs.writeFileSync(verFile, current)
@@ -70,15 +89,51 @@ async function firstRunSetup(b) {
 
 function startServer() {
   if (!SPAWN) return
+  // The server watches this process and stops when it disappears, even after a crash. On macOS and
+  // Linux it leads its own process group, so stopping it reaches everything it started.
+  const watch = { OVERSEER_PARENT_PID: String(process.pid) }
+  const detached = process.platform !== 'win32'
   if (app.isPackaged) {
     const b = packagedBackend()
-    const env = { ...process.env, UV_PROJECT_ENVIRONMENT: path.join(b.run, '.venv') }
-    server = spawn(b.uv, ['run', 'python', '-m', 'server'], { cwd: b.run, stdio: 'inherit', env })
+    const env = { ...process.env, ...watch, UV_PROJECT_ENVIRONMENT: path.join(b.run, '.venv') }
+    server = spawn(b.uv, ['run', 'python', '-m', 'server'], { cwd: b.run, stdio: 'inherit', env, detached })
   } else {
-    server = spawn('uv', ['run', 'python', '-m', 'server'], { cwd: REPO_ROOT, shell: true, stdio: 'inherit' })
+    server = spawn('uv run python -m server', { cwd: REPO_ROOT, shell: true, stdio: 'inherit', env: { ...process.env, ...watch }, detached })
   }
   spawnedByUs = true
-  server.on('error', (e) => console.error('server spawn failed:', e.message))
+  server.on('error', (e) => { serverGone = true; console.error('server spawn failed:', e.message) })
+  server.on('exit', (code) => {
+    serverGone = true
+    if (code === 0 && !quitting) app.quit()   // it was asked to stop, so this window has nothing to show
+  })
+}
+
+function askToStop() {
+  return new Promise((resolve) => {
+    const req = http.request(SERVER_URL + '/api/shutdown', { method: 'POST' }, (res) => { res.resume(); resolve(res.statusCode < 300) })
+    req.on('error', () => resolve(false))
+    req.setTimeout(8000, () => { req.destroy(); resolve(false) })
+    req.end()
+  })
+}
+
+async function until(test, ms) {
+  for (const end = Date.now() + ms; Date.now() < end;) {
+    if (await test()) return true
+    await new Promise((r) => setTimeout(r, 150))
+  }
+  return false
+}
+
+// Ask first, so recordings and the database are closed properly; then make sure nothing is left.
+// Killing only the process we spawned is not enough: Python runs below uv (and a shell).
+async function stopServer() {
+  if (!server || serverGone) return
+  if (await askToStop() && await until(() => serverGone, 6000)) return
+  if (serverGone || !server.pid) return
+  if (process.platform === 'win32') await runOnce('taskkill', ['/pid', String(server.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true })
+  else { try { process.kill(-server.pid, 'SIGKILL') } catch (_) { /* already gone */ } }
+  await until(() => serverGone, 3000)
 }
 
 // ---- helpers -----------------------------------------------------------------------------
@@ -127,25 +182,37 @@ function registerShortcuts() {
   globalShortcut.register('F5', reload)
 }
 
+// One installed app at a time: a second start brings the first window forward. (From source, the
+// launcher replaces the running server instead, so updated code is always what starts.)
+const second = app.isPackaged && !app.requestSingleInstanceLock()
+if (second) app.quit()
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
+
 app.whenReady().then(async () => {
+  if (second) return
+  lang = pickLanguage()
   createWindow()
-  win.loadFile(path.join(__dirname, 'splash.html'))    // show the splash immediately
+  win.loadFile(path.join(__dirname, 'splash.html'), { query: { lang, status: t('starting'), hint: t('quit') } })   // show the splash immediately
   registerShortcuts()                                  // Ctrl+Q works even during setup
 
-  const alreadyUp = await ping(SERVER_URL)             // reuse an existing server if present
+  let alreadyUp = await ping(SERVER_URL)               // from source: reuse an existing server if present
+  if (alreadyUp && SPAWN && app.isPackaged && !process.env.OVERSEER_SERVER_URL) {
+    // Left behind by an earlier version. It runs old code and locks the files an update replaces.
+    if (await askToStop()) alreadyUp = !(await until(async () => !(await ping(SERVER_URL)), 8000))
+  }
   if (!alreadyUp && SPAWN) {
     try {
       if (app.isPackaged) await firstRunSetup(packagedBackend())
-      setStatus('Starting the analysis server (the first launch loads the AI models)...')
+      setStatus(t('server'))
       startServer()
     } catch (e) {
       // Hard setup failure: keep the splash and explain, rather than dropping to a blank screen.
-      setStatus('Setup failed: ' + e.message + '. Press Ctrl+Q, relaunch, and if it persists share the logs in ' + app.getPath('userData') + '.')
+      setStatus(t('failed', { error: e.message, dir: app.getPath('userData') }))
       return
     }
   }
   const up = alreadyUp || (SPAWN
-    ? await waitForServer(SERVER_URL, 430, (s) => setStatus('Starting the analysis server... (' + s + 's) the first launch loads the AI models, this can take a couple of minutes.'))
+    ? await waitForServer(SERVER_URL, 430, (s) => setStatus(t('waiting', { s })))
     : await ping(SERVER_URL))
   if (up) {
     win.loadURL(SERVER_URL)
@@ -154,14 +221,23 @@ app.whenReady().then(async () => {
   } else {
     // Do NOT load dist over file:// here: the SPA uses absolute asset paths and would render a
     // blank grey screen. Keep the splash up and tell the operator what to do.
-    setStatus('The analysis server did not come up in time. Press Ctrl+Q, relaunch once more, and if it keeps happening share the logs in ' + app.getPath('userData') + '.')
+    setStatus(t('timeout', { dir: app.getPath('userData') }))
   }
 })
 
 ipcMain.on('app-quit', () => app.quit())
+ipcMain.on('language', (_e, l) => {
+  if (typeof l !== 'string' || !Object.hasOwn(TEXT, l) || l === lang) return
+  lang = l
+  try { fs.writeFileSync(langFile(), l) } catch (_) { /* the startup screen keeps the old language */ }
+})
 
 app.on('window-all-closed', () => app.quit())
-app.on('will-quit', () => {
-  globalShortcut.unregisterAll()
-  if (server && spawnedByUs) { try { server.kill() } catch (_) { /* noop */ } }
+app.on('will-quit', (e) => {
+  if (app.isReady()) globalShortcut.unregisterAll()
+  if (!spawnedByUs || serverGone) return
+  e.preventDefault()                       // the window is closed; leave only when the server has too
+  if (quitting) return
+  quitting = true
+  stopServer().finally(() => { serverGone = true; app.quit() })
 })

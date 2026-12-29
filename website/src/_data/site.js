@@ -19,7 +19,7 @@ module.exports = {
   ogImage: "/assets/img/og.svg",
   themeColor: "#0e1114",
   release: {
-    version: "0.13.0",
+    version: "0.13.1",
     codename: "Second Sight",
     date: "2026-12-30",
   },

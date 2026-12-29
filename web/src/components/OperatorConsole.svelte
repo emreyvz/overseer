@@ -39,8 +39,8 @@
 
   // ---- AI provider settings (folded in from the old assistant) --------------------------------
   const PRESETS: Record<string, { base: string; model: string; vision: string }> = {
-    GLM: { base: 'https://api.z.ai/api/coding/paas/v4', model: 'glm-4.6', vision: 'glm-4.6v' },
     OPENAI: { base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', vision: 'gpt-4o-mini' },
+    GLM: { base: 'https://api.z.ai/api/coding/paas/v4', model: 'glm-4.6', vision: 'glm-4.6v' },
     CLAUDE: { base: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-6', vision: 'claude-sonnet-5-6' },
     CUSTOM: { base: '', model: '', vision: '' },
   }
@@ -50,7 +50,7 @@
     { key: 'act', label: tr('ACT'), desc: tr('Also takes reversible steps such as opening a case.') },
   ]
   let limits = $state<AiLimits>({ autonomy: 'act', calls_per_hour: 120, images_per_hour: 60, patrol_minutes: 0, language: 'en' })
-  let cfg = $state({ provider: 'GLM', base_url: '', api_key: '', model: '', vision_model: '' })
+  let cfg = $state({ provider: 'OPENAI', base_url: '', api_key: '', model: '', vision_model: '' })
   let featForm = $state<Record<string, boolean>>({})
   let saving = $state(false)
   let testMsg = $state<{ ok: boolean; detail: string } | null>(null)
@@ -58,7 +58,7 @@
   // Claude may have been set up as a custom provider before it had a preset.
   function presetOf(s: AiStatus): string {
     if (/api\.anthropic\.com/i.test(s.base ?? '')) return 'CLAUDE'
-    const p = (s.provider || 'glm').toUpperCase()
+    const p = (s.provider || 'openai').toUpperCase()
     return p in PRESETS ? p : 'CUSTOM'
   }
   function loadCfg() {
@@ -68,6 +68,8 @@
       provider: presetOf(s),
       base_url: s.base ?? '', api_key: '', model: s.model ?? '', vision_model: s.vision_model ?? '',
     }
+    // nothing set up yet: start from the first provider, so only the key is left to fill in
+    if (!s.base && !s.keyHint) { const p = PRESETS.OPENAI; cfg = { provider: 'OPENAI', base_url: p.base, api_key: '', model: p.model, vision_model: p.vision } }
     featForm = Object.fromEntries(AI_FEATURES.map((f) => [f.key, s.features?.[f.key] !== false]))
   }
   function applyPreset(p: string) {

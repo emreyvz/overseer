@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -165,12 +166,40 @@ async def _startup() -> None:
     backend = Backend()
     backend.bind(asyncio.get_running_loop(), broadcast)
     start_background_tasks()
+    parent = os.environ.get("OVERSEER_PARENT_PID", "")
+    if parent.isdigit():
+        threading.Thread(target=_exit_with_parent, args=(int(parent),), name="parent-watch",
+                         daemon=True).start()
     log.info("OVERSEER bridge ready")
+
+
+_closed = threading.Lock()
+
+
+def _exit_with_parent(pid: int, poll: float = 2.0) -> None:
+    """The desktop window starts this server. If the window dies without saying goodbye (a crash,
+    a kill), stop too: a server left behind keeps the cameras running unseen, and keeps package
+    files locked so the next launch cannot update them."""
+    import psutil
+    try:
+        parent = psutil.Process(pid)
+        while parent.is_running() and parent.status() != psutil.STATUS_ZOMBIE:
+            time.sleep(poll)
+    except psutil.NoSuchProcess:
+        pass
+    log.info("the desktop window is gone, stopping")
+    _close()
+    os._exit(0)
 
 
 @app.on_event("shutdown")
 async def _shutdown() -> None:
-    if backend is None:
+    _close()
+
+
+def _close() -> None:
+    """Release cameras, recordings and the database, once, whichever way the server stops."""
+    if backend is None or not _closed.acquire(blocking=False):
         return
     # Session-only forensics (forensic.retention_days == 0) promises the crops die with
     # the session; the periodic prune deliberately skips them, so shutdown must purge.
@@ -341,9 +370,10 @@ async def api_delete_source(source_id: int) -> Any:
 
 @app.post("/api/shutdown")
 async def api_shutdown() -> Any:
-    if backend is not None:
-        backend.shutdown()
-    asyncio.get_event_loop().call_later(0.3, lambda: os._exit(0))
+    try:
+        _close()
+    finally:
+        asyncio.get_running_loop().call_later(0.3, lambda: os._exit(0))
     return {"ok": True}
 
 
