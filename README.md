@@ -15,11 +15,11 @@ overseer turns any set of cameras into a single real time intelligence operation
 
 Every camera is a live node on a world map. Watch anonymised movement flow between feeds, drop into any camera with a single click, and run your whole network from one screen.
 
-### Map and cross camera flow
+### AI Operator
 
-![Map view](demo/map_view.png)
+![AI Operator](demo/operator.png)
 
-See every camera at once. Their placement, their health, and the paths targets take between neighbouring feeds, drawn live as people move.
+Run the whole app by voice or plain language: switch cameras, search, set alert rules, open the roster, or ask what is on screen. Works with any OpenAI compatible provider in English or Turkish, with a switch for every function and nothing required to run without AI.
 
 ### Anomaly and threat reporting
 
@@ -123,11 +123,11 @@ Overseer reads its own record and proposes the coverage you are missing, ranked 
 
 Add and organise sources in seconds. MJPEG, RTSP, RTMP and YouTube live URLs all work out of the box.
 
-### AI Operator
+### Map and cross camera flow
 
-![AI Operator](demo/operator.png)
+![Map view](demo/map_view.png)
 
-Run the whole app by voice or plain language: switch cameras, search, set alert rules, open the roster, or ask what is on screen. Works with any OpenAI compatible provider in English or Turkish, with a switch for every function and nothing required to run without AI.
+See every camera at once. Their placement, their health, and the paths targets take between neighbouring feeds, drawn live as people move.
 
 ## Getting started
 
