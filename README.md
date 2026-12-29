@@ -65,23 +65,21 @@ See the hidden social layer of a single camera: each person gets an attention co
 
 ### Fog of war
 
-Every other part of overseer answers "what is there". This answers "what could be there that you would never know about". Occluded ground, ground too far away to identify anyone on, regions too dark or blurred to use, and the places where tracks keep quietly dying, all drawn as static over the feed and as solid black volumes you can orbit around in 3D. Coverage is reported as a percentage against the EN 62676-4 (DORI) standard, so "is this camera good enough" finally has a number, and a blind spot arrives with a ranked list of what would fix it.
+![Fog of war](demo/fog_of_war.png)
+
+See what a camera cannot: ground that is hidden, too far, too dark, or where people keep dropping out of tracking. Coverage is estimated as a percentage against the EN 62676-4 (DORI) levels, and every blind spot comes with its reason and what would fix it.
 
 ### Dreamstate
 
-The camera learns what this place normally looks like at this hour and marks anything that departs from it, in calibrated sigma. It is not looking for a list of things: it has no idea what a pallet is, only that a wall which has been empty for three weeks is not empty now. Open the console and a draggable wipe puts what the camera remembers next to what is there now, with the difference outlined on both. It reports divergence, never a threat, because it genuinely cannot tell you what happened.
+![Dreamstate](demo/dreamstate.png)
 
-### Grain
-
-Every site has an unwritten choreography: which way people go here, how fast, where they pause. Grain learns it from your own footage and draws it as a slow current across the ground, then gives each person a quiet ring showing how ordinary their movement is for this place. Someone doing individually innocuous things in an arrangement this place has never seen becomes visible. It scores movement only, never appearance, and when it has not seen a spot often enough it says so instead of guessing.
-
-### Eardrum
-
-A camera with no microphone, listening. Drag a box onto a textured surface and overseer reads its vibration from sub-pixel motion in the pixels: machinery imbalance, structural resonance, an impact, a door slamming. Freeze a baseline and a bearing that starts to drift months later shows up as a peak that moved. The measured noise floor is drawn across every spectrum, so you never read something that was not really there.
+The camera learns what a place normally looks like at each time of day and marks whatever departs from it. Drag the divider to compare the scene it remembers with what is there now.
 
 ### Bedrock
 
-The past as a database rather than as video. Every observation becomes a fact carrying its provenance and two independent clocks: when it was true, and when the system came to believe it. Ask questions nobody indexed for, see the answer as a timeline of everything that was true and for how long, and rewind the second clock to see exactly what was knowable at the time. Corrections never delete, so what you used to believe stays visible with a line through it.
+![Bedrock](demo/bedrock.png)
+
+Query the past like a database: who was there, what they wore, and for how long, laid out on a timeline with the source and confidence behind each fact. Rewind to see what the system knew at any given moment.
 
 ### Forensic search
 
