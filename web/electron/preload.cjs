@@ -3,4 +3,6 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('overseer', {
   quit: () => ipcRenderer.send('app-quit'),
+  // remembered by the shell, so the next startup screen is in the same language
+  setLanguage: (lang) => ipcRenderer.send('language', lang),
 })

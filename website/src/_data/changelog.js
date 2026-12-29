@@ -1,7 +1,14 @@
 // Version history (newest first). Each release renders as an expandable entry.
 module.exports = {
   releases: [
-    { version: "0.13.0", codename: "Second Sight", date: "2026-12-30", tag: "latest",
+    { version: "0.13.1", codename: "Second Sight", date: "2026-12-30", tag: "latest",
+      changes: [
+        { type: "fixed", text: "Closing the window now stops the analysis server too. Before, it could keep running unseen, with its cameras connected, until the computer was restarted. If the window crashes, the server notices and stops on its own." },
+        { type: "fixed", text: "overseer.cmd could stop with \"dependency install failed\" and an access denied error, because a server left over from the last run kept package files locked. Both launchers now close it first, install everything in one step instead of removing and re-adding packages at every start, and fall back to the browser if the desktop window cannot open." },
+        { type: "improved", text: "The startup screen is shown in the language chosen in the app, or in your system's language on the first start." },
+        { type: "changed", text: "The AI connection settings list OpenAI first, and start from it when nothing is set up yet." },
+      ] },
+    { version: "0.13.0", codename: "Second Sight", date: "2026-12-30", tag: "",
       changes: [
         { type: "added", text: "Twelve interface languages: English, Turkish, Spanish, Brazilian Portuguese, French, German, Russian, Simplified Chinese, Japanese, Korean, Arabic and Hindi. The app starts in your system's language, and one choice also sets the operator's voice and the language the AI writes in." },
         { type: "added", text: "Fog of war: see the ground a camera cannot really observe, with the reason for every blind spot and what would fix it." },

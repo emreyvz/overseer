@@ -163,9 +163,28 @@ There is deliberately no macOS download. Apple's Gatekeeper tells anyone who ope
 
 ### Supported languages
 
-English, Türkçe, Español, Português (Brasil), Français, Deutsch, Русский, 简体中文, 日本語, 한국어, العربية and हिन्दी.
+<table>
+  <tr>
+    <td><img src="docs/flags/en.svg" width="20" height="20" align="center" alt=""> English</td>
+    <td><img src="docs/flags/tr.svg" width="20" height="20" align="center" alt=""> Türkçe</td>
+    <td><img src="docs/flags/es.svg" width="20" height="20" align="center" alt=""> Español</td>
+    <td><img src="docs/flags/pt.svg" width="20" height="20" align="center" alt=""> Português (Brasil)</td>
+  </tr>
+  <tr>
+    <td><img src="docs/flags/fr.svg" width="20" height="20" align="center" alt=""> Français</td>
+    <td><img src="docs/flags/de.svg" width="20" height="20" align="center" alt=""> Deutsch</td>
+    <td><img src="docs/flags/ru.svg" width="20" height="20" align="center" alt=""> Русский</td>
+    <td><img src="docs/flags/zh.svg" width="20" height="20" align="center" alt=""> 简体中文</td>
+  </tr>
+  <tr>
+    <td><img src="docs/flags/ja.svg" width="20" height="20" align="center" alt=""> 日本語</td>
+    <td><img src="docs/flags/ko.svg" width="20" height="20" align="center" alt=""> 한국어</td>
+    <td><img src="docs/flags/ar.svg" width="20" height="20" align="center" alt=""> العربية</td>
+    <td><img src="docs/flags/hi.svg" width="20" height="20" align="center" alt=""> हिन्दी</td>
+  </tr>
+</table>
 
-The app starts in your system's language. Change it with **LANGUAGE** at the top of the camera map or in the operator settings; the operator's voice and everything the AI writes follow the same choice. Spoken replies need a voice for that language installed in your operating system.
+The app, including its startup screen, opens in your system's language, or in English when that language is not on the list. Change it with **LANGUAGE** at the top of the camera map or in the operator settings; the operator's voice and everything the AI writes follow the same choice. Spoken replies need a voice for that language installed in your operating system.
 
 ### Vision models
 

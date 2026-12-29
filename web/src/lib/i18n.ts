@@ -44,6 +44,8 @@ let dict: Dict = {}
 
 export async function loadLanguage(): Promise<void> {
   document.documentElement.lang = LANGUAGES[lang].bcp
+  // the desktop shell shows its startup screen before this page exists, so it keeps its own copy
+  ;(window as unknown as { overseer?: { setLanguage?: (l: string) => void } }).overseer?.setLanguage?.(lang)
   if (lang === 'en') return
   try {
     dict = (await files[`../locales/${lang}.json`]()).default
