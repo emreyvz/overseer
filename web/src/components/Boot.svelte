@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { onMount, onDestroy } from 'svelte'
   import { LEX } from '../lib/lexicon'
   import { sfx, startAmbience, keyTick } from '../lib/audio'
@@ -72,11 +73,11 @@
       <div class="tri"></div>
       {#if showBegin}
         <button class="begin caps" onclick={begin}>
-          <span class="pip"></span>BEGIN OBSERVATION<span class="arrow">▶</span>
+          <span class="pip"></span>{tr('BEGIN OBSERVATION')}<span class="arrow">▶</span>
         </button>
-        <div class="sub caps">ENTER · BEGIN</div>
+        <div class="sub caps">{tr('ENTER · BEGIN')}</div>
       {/if}
-      <div class="repo">github.com/emreyvz/overseer</div>
+      <div class="repo">{tr('github.com/emreyvz/overseer')}</div>
     </div>
   {/if}
 </div>

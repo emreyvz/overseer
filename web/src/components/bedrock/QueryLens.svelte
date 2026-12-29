@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // BEDROCK — the lens.
   //
   // The query is chips, not text. The plain-language box compiles INTO the chips and they
@@ -25,7 +26,7 @@
 
   const v = $derived($vocab)
   const winLabel = $derived.by(() => {
-    if (!query.window) return 'ALL'
+    if (!query.window) return tr('ALL')
     const span = query.window.to - query.window.from
     return WINDOWS.find(([, ms]) => Math.abs(ms - span) < ms * 0.1)?.[0]
       ?? `${Math.round(span / 3_600_000)}H`
@@ -89,7 +90,7 @@
 </script>
 
 <aside class="lens">
-  <div class="lk caps">THE QUESTION</div>
+  <div class="lk caps">{tr('THE QUESTION')}</div>
 
   <div class="clauses">
     {#each query.where as c, i (i)}
@@ -97,21 +98,21 @@
       <div class="row" class:neg={c.t === 'not'} class:landed={assembling > i}>
         <span class="idx caps">{i + 1}</span>
         <button class="chip caps" onclick={() => (openPop = openPop === `s${i}` ? null : `s${i}`)}>
-          {parts[0] || 'ANY'}
+          {parts[0] || tr('ANY')}
         </button>
         <button class="chip mid caps" onclick={() => (openPop = openPop === `p${i}` ? null : `p${i}`)}>
           {parts[1]}
         </button>
         <button class="chip caps" onclick={() => (openPop = openPop === `o${i}` ? null : `o${i}`)}>
-          {parts[2] || 'ANYTHING'}
+          {parts[2] || tr('ANYTHING')}
         </button>
-        <button class="mini" onclick={() => negate(i)} title="Negate this clause">¬</button>
-        <button class="mini" onclick={() => toAllen(i)} title="Make this an interval relation">⧗</button>
-        <button class="mini x" onclick={() => removeClause(i)} title="Remove">✕</button>
+        <button class="mini" onclick={() => negate(i)} title={tr('Negate this clause')}>¬</button>
+        <button class="mini" onclick={() => toAllen(i)} title={tr('Make this an interval relation')}>⧗</button>
+        <button class="mini x" onclick={() => removeClause(i)} title={tr('Remove')}>✕</button>
 
         {#if openPop === `p${i}` && c.t === 'pred'}
           <div class="pop">
-            <input class="pf" bind:value={filter} placeholder="FILTER_" />
+            <input class="pf" bind:value={filter} placeholder={tr('FILTER_')} />
             <div class="plist">
               {#each PRED_LIST as p (p.pred)}
                 <button class="pitem caps" class:on={c.pred === p.pred}
@@ -124,11 +125,11 @@
         {/if}
         {#if openPop === `o${i}` && c.t === 'pred'}
           <div class="pop">
-            <input class="pf" placeholder="VALUE_" value={String(c.val ?? '')}
+            <input class="pf" placeholder={tr('VALUE_')} value={String(c.val ?? '')}
               onchange={(e) => { const val = (e.currentTarget as HTMLInputElement).value
                 edit((q) => { (q.where[i] as { val?: string }).val = val || undefined }); openPop = null }} />
             <div class="phint caps">
-              {predMeta(v, c.pred)?.object === 'number' ? 'A NUMBER, OR TWO FOR A RANGE' : 'EXACT VALUE, BLANK FOR ANY'}
+              {predMeta(v, c.pred)?.object === 'number' ? tr('A NUMBER, OR TWO FOR A RANGE') : tr('EXACT VALUE, BLANK FOR ANY')}
             </div>
           </div>
         {/if}
@@ -152,41 +153,41 @@
         {/if}
       </div>
     {/each}
-    <button class="add caps" onclick={addClause}>+ AND</button>
+    <button class="add caps" onclick={addClause}>{tr('+ AND')}</button>
   </div>
 
-  <div class="lk caps">WHEN</div>
+  <div class="lk caps">{tr('WHEN')}</div>
   <div class="wins">
     {#each WINDOWS as [label, ms]}
       <button class="win caps" class:on={winLabel === label} onclick={() => setWindow(ms)}>{label}</button>
     {/each}
   </div>
 
-  <div class="lk caps">OR JUST ASK</div>
+  <div class="lk caps">{tr('OR JUST ASK')}</div>
   <div class="ask">
-    <input class="askin" bind:value={text} placeholder="ASK IN PLAIN LANGUAGE_"
+    <input class="askin" bind:value={text} placeholder={tr('ASK IN PLAIN LANGUAGE_')}
       onkeydown={(e) => { if (e.key === 'Enter') compile() }} />
-    {#if thinking}<span class="think caps">READING_</span>{/if}
+    {#if thinking}<span class="think caps">{tr('READING_')}</span>{/if}
   </div>
 
   {#if $queryError}
     <div class="err caps">
       <span class="etxt">{$queryError.message}</span>
       {#if $queryError.hint === 'window'}
-        <button class="efix caps" onclick={() => { setWindow(7 * 86_400_000); onrun(query) }}>⏱ LIMIT TO 7 DAYS</button>
+        <button class="efix caps" onclick={() => { setWindow(7 * 86_400_000); onrun(query) }}>{tr('⏱ LIMIT TO 7 DAYS')}</button>
       {/if}
     </div>
   {/if}
 
   <div class="acts">
     <button class="run caps" onclick={() => onrun(query)} disabled={$running}>
-      {$running ? 'QUERYING_' : '▶ RUN'}
+      {$running ? tr('QUERYING_') : tr('▶ RUN')}
     </button>
-    <button class="clr caps" onclick={() => onchange({ ...query, where: [] })}>⌫ CLEAR</button>
+    <button class="clr caps" onclick={() => onchange({ ...query, where: [] })}>{tr('⌫ CLEAR')}</button>
   </div>
 
   {#if $suggestions.length}
-    <div class="lk caps">SAVED STARTS</div>
+    <div class="lk caps">{tr('SAVED STARTS')}</div>
     <div class="sugs">
       {#each $suggestions as s}
         <button class="sug caps" onclick={() => { onchange(s.query); onrun(s.query) }}>

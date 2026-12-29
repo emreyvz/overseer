@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Zoom / pan control. Drives a digital zoom on the live feed (works on ANY
   // camera) and, best-effort, a real ONVIF PTZ move for pan-tilt-zoom cameras.
   // Open by default so the control is always at hand.
@@ -33,12 +34,12 @@
 </script>
 
 <div class="ptz" class:open>
-  <button class="tab caps" onclick={() => { open = !open; sfx('click', { volume: 0.25 }) }}>ZOOM {($povZoom.zoom).toFixed(1)}×</button>
+  <button class="tab caps" onclick={() => { open = !open; sfx('click', { volume: 0.25 }) }}>{tr('ZOOM {zoom}×', { zoom: ($povZoom.zoom).toFixed(1) })}</button>
   {#if open}
     <div class="pad">
       <button class="k up"    onclick={() => pan(0, 1)}>▲</button>
       <button class="k left"  onclick={() => pan(1, 0)}>◀</button>
-      <button class="k mid caps" onclick={reset} title="reset">⊙</button>
+      <button class="k mid caps" onclick={reset} title={tr('reset')}>⊙</button>
       <button class="k right" onclick={() => pan(-1, 0)}>▶</button>
       <button class="k down"  onclick={() => pan(0, -1)}>▼</button>
       <div class="zoom">

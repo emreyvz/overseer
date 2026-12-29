@@ -1,5 +1,6 @@
 // AI verdicts on alerts and the incidents they form (server/ai_sentinel.py). Pure helpers and the
 // REST calls; the stores that hold the result live in stores.ts beside the alerts themselves.
+import { tr } from './i18n'
 import { api } from './api'
 import type { AiVerdict, Alert, Severity } from './types'
 
@@ -65,11 +66,11 @@ export function aiView(list: Alert[], on: boolean): Alert[] {
 }
 
 export const likelyFalse = (a: Alert) => a.ai?.verdict === 'false'
-const LABEL = { real: 'REAL', doubtful: 'DOUBTFUL', false: 'LIKELY FALSE' } as const
-export const verdictLabel = (v: AiVerdict) => `AI: ${LABEL[v.verdict]} ${Math.round(v.confidence * 100)}%`
+const LABEL = { real: tr('REAL'), doubtful: tr('DOUBTFUL'), false: tr('LIKELY FALSE') } as const
+export const verdictLabel = (v: AiVerdict) => tr('AI: {LABEL} {confidence}%', { LABEL: LABEL[v.verdict], confidence: Math.round(v.confidence * 100) })
 /** 'WAS CRITICAL' after a change, 'SUGGESTS WARNING' when the AI may only propose one. */
 export function severityNote(a: Alert): string {
   const v = triageOf(a)
   if (!v || v.severity === v.was) return ''
-  return v.applied ? `WAS ${v.was}` : `SUGGESTS ${v.severity}`
+  return v.applied ? tr('WAS {was}', { was: v.was }) : tr('SUGGESTS {severity}', { severity: v.severity })
 }

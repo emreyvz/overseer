@@ -68,3 +68,8 @@ button:focus-visible { outline: 1px solid var(--scarlet); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* Joined scripts fall apart with letter spacing, and capital letters do not exist there. */
+:lang(ar) *, :lang(hi) *, html:lang(ar), html:lang(hi) { letter-spacing: 0 !important; }
+/* The layout stays left to right (it is laid over a picture); each Arabic text run reads its own way. */
+html:lang(ar) :is(p, h1, h2, h3, li, label, button, span, div, input, textarea) { unicode-bidi: plaintext; }

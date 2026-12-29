@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   // Watchlist browser — find enrolled entities later. Filter by kind / threat,
   // jump to a forensic search for one, re-classify its threat, or remove it.
   import { watchlist, removeEntity, setThreat, type EntityKind, type ThreatLevel } from '../lib/watchlist'
@@ -47,11 +48,11 @@
         watchlistOpen.set(false); mode.set('pov'); stage.set('live')
         flashBanner(matchBanner(best.cam, best.score, best.ambiguous), false, 1600)
       } else {
-        flashBanner('NOT FOUND IN ANY LIVE FEED', true, 1600)
+        flashBanner(tr('NOT FOUND IN ANY LIVE FEED'), true, 1600)
       }
     } catch {
       await minWait
-      flashBanner('MATCH FAILED', true, 1400)
+      flashBanner(tr('MATCH FAILED'), true, 1400)
     }
     scanning = ''
   }
@@ -60,19 +61,19 @@
 </script>
 
 <section class="wl">
-  <div class="hdr caps"><span class="hot">///</span> WATCHLIST · {$watchlist.length} <span class="hint">ESC</span></div>
+  <div class="hdr caps"><span class="hot">///</span> {tr('WATCHLIST · {watchlist}', { watchlist: $watchlist.length })} <span class="hint">ESC</span></div>
 
   <div class="filters">
     <div class="grp">
-      <span class="gl caps">KIND</span>
-      <button class="chip caps" class:on={kindF === ''} onclick={() => (kindF = '')}>ALL</button>
+      <span class="gl caps">{tr('KIND')}</span>
+      <button class="chip caps" class:on={kindF === ''} onclick={() => (kindF = '')}>{tr('ALL')}</button>
       {#each ['person', 'vehicle', 'pet', 'object'] as k}
         <button class="chip caps" class:on={kindF === k} onclick={() => (kindF = k as EntityKind)}>{KIND_ICON[k as EntityKind]} {k}</button>
       {/each}
     </div>
     <div class="grp">
-      <span class="gl caps">THREAT</span>
-      <button class="chip caps" class:on={threatF === ''} onclick={() => (threatF = '')}>ALL</button>
+      <span class="gl caps">{tr('THREAT')}</span>
+      <button class="chip caps" class:on={threatF === ''} onclick={() => (threatF = '')}>{tr('ALL')}</button>
       {#each ['safe', 'watch', 'threat'] as t}
         <button class="chip caps thr-{t}" class:on={threatF === t} onclick={() => (threatF = t as ThreatLevel)}>{t}</button>
       {/each}
@@ -80,18 +81,18 @@
   </div>
 
   {#if shown.length === 0}
-    <div class="empty caps">NO ENROLLED ENTITIES<br /><span>SELECT A TARGET IN POV → ⊕ ENROLL</span></div>
+    <div class="empty caps">{tr('NO ENROLLED ENTITIES')}<br /><span>{tr('SELECT A TARGET IN POV → ⊕ ENROLL')}</span></div>
   {:else}
     <div class="grid">
       {#each shown as e (e.id)}
         <div class="card thr-{e.threat}">
-          <div class="thumb">{#if e.image}<img src={e.image} alt="" />{:else}<div class="noimg caps">NO IMG</div>{/if}
+          <div class="thumb">{#if e.image}<img src={e.image} alt="" />{:else}<div class="noimg caps">{tr('NO IMG')}</div>{/if}
             <span class="kb caps">{KIND_ICON[e.kind]}</span>
-            <button class="tb caps thr-{e.threat}" onclick={() => { setThreat(e.id, THREAT_NEXT[e.threat]); sfx('click', { volume: 0.2 }) }} title="re-classify">{e.threat}</button>
+            <button class="tb caps thr-{e.threat}" onclick={() => { setThreat(e.id, THREAT_NEXT[e.threat]); sfx('click', { volume: 0.2 }) }} title={tr('re-classify')}>{e.threat}</button>
           </div>
           <div class="meta caps"><span class="nm">{e.name}</span><span class="sub">{e.cam ?? '—'} · {hhmm(e.ts)}</span></div>
           <div class="acts">
-            <button class="go caps" disabled={scanning === e.id} onclick={() => locate(e)}>{scanning === e.id ? '◎ SCANNING…' : '◎ LOCATE'}</button>
+            <button class="go caps" disabled={scanning === e.id} onclick={() => locate(e)}>{scanning === e.id ? tr('◎ SCANNING…') : tr('◎ LOCATE')}</button>
             <button class="rm caps" onclick={() => { removeEntity(e.id); sfx('click') }}>✕</button>
           </div>
         </div>
@@ -106,7 +107,7 @@
       {#if scanEntity.image}<img src={scanEntity.image} alt="" />{/if}
       <div class="scanring"></div>
     </div>
-    <div class="scantxt caps">VISUAL SCAN · MATCHING <b>{scanEntity.name}</b> ACROSS ALL FEEDS<span class="sd"></span></div>
+    <div class="scantxt caps">{tr('VISUAL SCAN · MATCHING')} <b>{scanEntity.name}</b> {tr('ACROSS ALL FEEDS')}<span class="sd"></span></div>
     <div class="scansweep"></div>
   </div>
 {/if}

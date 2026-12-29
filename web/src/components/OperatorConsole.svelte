@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr, LANGUAGES } from '../lib/i18n'
+  import LanguagePicker from './LanguagePicker.svelte'
   // The AI Operator: the single AI surface (chat, provider settings, feature toggles and the AI's
   // authority all live in this one place). Speak or type a command or a question in English or
   // Turkish; it is carried out step by step, or answered, and the conversation is remembered. A status light shows exactly what it is doing (listening / thinking / acting /
@@ -43,9 +45,9 @@
     CUSTOM: { base: '', model: '', vision: '' },
   }
   const AUTONOMY: { key: AiLimits['autonomy']; label: string; desc: string }[] = [
-    { key: 'observe', label: 'OBSERVE', desc: 'Only annotates: verdicts and explanations.' },
-    { key: 'assist', label: 'ASSIST', desc: 'Also re-ranks and groups alerts.' },
-    { key: 'act', label: 'ACT', desc: 'Also takes reversible steps such as opening a case.' },
+    { key: 'observe', label: tr('OBSERVE'), desc: tr('Only annotates: verdicts and explanations.') },
+    { key: 'assist', label: tr('ASSIST'), desc: tr('Also re-ranks and groups alerts.') },
+    { key: 'act', label: tr('ACT'), desc: tr('Also takes reversible steps such as opening a case.') },
   ]
   let limits = $state<AiLimits>({ autonomy: 'act', calls_per_hour: 120, images_per_hour: 60, patrol_minutes: 0, language: 'en' })
   let cfg = $state({ provider: 'GLM', base_url: '', api_key: '', model: '', vision_model: '' })
@@ -76,7 +78,7 @@
   async function testCfg() {
     saving = true; testMsg = null
     try { testMsg = await api.aiTest({ provider: cfg.provider.toLowerCase(), base_url: cfg.base_url, api_key: cfg.api_key, model: cfg.model }) }
-    catch { testMsg = { ok: false, detail: 'TEST FAILED' } }
+    catch { testMsg = { ok: false, detail: tr('TEST FAILED') } }
     saving = false; sfx(testMsg?.ok ? 'ping' : 'error')
   }
   async function saveCfg() {
@@ -85,8 +87,8 @@
       const s = await api.aiConfig({ provider: cfg.provider.toLowerCase(), base_url: cfg.base_url, api_key: cfg.api_key,
         model: cfg.model, vision_model: cfg.vision_model, features: { ...featForm }, limits: { ...limits } })
       aiStatus.set(s); loadCfg(); sfx('ping')
-      flashBanner(s.enabled ? `OPERATOR ONLINE · ${s.model}` : 'SAVED · KEY REQUIRED', !s.enabled, 1600)
-    } catch { flashBanner('SAVE FAILED', true, 1400); sfx('error') }
+      flashBanner(s.enabled ? tr('OPERATOR ONLINE · {model}', { model: s.model }) : tr('SAVED · KEY REQUIRED'), !s.enabled, 1600)
+    } catch { flashBanner(tr('SAVE FAILED'), true, 1400); sfx('error') }
     saving = false
   }
 
@@ -139,17 +141,17 @@
       try {
         const wav = await toWav16k(blob)
         const { text, disabled } = await api.stt(wav, prefs.lang)
-        if (disabled) { flashBanner('OFFLINE VOICE MODEL NOT INSTALLED', true, 2200); flash('error'); return }
+        if (disabled) { flashBanner(tr('OFFLINE VOICE MODEL NOT INSTALLED'), true, 2200); flash('error'); return }
         if (text && text.trim()) run(text)
-        else { flashBanner('DIDN\'T CATCH THAT', true, 1400); flash('ok') }
-      } catch { flashBanner('VOICE TRANSCRIBE FAILED', true, 1800); flash('error') }
+        else { flashBanner(tr('DIDN\'T CATCH THAT'), true, 1400); flash('ok') }
+      } catch { flashBanner(tr('VOICE TRANSCRIBE FAILED'), true, 1800); flash('error') }
       return
     }
-    if (!recordingSupported()) { flashBanner('NO MICROPHONE AVAILABLE', true, 1800); sfx('error'); flash('error'); return }
+    if (!recordingSupported()) { flashBanner(tr('NO MICROPHONE AVAILABLE'), true, 1800); sfx('error'); flash('error'); return }
     stopSpeaking(); sfx('click', { volume: 0.3 })
     const ok = await startRecording(prefs.micId)
     listening = ok; status = ok ? 'listening' : 'error'
-    if (!ok) { flashBanner('MICROPHONE PERMISSION DENIED', true, 1800); sfx('error') }
+    if (!ok) { flashBanner(tr('MICROPHONE PERMISSION DENIED'), true, 1800); sfx('error') }
   }
 
   function setLang(l: Lang) { prefs.lang = l; savePrefs({ lang: l }) }
@@ -167,7 +169,7 @@
   function close() { stopRecording(); stopSpeaking(); operatorOpen.set(false) }
 
   const STATUS_LABEL: Record<typeof status, string> = {
-    idle: 'READY', listening: 'LISTENING', thinking: 'THINKING', acting: 'ACTING', ok: 'DONE', error: 'ERROR',
+    idle: tr('READY'), listening: tr('LISTENING'), thinking: tr('THINKING'), acting: tr('ACTING'), ok: tr('DONE'), error: tr('ERROR'),
   }
 </script>
 
@@ -177,93 +179,93 @@
   <div class="scrim" onclick={() => (view = 'companion')} role="presentation"></div>
 {/if}
 
-<section class="op {view}" role="dialog" aria-label="AI Operator">
+<section class="op {view}" role="dialog" aria-label={tr('AI Operator')}>
   <header>
     <div class="brand caps">
-      <span class="dot {status}"></span>AI OPERATOR
+      <span class="dot {status}"></span>{tr('AI OPERATOR')}
       <span class="stat caps {status}">{STATUS_LABEL[status]}</span>
     </div>
     {#if view === 'full'}
-      <div class="lang caps">
-        <button class:on={prefs.lang === 'en'} onclick={() => setLang('en')}>EN</button>
-        <button class:on={prefs.lang === 'tr'} onclick={() => setLang('tr')}>TR</button>
-      </div>
-      <button class="gear caps" onclick={startNew} title="Start a new conversation">NEW</button>
-      <button class="gear" class:on={panel === 'settings'} onclick={openSettings} aria-label="Settings" title="Settings">⚙</button>
+      <select class="lang" value={prefs.lang} onchange={(e) => setLang(e.currentTarget.value as Lang)}
+        aria-label={tr('Voice language')} title={tr('Voice language')}>
+        {#each Object.entries(LANGUAGES) as [k, l]}<option value={k}>{l.name}</option>{/each}
+      </select>
+      <button class="gear caps" onclick={startNew} title={tr('Start a new conversation')}>{tr('NEW')}</button>
+      <button class="gear" class:on={panel === 'settings'} onclick={openSettings} aria-label={tr('Settings')} title={tr('Settings')}>⚙</button>
       <button class="x caps" onclick={close}>ESC</button>
     {:else}
-      <button class="gear caps push" onclick={startNew} title="Start a new conversation">NEW</button>
-      <button class="gear" onclick={expand} title="Expand" aria-label="Expand">⤢</button>
+      <button class="gear caps push" onclick={startNew} title={tr('Start a new conversation')}>{tr('NEW')}</button>
+      <button class="gear" onclick={expand} title={tr('Expand')} aria-label={tr('Expand')}>⤢</button>
       <button class="x caps" onclick={close}>✕</button>
     {/if}
   </header>
 
   {#if view === 'full' && panel === 'settings'}
     <div class="settings">
-      <div class="sgrp caps">VOICE</div>
-      <label class="row">MIC
+      <div class="row"><LanguagePicker /></div>
+      <div class="sgrp caps">{tr('VOICE')}</div>
+      <label class="row">{tr('MIC')}
         <select onchange={pickMic} value={prefs.micId ?? ''}>
-          <option value="">System default</option>
+          <option value="">{tr('System default')}</option>
           {#each inputs as d}<option value={d.id}>{d.label}</option>{/each}
         </select>
       </label>
-      <label class="row">OUTPUT
+      <label class="row">{tr('OUTPUT')}
         <select onchange={pickOut} value={prefs.outId ?? ''}>
-          <option value="">System default</option>
+          <option value="">{tr('System default')}</option>
           {#each outputs as d}<option value={d.id}>{d.label}</option>{/each}
         </select>
       </label>
-      <label class="chk"><input type="checkbox" checked={prefs.tts} onchange={toggleTts} /> SPEAK REPLIES</label>
+      <label class="chk"><input type="checkbox" checked={prefs.tts} onchange={toggleTts} /> {tr('SPEAK REPLIES')}</label>
 
-      <div class="sgrp caps">AI PROVIDER</div>
+      <div class="sgrp caps">{tr('AI PROVIDER')}</div>
       <div class="presets caps">
         {#each Object.keys(PRESETS) as p}<button class:on={cfg.provider === p} onclick={() => applyPreset(p)}>{p}</button>{/each}
       </div>
-      <label class="row">BASE URL <input bind:value={cfg.base_url} placeholder="https://…" spellcheck="false" /></label>
-      <label class="row">API KEY <input bind:value={cfg.api_key} type="password" placeholder="•••• (leave blank to keep)" spellcheck="false" /></label>
-      <label class="row">MODEL <input bind:value={cfg.model} spellcheck="false" /></label>
-      <label class="row">VISION MODEL <input bind:value={cfg.vision_model} spellcheck="false" /></label>
+      <label class="row">{tr('BASE URL')} <input bind:value={cfg.base_url} placeholder="https://…" spellcheck="false" /></label>
+      <label class="row">{tr('API KEY')} <input bind:value={cfg.api_key} type="password" placeholder={tr('•••• (leave blank to keep)')} spellcheck="false" /></label>
+      <label class="row">{tr('MODEL')} <input bind:value={cfg.model} spellcheck="false" /></label>
+      <label class="row">{tr('VISION MODEL')} <input bind:value={cfg.vision_model} spellcheck="false" /></label>
       <div class="feats">
         {#each AI_FEATURES as f}
           <label class="chk sm" title={f.desc}><input type="checkbox" bind:checked={featForm[f.key]} /> {f.label}</label>
         {/each}
       </div>
 
-      <div class="sgrp caps">AI AUTHORITY</div>
+      <div class="sgrp caps">{tr('AI AUTHORITY')}</div>
       <div class="presets caps">
         {#each AUTONOMY as a}<button class:on={limits.autonomy === a.key} onclick={() => (limits.autonomy = a.key)}>{a.label}</button>{/each}
       </div>
       {#each AUTONOMY as a}<div class="why" class:on={limits.autonomy === a.key}><b>{a.label}</b> {a.desc}</div>{/each}
-      <div class="why">It never deletes, silences or acknowledges anything on its own.</div>
+      <div class="why">{tr('It never deletes, silences or acknowledges anything on its own.')}</div>
       <div class="nums">
-        <label class="row">CALLS PER HOUR <input type="number" min="0" max="2000" bind:value={limits.calls_per_hour} /></label>
-        <label class="row">IMAGES PER HOUR <input type="number" min="0" max="1000" bind:value={limits.images_per_hour} /></label>
-        <label class="row">PATROL EVERY (MIN) <input type="number" min="0" max="1440" bind:value={limits.patrol_minutes} /></label>
+        <label class="row">{tr('CALLS PER HOUR')} <input type="number" min="0" max="2000" bind:value={limits.calls_per_hour} /></label>
+        <label class="row">{tr('IMAGES PER HOUR')} <input type="number" min="0" max="1000" bind:value={limits.images_per_hour} /></label>
+        <label class="row">{tr('PATROL EVERY (MIN)')} <input type="number" min="0" max="1440" bind:value={limits.patrol_minutes} /></label>
       </div>
-      <div class="why">Patrol looks at the active camera every so many minutes; 0 = off. Camera pictures are sent to the AI provider.</div>
-      <div class="row">REPLY LANGUAGE
-        <div class="presets caps">
-          <button class:on={limits.language === 'en'} onclick={() => (limits.language = 'en')}>EN</button>
-          <button class:on={limits.language === 'tr'} onclick={() => (limits.language = 'tr')}>TR</button>
-        </div>
+      <div class="why">{tr('Patrol looks at the active camera every so many minutes; 0 = off. Camera pictures are sent to the AI provider.')}</div>
+      <div class="row">{tr('REPLY LANGUAGE')}
+        <select bind:value={limits.language}>
+          {#each Object.entries(LANGUAGES) as [k, l]}<option value={k}>{l.name}</option>{/each}
+        </select>
       </div>
       {#if testMsg}<div class="test caps {testMsg.ok ? 'ok' : 'bad'}">{testMsg.ok ? '✓' : '✕'} {testMsg.detail}</div>{/if}
       <div class="sbtns">
-        <button class="sbtn" disabled={saving} onclick={testCfg}>{saving ? '…' : 'TEST'}</button>
-        <button class="sbtn go" disabled={saving} onclick={saveCfg}>SAVE</button>
+        <button class="sbtn" disabled={saving} onclick={testCfg}>{saving ? '…' : tr('TEST')}</button>
+        <button class="sbtn go" disabled={saving} onclick={saveCfg}>{tr('SAVE')}</button>
       </div>
     </div>
   {:else}
     <div class="ledger" bind:this={box}>
       {#if log.length === 0}
         <div class="hint caps">
-          SPEAK OR TYPE A COMMAND OR QUESTION
+          {tr('SPEAK OR TYPE A COMMAND OR QUESTION')}
           <ul>
-            <li>"switch to the street camera"</li>
-            <li>"open forensic and search for a grey car"</li>
-            <li>"how many people are on the hotel camera?"</li>
-            <li>"open the roster and find red-flagged people"</li>
-            <li>"alarm if you see a weapon"</li>
+            <li>{tr('"switch to the street camera"')}</li>
+            <li>{tr('"open forensic and search for a grey car"')}</li>
+            <li>{tr('"how many people are on the hotel camera?"')}</li>
+            <li>{tr('"open the roster and find red-flagged people"')}</li>
+            <li>{tr('"alarm if you see a weapon"')}</li>
           </ul>
         </div>
       {:else}
@@ -278,19 +280,19 @@
 
     {#if confirm && !busy}
       <div class="confirm caps">
-        <button class="go" onclick={() => settle(answerConfirm(true, dock))}>YES</button>
-        <button class="go no" onclick={() => settle(answerConfirm(false))}>NO</button>
+        <button class="go" onclick={() => settle(answerConfirm(true, dock))}>{tr('YES')}</button>
+        <button class="go no" onclick={() => settle(answerConfirm(false))}>{tr('NO')}</button>
       </div>
     {/if}
     <div class="prompt {listening ? 'live' : ''}">
-      <button class="mic {listening ? 'on' : ''}" onclick={toggleMic} title="Voice command" aria-label="Microphone"><span class="orb"></span></button>
+      <button class="mic {listening ? 'on' : ''}" onclick={toggleMic} title={tr('Voice command')} aria-label={tr('Microphone')}><span class="orb"></span></button>
       <input bind:this={field} bind:value={input} onkeydown={(e) => e.key === 'Enter' && run(input)}
-             placeholder={listening ? (interim || 'listening…') : (view === 'companion' ? 'command…' : 'command or question…')}
+             placeholder={listening ? (interim || 'listening…') : (view === 'companion' ? 'command…' : tr('command or question…'))}
              class:interim={listening && interim} spellcheck="false" />
       {#if busy}
-        <button class="go caps" onclick={stop} title="Stop after the current step (ESC)">STOP</button>
+        <button class="go caps" onclick={stop} title={tr('Stop after the current step (ESC)')}>{tr('STOP')}</button>
       {:else}
-        <button class="go caps" onclick={() => run(input)} disabled={!input.trim()}>RUN</button>
+        <button class="go caps" onclick={() => run(input)} disabled={!input.trim()}>{tr('RUN')}</button>
       {/if}
     </div>
   {/if}
@@ -325,9 +327,7 @@
   .stat.ok, .stat.idle { color: #2fa971; }
   @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
-  .lang { margin-left: auto; display: flex; gap: 4px; }
-  .lang button { background: none; border: 1px solid rgba(255,255,255,0.14); color: var(--ink-dim); font: inherit; font-size: 10px; letter-spacing: 0.12em; padding: 3px 8px; cursor: pointer; }
-  .lang button.on { color: var(--ink); border-color: var(--ink); }
+  .lang { margin-left: auto; background: #000; border: 1px solid rgba(255,255,255,0.14); color: var(--ink); font: inherit; font-size: 11px; padding: 3px 8px; cursor: pointer; }
   .gear, .x { background: none; border: 1px solid rgba(255,255,255,0.14); color: var(--ink-dim); font: inherit; font-size: 11px; padding: 3px 8px; cursor: pointer; letter-spacing: 0.1em; }
   .push { margin-left: auto; }
   .gear.on { color: var(--ink); border-color: var(--ink); }

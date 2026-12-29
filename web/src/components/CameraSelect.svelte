@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
+  import LanguagePicker from './LanguagePicker.svelte'
   // Overseer source picker shown after boot (items 1,3,4,5,6,7,8).
   import { cameras, pickerView, optimisticAddCamera, optimisticRemoveCamera, flashBanner } from '../lib/stores'
   import { sfx } from '../lib/audio'
@@ -31,14 +33,14 @@
       if (eid) {
         cameras.update((l) => l.map((c) => (c.id === eid ? { ...c, name, url } : c))) // optimistic
         await api.updateSource(eid, name, url)
-        flashBanner('SOURCE SAVED', false, 1400)
+        flashBanner(tr('SOURCE SAVED'), false, 1400)
       } else {
         const { id } = await api.addSource(name, url)
         optimisticAddCamera({ id: String(id), name, url, health: 'offline', fps: 0 })
-        flashBanner('SOURCE ADDED', false, 1400)
+        flashBanner(tr('SOURCE ADDED'), false, 1400)
       }
       resetForm()
-    } catch { flashBanner('SAVE FAILED — SERVER OFFLINE', true, 1600) }
+    } catch { flashBanner(tr('SAVE FAILED — SERVER OFFLINE'), true, 1600) }
     busy = false
   }
   // — ONVIF auto-discovery (item: find LAN cameras) —
@@ -51,13 +53,13 @@
     try {
       const res = await api.discover(discUser.trim() || undefined, discPass.trim() || undefined, 4)
       found = res.devices || []
-      flashBanner(found.length ? `FOUND ${found.length} ONVIF CAMERA${found.length > 1 ? 'S' : ''}` : 'NO ONVIF CAMERAS ON THIS NETWORK', found.length === 0, 1700)
-    } catch { flashBanner('DISCOVERY FAILED', true, 1500) }
+      flashBanner(found.length ? tr('FOUND {found} ONVIF CAMERA{s}', { found: found.length, s: found.length > 1 ? 'S' : '' }) : tr('NO ONVIF CAMERAS ON THIS NETWORK'), found.length === 0, 1700)
+    } catch { flashBanner(tr('DISCOVERY FAILED'), true, 1500) }
     scanning = false
   }
   function useDevice(d: { ip: string; name?: string; hardware?: string; rtsp?: string | null }) {
     sfx('click')
-    fName = d.name || d.hardware || `CAM ${d.ip}`
+    fName = d.name || d.hardware || tr('CAM {ip}', { ip: d.ip })
     fUrl = d.rtsp || `rtsp://${d.ip}:554/`
     editId = null
   }
@@ -77,61 +79,61 @@
 
   <header>
     <div>
-      <div class="title caps">SELECT OBSERVATION SOURCE</div>
-      <div class="sub caps">SCANNING SOURCES<span class="cur"></span> · {$cameras.length} FEEDS</div>
+      <div class="title caps">{tr('SELECT OBSERVATION SOURCE')}</div>
+      <div class="sub caps">{tr('SCANNING SOURCES')}<span class="cur"></span> {tr('· {cameras} FEEDS', { cameras: $cameras.length })}</div>
     </div>
-    <button class="mng caps" class:on={manage} onclick={() => { manage = !manage; resetForm() }}>⚙ MANAGE SOURCES</button>
+    <div class="hr"><LanguagePicker /><button class="mng caps" class:on={manage} onclick={() => { manage = !manage; resetForm() }}>{tr('⚙ MANAGE SOURCES')}</button></div>
   </header>
 
   {#if manage}
     <div class="stage">
       <div class="panel mgr">
-        <div class="ph caps">{editId ? 'EDIT SOURCE' : 'ADD SOURCE'}</div>
+        <div class="ph caps">{editId ? tr('EDIT SOURCE') : tr('ADD SOURCE')}</div>
         <div class="form">
-          <label class="caps">NAME<input bind:value={fName} placeholder="e.g. LOBBY" spellcheck="false" /></label>
-          <label class="caps">URL<input bind:value={fUrl} placeholder="http://…/video.mjpg · rtsp://… · youtube.com/watch?v=…" spellcheck="false" /></label>
-          <div class="uhint caps">MJPEG · RTSP/RTMP · YOUTUBE LIVE</div>
+          <label class="caps">{tr('NAME')}<input bind:value={fName} placeholder={tr('e.g. LOBBY')} spellcheck="false" /></label>
+          <label class="caps">{tr('URL')}<input bind:value={fUrl} placeholder="http://…/video.mjpg · rtsp://… · youtube.com/watch?v=…" spellcheck="false" /></label>
+          <div class="uhint caps">{tr('MJPEG · RTSP/RTMP · YOUTUBE LIVE')}</div>
           <div class="fbtn">
-            <button class="b" onclick={submit} disabled={busy}>{busy ? '…' : editId ? 'SAVE' : 'ADD'}</button>
-            {#if editId}<button class="b" onclick={resetForm}>CANCEL</button>{/if}
+            <button class="b" onclick={submit} disabled={busy}>{busy ? '…' : editId ? tr('SAVE') : tr('ADD')}</button>
+            {#if editId}<button class="b" onclick={resetForm}>{tr('CANCEL')}</button>{/if}
           </div>
         </div>
 
-        <div class="ph caps">DISCOVER · ONVIF</div>
+        <div class="ph caps">{tr('DISCOVER · ONVIF')}</div>
         <div class="disc">
           <div class="dcreds">
-            <input bind:value={discUser} class="dc" placeholder="USER (optional)" spellcheck="false" />
-            <input bind:value={discPass} type="password" class="dc" placeholder="PASSWORD" spellcheck="false" />
-            <button class="b" onclick={discover} disabled={scanning}>{scanning ? 'SCANNING…' : '⦿ SCAN LAN'}</button>
+            <input bind:value={discUser} class="dc" placeholder={tr('USER (optional)')} spellcheck="false" />
+            <input bind:value={discPass} type="password" class="dc" placeholder={tr('PASSWORD')} spellcheck="false" />
+            <button class="b" onclick={discover} disabled={scanning}>{scanning ? tr('SCANNING…') : tr('⦿ SCAN LAN')}</button>
           </div>
-          <div class="dhint caps">Finds ONVIF cameras on your network. Add credentials to auto-fill the RTSP URL.</div>
+          <div class="dhint caps">{tr('Finds ONVIF cameras on your network. Add credentials to auto-fill the RTSP URL.')}</div>
           {#each found as d}
             <button class="drow" onclick={() => useDevice(d)}>
-              <span class="dnm">{d.name || d.hardware || 'ONVIF CAMERA'}</span>
-              <span class="dip">{d.ip}{#if d.rtsp} · ✓ RTSP{/if}</span>
-              <span class="duse caps">USE ▸</span>
+              <span class="dnm">{d.name || d.hardware || tr('ONVIF CAMERA')}</span>
+              <span class="dip">{d.ip}{#if d.rtsp} {tr('· ✓ RTSP')}{/if}</span>
+              <span class="duse caps">{tr('USE ▸')}</span>
             </button>
           {/each}
         </div>
 
-        <div class="ph caps">SOURCES</div>
+        <div class="ph caps">{tr('SOURCES')}</div>
         <div class="rows caps">
           {#each $cameras as c}
             <div class="row">
               <span class="dot" class:live={c.health === 'online'}></span>
               <span class="nm">{c.name}</span>
-              <button class="mini" onclick={() => edit(c)}>EDIT</button>
-              <button class="mini del" onclick={() => remove(c)}>DEL</button>
+              <button class="mini" onclick={() => edit(c)}>{tr('EDIT')}</button>
+              <button class="mini del" onclick={() => remove(c)}>{tr('DEL')}</button>
             </div>
           {/each}
-          {#if $cameras.length === 0}<div class="empty">NO SOURCES</div>{/if}
+          {#if $cameras.length === 0}<div class="empty">{tr('NO SOURCES')}</div>{/if}
         </div>
       </div>
     </div>
   {:else}
     <div class="stage">
       {#if $cameras.length === 0}
-        <div class="mtempty caps">NO SOURCES<br /><span>USE ⚙ MANAGE SOURCES TO ADD ONE</span></div>
+        <div class="mtempty caps">{tr('NO SOURCES')}<br /><span>{tr('USE ⚙ MANAGE SOURCES TO ADD ONE')}</span></div>
       {:else}
         <div class="grid">
           {#each $cameras as cam, i (cam.id)}
@@ -140,13 +142,13 @@
               <div class="thumb">
                 <LiveThumb id={cam.id} fps={4} download={cam.download} onstatus={(o) => (online[cam.id] = o)} />
                 <span class="ret"></span>
-                <span class="hb caps" class:on={online[cam.id]}>{online[cam.id] ? '● ONLINE' : '○ OFFLINE'}</span>
+                <span class="hb caps" class:on={online[cam.id]}>{online[cam.id] ? tr('● ONLINE') : tr('○ OFFLINE')}</span>
               </div>
               <div class="meta caps">
                 <span class="tab">/// {cam.name}</span>
-                <span class="id">CAM {cam.id} · {cam.fps ? `${cam.fps.toFixed(0)} FPS` : '– FPS'}</span>
+                <span class="id">{tr('CAM {id} · {n}', { id: cam.id, n: cam.fps ? `${cam.fps.toFixed(0)} FPS` : tr('– FPS') })}</span>
               </div>
-              <div class="go caps">OBSERVE ▶</div>
+              <div class="go caps">{tr('OBSERVE ▶')}</div>
             </button>
           {/each}
         </div>
@@ -155,8 +157,8 @@
   {/if}
 
   <footer class="caps">
-    <button class="alt" onclick={() => choose(null)}>CONTINUE WITHOUT SOURCE ▸</button>
-    <button class="alt" onclick={toMap}>◈ MAP VIEW ▸</button>
+    <button class="alt" onclick={() => choose(null)}>{tr('CONTINUE WITHOUT SOURCE ▸')}</button>
+    <button class="alt" onclick={toMap}>{tr('◈ MAP VIEW ▸')}</button>
   </footer>
 </div>
 
@@ -173,6 +175,7 @@
   .bl { bottom: 20px; left: 20px; border-right: 0; border-top: 0; }
   .br { bottom: 20px; right: 20px; border-left: 0; border-top: 0; }
 
+  .hr { display: flex; align-items: center; gap: 16px; }
   header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
   .title { font-family: var(--font-display); font-weight: 700; font-size: 26px; letter-spacing: var(--tracking-wide); color: var(--ink); }
   .sub { font-size: var(--fs-label); color: var(--ink-dim); margin-top: 6px; }

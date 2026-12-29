@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   import { metrics, system } from '../../lib/stores'
   import { LEX } from '../../lib/lexicon'
 
@@ -7,8 +8,8 @@
     { label: 'CPU', value: `%${Math.round($system.cpu)}` },
     { label: 'RAM', value: `%${Math.round($system.ram)}` },
     { label: 'GPU', value: $system.gpu == null ? 'YOK' : `%${Math.round($system.gpu)}` },
-    { label: 'STORAGE', value: `${$system.storageGB.toFixed(2)} GB` },
-    { label: 'REC', value: $system.recActive ? 'EVENT ●' : 'OFF' },
+    { label: tr('STORAGE'), value: `${$system.storageGB.toFixed(2)} GB` },
+    { label: tr('REC'), value: $system.recActive ? 'EVENT ●' : 'OFF' },
   ])
 </script>
 

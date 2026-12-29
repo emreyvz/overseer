@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // A one-time explanation, anchored next to the thing it explains.
   //
   // Shown the first time an overlay appears and never again. Deliberately not a tooltip: a
@@ -22,7 +23,7 @@
     <div class="ct caps">{card.title}</div>
     <p class="cb">{card.body}</p>
     {#if card.tip}<p class="tip caps">{card.tip}</p>{/if}
-    <button class="got caps" onclick={dismiss}>GOT IT</button>
+    <button class="got caps" onclick={dismiss}>{tr('GOT IT')}</button>
   </div>
 {/if}
 

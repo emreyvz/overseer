@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr, locale } from '../../lib/i18n'
+  import { trServer } from '../../lib/serverText'
   // Investigation workspace for a single case. An alert opens here instead of jumping to the
   // live feed: the incident, a player, a timeline of the surrounding scene events (click to
   // review each), an AI narrative summary, evidence, a status lifecycle and notes.
@@ -52,7 +54,7 @@
   async function copyReport() {
     if (!report) return
     try { await navigator.clipboard.writeText(reportText(report)); copied = true; setTimeout(() => (copied = false), 1600) }
-    catch { flashBanner('COULD NOT COPY', true, 1200) }
+    catch { flashBanner(tr('COULD NOT COPY'), true, 1200) }
   }
   // a report entry carries the time of a real event: show that event
   function pickAt(t: CaseReport['timeline'][number]) {
@@ -65,7 +67,7 @@
 
   const src = (u?: string | null) => (u ? (u.startsWith('http') ? u : API + u) : '')
   const clock = (ms: number) => { const t = new Date(ms); return [t.getHours(), t.getMinutes(), t.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':') }
-  const dmy = (ms: number) => new Date(ms).toLocaleDateString('en-GB')
+  const dmy = (ms: number) => new Date(ms).toLocaleDateString(locale)
   const evImg = $derived((d?.events ?? []).filter((e) => e.snapshot))
 
   async function setStatus(s: string) {
@@ -85,7 +87,7 @@
     if (!c) return
     sfx('glitch'); triggerGlitch(200); activeCam.set(c.id)
     if (!SIM) sendCommand(`connect:${c.name}`)
-    flashBanner(`OBSERVING ${c.name}`, false, 1200); mode.set('pov')
+    flashBanner(tr('OBSERVING {name}', { name: c.name }), false, 1200); mode.set('pov')
   }
   const sevClass = (s: string) => (s === 'critical' ? 'crit' : s === 'warning' ? 'warn' : 'info')
   // leave the investigation and go straight back to the world map
@@ -94,10 +96,10 @@
   const spatialId = (name?: string | null): string | null => (name ? ($cameras.find((c) => c.name === name)?.id ?? null) : null)
 </script>
 
-<div class="inv" role="dialog" aria-label="Investigation">
+<div class="inv" role="dialog" aria-label={tr('Investigation')}>
   <header class="top caps">
-    <span class="eyebrow">◈ INVESTIGATION</span>
-    <span class="cname">{d?.name ?? `CASE ${caseId}`}</span>
+    <span class="eyebrow">{tr('◈ INVESTIGATION')}</span>
+    <span class="cname">{d?.name ?? tr('CASE {caseId}', { caseId })}</span>
     {#if d}<span class="threat t-{d.threat}">{d.threat}</span>{/if}
     <span class="spacer"></span>
     <div class="status caps">
@@ -105,14 +107,14 @@
         <button class="st" class:on={d?.status === s} onclick={() => setStatus(s)}>{s}</button>
       {/each}
     </div>
-    <button class="map caps" onclick={toMap} title="Back to the map">◄ MAP</button>
-    <button class="x caps" onclick={onclose}>✕ CLOSE</button>
+    <button class="map caps" onclick={toMap} title={tr('Back to the map')}>{tr('◄ MAP')}</button>
+    <button class="x caps" onclick={onclose}>{tr('✕ CLOSE')}</button>
   </header>
 
   {#if loading}
-    <div class="empty caps">LOADING INVESTIGATION_</div>
+    <div class="empty caps">{tr('LOADING INVESTIGATION_')}</div>
   {:else if !d}
-    <div class="empty caps">CASE NOT FOUND</div>
+    <div class="empty caps">{tr('CASE NOT FOUND')}</div>
   {:else}
     <div class="body">
       <!-- LEFT: player + AI narrative + evidence -->
@@ -123,73 +125,73 @@
             <video src={src(focus.clip)} autoplay loop controls></video>
           {:else if focus?.snapshot}
             <img src={src(focus.snapshot)} alt="" />
-          {:else}<div class="noimg caps">NO FOOTAGE FOR THIS MOMENT</div>{/if}
+          {:else}<div class="noimg caps">{tr('NO FOOTAGE FOR THIS MOMENT')}</div>{/if}
           {#if spatialId(focus?.cam)}
-            <button class="spatial3d caps" onclick={() => spatialOpen.set(spatialId(focus?.cam))} title="Reconstruct this camera's scene in 3D">⛶ 3D SCENE</button>
+            <button class="spatial3d caps" onclick={() => spatialOpen.set(spatialId(focus?.cam))} title={tr('Reconstruct this camera\'s scene in 3D')}>{tr('⛶ 3D SCENE')}</button>
           {/if}
           {#if focus}
-            <div class="pcap caps"><span class="ptype">{focus.type}</span><span class="pmeta">{focus.cam} · {clock(focus.ts)}</span></div>
+            <div class="pcap caps"><span class="ptype">{trServer(focus.type)}</span><span class="pmeta">{focus.cam} · {clock(focus.ts)}</span></div>
           {/if}
         </div>
 
         <div class="panel ai">
-          <div class="ph caps"><span>◇ AI RECONSTRUCTION</span></div>
+          <div class="ph caps"><span>{tr('◇ AI RECONSTRUCTION')}</span></div>
           {#if d.aiSummary}
             <p class="narr">{d.aiSummary}</p>
           {:else}
-            <p class="narr off">Enable the AI assistant to get a natural-language reconstruction of this incident — what happened, who was involved and why it matters. The timeline on the right is the raw sequence.</p>
+            <p class="narr off">{tr('Enable the AI assistant to get a natural-language reconstruction of this incident — what happened, who was involved and why it matters. The timeline on the right is the raw sequence.')}</p>
           {/if}
         </div>
 
         {#if aiOn($aiStatus, 'casework')}
           <div class="panel report">
             <div class="ph caps">
-              <span>◇ CASE REPORT</span>
+              <span>{tr('◇ CASE REPORT')}</span>
               <span class="racts">
-                {#if report}<button class="caps" onclick={copyReport}>{copied ? '✓ COPIED' : 'COPY'}</button>{/if}
-                <button class="caps" onclick={writeReport} disabled={reporting}>{report ? '↻ REWRITE' : 'WRITE REPORT'}</button>
+                {#if report}<button class="caps" onclick={copyReport}>{copied ? tr('✓ COPIED') : tr('COPY')}</button>{/if}
+                <button class="caps" onclick={writeReport} disabled={reporting}>{report ? tr('↻ REWRITE') : tr('WRITE REPORT')}</button>
               </span>
             </div>
-            {#if reporting}<p class="rnote caps">READING THE CASE_</p>{/if}
+            {#if reporting}<p class="rnote caps">{tr('READING THE CASE_')}</p>{/if}
             {#if reportNote}<p class="rnote warn caps">{reportNote}</p>{/if}
             {#if report}
               <div class="rbody">
                 <h3>{report.title}</h3>
                 <p>{report.summary}</p>
                 {#if report.timeline.length}
-                  <h4 class="caps">TIMELINE</h4>
+                  <h4 class="caps">{tr('TIMELINE')}</h4>
                   {#each report.timeline as t}
                     <button class="rt" onclick={() => pickAt(t)}><span class="rtime">{clock(t.ts)}</span><span>{t.text}</span></button>
                   {/each}
                 {/if}
                 {#if report.hypotheses.length}
-                  <h4 class="caps">HYPOTHESES · CONFIDENCE IN THE FIRST: {report.confidence}</h4>
+                  <h4 class="caps">{tr('HYPOTHESES · CONFIDENCE IN THE FIRST: {confidence}', { confidence: report.confidence })}</h4>
                   {#each report.hypotheses as h}
-                    <div class="hyp"><p>{h.text}</p><p class="sub"><b class="caps">FOR</b>{h.support}</p><p class="sub"><b class="caps">AGAINST</b>{h.against}</p></div>
+                    <div class="hyp"><p>{h.text}</p><p class="sub"><b class="caps">{tr('FOR')}</b>{h.support}</p><p class="sub"><b class="caps">{tr('AGAINST')}</b>{h.against}</p></div>
                   {/each}
                 {/if}
                 {#if report.open_questions.length}
-                  <h4 class="caps">OPEN QUESTIONS</h4>
+                  <h4 class="caps">{tr('OPEN QUESTIONS')}</h4>
                   <ul>{#each report.open_questions as q}<li>{q}</li>{/each}</ul>
                 {/if}
                 {#if report.next_steps.length}
-                  <h4 class="caps">NEXT STEPS</h4>
+                  <h4 class="caps">{tr('NEXT STEPS')}</h4>
                   <ul>{#each report.next_steps as q}<li>{q}</li>{/each}</ul>
                 {/if}
                 <p class="rfoot caps">
-                  WRITTEN BY AI {dayTime(report.ts)} FROM {report.eventsRead} OF {report.eventCount} EVENTS
-                  {#if report.eventCount !== d.events.length}· THE CASE NOW HAS {d.events.length}, REWRITE TO INCLUDE THEM{/if}
+                  {tr('WRITTEN BY AI {ts} FROM {eventsRead} OF {eventCount} EVENTS', { ts: dayTime(report.ts), eventsRead: report.eventsRead, eventCount: report.eventCount })}
+                  {#if report.eventCount !== d.events.length}{tr('· THE CASE NOW HAS {events}, REWRITE TO INCLUDE THEM', { events: d.events.length })}{/if}
                 </p>
               </div>
             {:else if !reporting}
-              <p class="narr off">A written report with timeline, hypotheses and next steps, built from the events of this case.</p>
+              <p class="narr off">{tr('A written report with timeline, hypotheses and next steps, built from the events of this case.')}</p>
             {/if}
           </div>
         {/if}
 
         {#if evImg.length}
           <div class="panel">
-            <div class="ph caps"><span>◇ EVIDENCE</span><span class="phc">{evImg.length}</span></div>
+            <div class="ph caps"><span>{tr('◇ EVIDENCE')}</span><span class="phc">{evImg.length}</span></div>
             <div class="evidence">
               {#each evImg as e, i (e.ts + i)}
                 <button class="ev" class:on={focus === e} onclick={() => pick(e)}>
@@ -202,8 +204,8 @@
         {/if}
 
         <div class="panel">
-          <div class="ph caps">◇ NOTES</div>
-          <textarea class="notes" placeholder="Investigation notes…" value={d.notes}
+          <div class="ph caps">{tr('◇ NOTES')}</div>
+          <textarea class="notes" placeholder={tr('Investigation notes…')} value={d.notes}
             oninput={(ev) => onNotes((ev.target as HTMLTextAreaElement).value)}></textarea>
         </div>
       </section>
@@ -211,28 +213,28 @@
       <!-- RIGHT: incident summary + timeline -->
       <aside class="side">
         <div class="panel">
-          <div class="ph caps">◇ INCIDENT</div>
+          <div class="ph caps">{tr('◇ INCIDENT')}</div>
           <div class="rows caps">
-            <div class="r"><span class="k">OPENED</span><span class="v">{clock(d.created)} · {dmy(d.created)}</span></div>
-            <div class="r"><span class="k">CAMERAS</span><span class="v">{d.cameras.join(', ') || '—'}</span></div>
-            <div class="r"><span class="k">EVENTS</span><span class="v">{d.events.length}</span></div>
+            <div class="r"><span class="k">{tr('OPENED')}</span><span class="v">{clock(d.created)} · {dmy(d.created)}</span></div>
+            <div class="r"><span class="k">{tr('CAMERAS')}</span><span class="v">{d.cameras.join(', ') || '—'}</span></div>
+            <div class="r"><span class="k">{tr('EVENTS')}</span><span class="v">{d.events.length}</span></div>
           </div>
         </div>
 
         {#if d.subjects?.length}
           <div class="panel">
-            <div class="ph caps"><span>◇ AT THE SCENE</span><span class="phc">{d.subjects.length}</span></div>
+            <div class="ph caps"><span>{tr('◇ AT THE SCENE')}</span><span class="phc">{d.subjects.length}</span></div>
             <div class="subs">
               {#each d.subjects as s (s.id)}
                 <div class="sub">
                   <div class="sface">{#if s.snapshot}<img src={src(s.snapshot)} alt="" />{:else}<div class="snone caps">{s.cls === 'vehicle' ? '🚗' : '👤'}</div>{/if}</div>
                   <div class="smeta caps">
                     <span class="sid">{s.id}{#if s.plate} · ▤ {s.plate}{/if}</span>
-                    <span class="sseen">SEEN {s.seen}× HERE</span>
+                    <span class="sseen">{tr('SEEN {seen}× HERE', { seen: s.seen })}</span>
                     {#if s.associates.length}
-                      <span class="slinks" title="Frequently seen together">↔ {s.associates.map((a) => a.id).join(' · ')}</span>
+                      <span class="slinks" title={tr('Frequently seen together')}>↔ {s.associates.map((a) => a.id).join(' · ')}</span>
                     {:else}
-                      <span class="slinks off">NO KNOWN LINKS</span>
+                      <span class="slinks off">{tr('NO KNOWN LINKS')}</span>
                     {/if}
                   </div>
                 </div>
@@ -242,7 +244,7 @@
         {/if}
 
         <div class="panel tlpanel">
-          <div class="ph caps"><span>◇ TIMELINE</span><span class="phc">{d.events.length}</span></div>
+          <div class="ph caps"><span>{tr('◇ TIMELINE')}</span><span class="phc">{d.events.length}</span></div>
           <ol class="timeline">
             {#each d.events as e, i (e.ts + '' + i)}
               <li>
@@ -250,8 +252,8 @@
                   onclick={() => pick(e)} ondblclick={() => observe(e.cam)}>
                   <span class="tdot"></span>
                   <span class="tbody">
-                    <span class="trow"><span class="ttype">{e.type || e.summary}</span><span class="ttime">{clock(e.ts)}</span></span>
-                    <span class="tsub">{e.cam}{#if e.summary && e.summary !== e.type} · {e.summary}{/if}</span>
+                    <span class="trow"><span class="ttype">{trServer(e.type || e.summary)}</span><span class="ttime">{clock(e.ts)}</span></span>
+                    <span class="tsub">{e.cam}{#if e.summary && e.summary !== e.type} · {trServer(e.summary)}{/if}</span>
                   </span>
                   {#if e.snapshot}<img class="tthumb" src={src(e.snapshot)} alt="" />{/if}
                 </button>

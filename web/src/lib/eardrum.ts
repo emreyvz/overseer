@@ -2,6 +2,7 @@
 //
 // The live spectral frames arrive over the WS (see ws.ts); this owns probe management, the
 // rolling spectrogram history the drawer draws, and the SIM fixture.
+import { tr } from './i18n'
 import { get } from 'svelte/store'
 import { activeCam, probeFrames, probes } from './stores'
 import { api } from './api'
@@ -40,10 +41,10 @@ export async function loadProbes(): Promise<void> {
 export async function addProbe(roi: [number, number, number, number], name?: string)
   : Promise<{ ok: boolean; reason?: string }> {
   const cam = get(activeCam)
-  if (!cam) return { ok: false, reason: 'NO CAMERA' }
+  if (!cam) return { ok: false, reason: tr('NO CAMERA') }
   if (SIM) {
     const n = get(probes).length
-    probes.update((l) => [...l, { id: 900 + n, name: n ? `P${n + 1}` : 'REF', roi,
+    probes.update((l) => [...l, { id: 900 + n, name: n ? `P${n + 1}` : tr('REF'), roi,
       kind: n ? 'probe' : 'ref', enabled: true, texture: 0.6 }])
     return { ok: true }
   }
@@ -52,7 +53,7 @@ export async function addProbe(roi: [number, number, number, number], name?: str
     if (!r.probe) return { ok: false, reason: (r.reason ?? 'REFUSED').toUpperCase() }
     probes.update((l) => [...l, r.probe as Probe])
     return { ok: true }
-  } catch { return { ok: false, reason: 'BACKEND UNREACHABLE' } }
+  } catch { return { ok: false, reason: tr('BACKEND UNREACHABLE') } }
 }
 
 export async function deleteProbe(id: number): Promise<void> {
@@ -89,8 +90,8 @@ export function levelTone(f: ProbeFrame | undefined): 'idle' | 'warn' | 'hot' {
 }
 
 export const BAND_LABEL: Record<string, string> = {
-  structural: 'STRUCTURAL · 0 TO fps/2',
-  acoustic: 'ACOUSTIC · ROLLING SHUTTER',
+  structural: tr('STRUCTURAL · 0 TO fps/2'),
+  acoustic: tr('ACOUSTIC · ROLLING SHUTTER'),
 }
 
 // ── SIM fixtures ────────────────────────────────────────────────────────────────────────────
@@ -98,10 +99,10 @@ let simTimer: ReturnType<typeof setInterval> | undefined
 
 function simProbes(): Probe[] {
   return [
-    { id: 901, name: 'REF', roi: [0.08, 0.72, 0.07, 0.12], kind: 'ref', enabled: true, texture: 0.71 },
-    { id: 902, name: 'HOUSING', roi: [0.31, 0.34, 0.07, 0.12], kind: 'probe', enabled: true, texture: 0.82, baseline: true },
-    { id: 903, name: 'CONDUIT', roi: [0.52, 0.29, 0.07, 0.12], kind: 'probe', enabled: true, texture: 0.74 },
-    { id: 904, name: 'RAIL', roi: [0.63, 0.46, 0.07, 0.12], kind: 'probe', enabled: true, texture: 0.61 },
+    { id: 901, name: tr('REF'), roi: [0.08, 0.72, 0.07, 0.12], kind: 'ref', enabled: true, texture: 0.71 },
+    { id: 902, name: tr('HOUSING'), roi: [0.31, 0.34, 0.07, 0.12], kind: 'probe', enabled: true, texture: 0.82, baseline: true },
+    { id: 903, name: tr('CONDUIT'), roi: [0.52, 0.29, 0.07, 0.12], kind: 'probe', enabled: true, texture: 0.74 },
+    { id: 904, name: tr('RAIL'), roi: [0.63, 0.46, 0.07, 0.12], kind: 'probe', enabled: true, texture: 0.61 },
   ]
 }
 
@@ -167,7 +168,7 @@ function simSpectrum(id: number): ProbeSpectrum {
       : [{ hz: 2.0, db: -41, prominence: 11 }],
     interpretation: hot
       ? { f0: 6.1, rpm: 366, harmonics: [{ order: 1, db: -26 }, { order: 2, db: -18 }],
-          verdict: 'CONSISTENT WITH MISALIGNMENT', why: '2x is 8 dB above 1x', confidence: 2 }
+          verdict: tr('CONSISTENT WITH MISALIGNMENT'), why: tr('2x is 8 dB above 1x'), confidence: 2 }
       : null,
   }
 }

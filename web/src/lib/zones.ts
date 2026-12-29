@@ -1,5 +1,6 @@
 // OVERSEER — analyst zones + alert rules (items 6,7,13). Client-side overlay logic so
 // "draw a line → get an alert" works immediately; backend ZoneMonitor also emits its own.
+import { tr } from './i18n'
 import { get, writable } from 'svelte/store'
 import { detections, activeCam, pushAlert } from './stores'
 
@@ -42,8 +43,8 @@ const prevPos: Record<string, [number, number]> = {}
 const dwell: Record<string, number> = {}  // ruleId:detId -> first-enter ms (loitering)
 let nowMs = 0
 const RULE_LABEL: Record<RuleEvent, string> = {
-  restricted: 'RESTRICTED ZONE BREACH', crowd: 'CROWD DETECTED', line: 'LINE CROSSED',
-  loiter: 'LOITERING DETECTED', queue: 'QUEUE FORMED',
+  restricted: tr('RESTRICTED ZONE BREACH'), crowd: tr('CROWD DETECTED'), line: tr('LINE CROSSED'),
+  loiter: tr('LOITERING DETECTED'), queue: tr('QUEUE FORMED'),
 }
 
 export function startZoneEngine() {

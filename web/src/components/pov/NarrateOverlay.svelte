@@ -7,7 +7,9 @@
   import { narrateOn, activeCam, mode, stage, detections } from '../../lib/stores'
   import type { Detection } from '../../lib/types'
   import { api } from '../../lib/api'
-  import { speak, loadPrefs } from '../../lib/speech'
+  import { speak } from '../../lib/speech'
+  import { lang, tr } from '../../lib/i18n'
+  import { trServer } from '../../lib/serverText'
 
   const INTERVAL = 8000
   let caption = $state('')
@@ -105,6 +107,40 @@
     return parts.slice(0, 3).join(' ')
   }
 
+  // The sentences above are put together by English grammar, which does not carry over. Other
+  // languages get whole sentences and a list of details.
+  const DOING: Record<string, string> = {
+    loitering: tr('One person is loitering.'), waiting: tr('One person is waiting.'), running: tr('One person is running.'),
+    hurrying: tr('One person is hurrying.'), strolling: tr('One person is strolling by.'), transiting: tr('One person is passing through.'),
+    pacing: tr('One person is pacing back and forth.'), wandering: tr('One person is wandering.'), searching: tr('One person is looking around.'),
+  }
+  function plainNarration(): string {
+    const tracked = get(detections)
+    const active = tracked.filter((x) => !x.coasting)
+    const people = active.filter((x) => x.cls === 'person')
+    const vehicles = active.filter((x) => x.cls === 'vehicle')
+    const ids = new Set(tracked.map((x) => x.id))
+    const entered = [...ids].filter((id) => !prevIds.has(id)).length
+    const left = [...prevIds].filter((id) => !ids.has(id)).length
+    prevIds = ids
+    if (!active.length) return tr('The scene is quiet, nothing moving.')
+    const parts: string[] = []
+    if (entered) parts.push(tr('New in view: {n}.', { n: entered }))
+    if (people.length) {
+      const p = people[narrTick % people.length]
+      parts.push(DOING[p.intent?.intent ?? ''] ?? tr('One person is moving.'))
+      if (p.attrs?.upper_color) parts.push(tr('Clothing: {colour}.', { colour: trServer(p.attrs.upper_color) }))
+    }
+    if (vehicles.length && narrTick % 2 === 0) {
+      const v = vehicles[narrTick % vehicles.length]
+      const what = [v.attrs?.upper_color, v.make, v.bodytype || v.subtype, v.plate].filter(Boolean).map((x) => trServer(String(x)))
+      parts.push(tr('Vehicle in view: {details}.', { details: what.join(', ') || vehicles.length }))
+    }
+    if (left) parts.push(tr('Left the view: {n}.', { n: left }))
+    if (!parts.length) parts.push(tr('People: {people}, vehicles: {vehicles}.', { people: people.length, vehicles: vehicles.length }))
+    return parts.slice(0, 4).join(' ')
+  }
+
   async function tick() {
     if (busy) return
     const id = $activeCam
@@ -119,9 +155,9 @@
         const r = await api.aiDescribe(id).catch(() => null)
         text = r?.description || ''
       }
-      if (!text) text = liveNarration()
+      if (!text) text = lang === 'en' ? liveNarration() : plainNarration()
       caption = text
-      speak(text, loadPrefs().lang)
+      speak(text, lang)
     } finally { busy = false }
   }
 
@@ -137,7 +173,7 @@
 
 {#if $narrateOn && $mode === 'pov'}
   <div class="narr" aria-live="polite">
-    <div class="tagline caps"><span class="dot"></span>LIVE NARRATION{#if busy} · LOOKING…{/if}</div>
+    <div class="tagline caps"><span class="dot"></span>{tr('LIVE NARRATION')}{#if busy} {tr('· LOOKING…')}{/if}</div>
     {#if caption}<p class="cap">{caption}</p>{/if}
   </div>
 {/if}

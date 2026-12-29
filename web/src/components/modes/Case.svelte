@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr, locale } from '../../lib/i18n'
+  import { trServer } from '../../lib/serverText'
   // Case files (brief §6 · osint §1). Analyst-assigned, case-scoped — no auto identity.
   import { onMount } from 'svelte'
   import { sfx } from '../../lib/audio'
@@ -33,19 +35,19 @@
   }
   function toMap() { sfx('whoosh'); triggerGlitch(160); mode.set('pov'); pickerView.set('map'); stage.set('select') }
   onMount(load)
-  const threatTr = (t: string) => ({ low: 'LOW', medium: 'MEDIUM', high: 'HIGH' } as Record<string, string>)[t] ?? t.toUpperCase()
-  const d = (ms: number) => new Date(ms).toLocaleDateString('en-GB')
+  const threatTr = (t: string) => ({ low: tr('LOW'), medium: tr('MEDIUM'), high: tr('HIGH') } as Record<string, string>)[t] ?? t.toUpperCase()
+  const d = (ms: number) => new Date(ms).toLocaleDateString(locale)
 </script>
 
 <section class="case">
-  <div class="hdr caps">/// CASE FILES {#if offline}<span class="off">· OFFLINE</span>{/if}
-    <button class="mapbtn caps" onclick={toMap} title="Back to the map">◄ MAP</button>
-    <span class="hint">ESC · POV</span></div>
+  <div class="hdr caps">{tr('/// CASE FILES')} {#if offline}<span class="off">{tr('· OFFLINE')}</span>{/if}
+    <button class="mapbtn caps" onclick={toMap} title={tr('Back to the map')}>{tr('◄ MAP')}</button>
+    <span class="hint">{tr('ESC · POV')}</span></div>
 
   <div class="new">
-    <span class="lead caps hot">NEW CASE_</span>
-    <input bind:value={name} class="type" placeholder="CASE NAME" onkeydown={(e) => e.key === 'Enter' && add()} spellcheck="false" />
-    <button class="go caps" onclick={add}>CREATE</button>
+    <span class="lead caps hot">{tr('NEW CASE_')}</span>
+    <input bind:value={name} class="type" placeholder={tr('CASE NAME')} onkeydown={(e) => e.key === 'Enter' && add()} spellcheck="false" />
+    <button class="go caps" onclick={add}>{tr('CREATE')}</button>
   </div>
 
   <div class="grid">
@@ -53,18 +55,18 @@
       <button class="file panel" onclick={() => open(c.id)}>
         <header class="tab caps" class:hot={c.threat === 'high'}>/// {c.name}</header>
         <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-        <span class="del caps" role="button" tabindex="0" title="Delete case"
+        <span class="del caps" role="button" tabindex="0" title={tr('Delete case')}
           onclick={(e) => del(e, c)} onkeydown={(e) => { if (e.key === 'Enter') del(e as unknown as MouseEvent, c) }}>✕</span>
         <div class="rows caps">
-          <div class="r"><span class="k">STATUS</span><span class="v st-{c.status ?? 'open'}">{(c.status ?? 'open').toUpperCase()}</span></div>
-          <div class="r"><span class="k">THREAT</span><span class="chip" class:chip--alarm={c.threat === 'high'} class:chip--invert={c.threat !== 'high'}>{threatTr(c.threat)}</span></div>
-          <div class="r"><span class="k">OPENED</span><span class="v">{d(c.created)}</span></div>
+          <div class="r"><span class="k">{tr('STATUS')}</span><span class="v st-{c.status ?? 'open'}">{trServer((c.status ?? 'open').toUpperCase())}</span></div>
+          <div class="r"><span class="k">{tr('THREAT')}</span><span class="chip" class:chip--alarm={c.threat === 'high'} class:chip--invert={c.threat !== 'high'}>{threatTr(c.threat)}</span></div>
+          <div class="r"><span class="k">{tr('OPENED')}</span><span class="v">{d(c.created)}</span></div>
         </div>
-        <span class="openhint caps">OPEN INVESTIGATION ▸</span>
+        <span class="openhint caps">{tr('OPEN INVESTIGATION ▸')}</span>
       </button>
     {/each}
     {#if cases.length === 0}
-      <div class="empty caps">NO CASES · AN ALERT OPENS A CASE, OR CREATE ONE ABOVE</div>
+      <div class="empty caps">{tr('NO CASES · AN ALERT OPENS A CASE, OR CREATE ONE ABOVE')}</div>
     {/if}
   </div>
 </section>
@@ -73,14 +75,14 @@
   <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
   <div class="delscrim" role="presentation" onclick={cancelDelete}>
     <div class="delbox" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()}>
-      <div class="delhdr caps"><span class="hot">⚠ DELETE CASE</span></div>
+      <div class="delhdr caps"><span class="hot">{tr('⚠ DELETE CASE')}</span></div>
       <div class="delbody">
         <div class="delname caps">/// {pendingDelete.name}</div>
-        <div class="delwarn">This permanently deletes the case file and its findings. This cannot be undone.</div>
+        <div class="delwarn">{tr('This permanently deletes the case file and its findings. This cannot be undone.')}</div>
       </div>
       <div class="delbtns">
-        <button class="cancel caps" onclick={cancelDelete}>CANCEL</button>
-        <button class="confirm caps" onclick={confirmDelete}>✕ DELETE</button>
+        <button class="cancel caps" onclick={cancelDelete}>{tr('CANCEL')}</button>
+        <button class="confirm caps" onclick={confirmDelete}>{tr('✕ DELETE')}</button>
       </div>
     </div>
   </div>

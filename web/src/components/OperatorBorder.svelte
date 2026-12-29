@@ -2,12 +2,13 @@
      can see it is being navigated by the AI. Green = navigation / query, scarlet = alarm / critical
      action. Non-interactive; sits above everything. -->
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { operatorActive } from '../lib/operator'
 </script>
 
 {#if $operatorActive}
   <div class="op-border {$operatorActive}" aria-hidden="true">
-    <span class="tag caps">{$operatorActive === 'alert' ? 'AI · ACTION' : 'AI · OPERATING'}</span>
+    <span class="tag caps">{$operatorActive === 'alert' ? tr('AI · ACTION') : tr('AI · OPERATING')}</span>
   </div>
 {/if}
 

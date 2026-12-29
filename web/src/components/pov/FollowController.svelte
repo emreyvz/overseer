@@ -2,6 +2,7 @@
      them centred as they move, like an operator riding the joystick. Toggle with F, a HUD button,
      or the AI Operator. Uses the same motion model as the boxes, so the framing glides. -->
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   import { onMount, onDestroy } from 'svelte'
   import { get } from 'svelte/store'
   import { followOn, followState, povZoom, mode, flashBanner } from '../../lib/stores'
@@ -22,7 +23,7 @@
     // follow resumes seamlessly; otherwise drop out of follow.
     if (!fs || fs.lost) {
       if (!lostSince) lostSince = performance.now()
-      else if (performance.now() - lostSince > LOST_GRACE) { lostSince = 0; followOn.set(false); flashBanner('TARGET LOST · FOLLOW OFF', true, 1200) }
+      else if (performance.now() - lostSince > LOST_GRACE) { lostSince = 0; followOn.set(false); flashBanner(tr('TARGET LOST · FOLLOW OFF'), true, 1200) }
       return
     }
     lostSince = 0
@@ -54,7 +55,7 @@
 
 {#if $followOn && $mode === 'pov'}
   <div class="follow caps" class:live={hasTarget}>
-    <span class="dot"></span>{hasTarget ? 'FOLLOW-CAM' : 'FOLLOW-CAM · SELECT A TARGET'}
+    <span class="dot"></span>{hasTarget ? tr('FOLLOW-CAM') : tr('FOLLOW-CAM · SELECT A TARGET')}
   </div>
 {/if}
 

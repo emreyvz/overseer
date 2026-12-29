@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // FOG OF WAR — what this camera cannot see, drawn over the feed.
   //
   // The visual language for "unknown" is absence and noise, never colour: a dark scrim carrying
@@ -201,9 +202,9 @@
       <div class="loss" class:over={overdue(l)} style={`left:${l.x * 100}%; top:${l.y * 100}%`}>
         <span class="lring"></span>
         <span class="ltxt caps">
-          {l.id} UNSEEN {secs(clock - l.entered)}
-          {#if !overdue(l)}<span class="lexp">· EXPECTED EXIT {secs(Math.max(0, l.expect - clock))}</span>
-          {:else}<span class="lover">· OVERDUE</span>{/if}
+          {tr('{id} UNSEEN {clock}', { id: l.id, clock: secs(clock - l.entered) })}
+          {#if !overdue(l)}<span class="lexp">{tr('· EXPECTED EXIT {n}', { n: secs(Math.max(0, l.expect - clock)) })}</span>
+          {:else}<span class="lover">{tr('· OVERDUE')}</span>{/if}
         </span>
       </div>
     {/each}

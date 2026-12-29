@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   // Robust live preview: polls /snap/{id} (single JPEG) and swaps without flicker.
   // Falls back to NoSignal static when no frame is available (item 1,4,5,7,12).
   import { onMount, onDestroy } from 'svelte'
@@ -34,7 +35,7 @@
   {#if downloading && !ok}
     <div class="dl">
       <span class="spin"></span>
-      <span class="caps">DOWNLOADING {Math.round(download?.progress ?? 0)}%</span>
+      <span class="caps">{tr('DOWNLOADING {n}%', { n: Math.round(download?.progress ?? 0) })}</span>
     </div>
   {/if}
   {#if effect}<div class="fx"></div>{/if}

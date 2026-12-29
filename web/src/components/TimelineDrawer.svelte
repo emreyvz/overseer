@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n'
+  import { trServer } from '../lib/serverText'
   import { timeline, timelineOpen } from '../lib/stores'
   import { LEX } from '../lib/lexicon'
   const hhmmss = (ts: number) => {
@@ -10,16 +12,16 @@
 <svelte:window onkeydown={(e) => { if (e.key === 'Tab') { e.preventDefault(); timelineOpen.update((v) => !v) } }} />
 
 <div class="drawer panel" class:open={$timelineOpen}>
-  <div class="head caps">{LEX.timeline} <span class="hint">· TAB</span></div>
+  <div class="head caps">{LEX.timeline} <span class="hint">{tr('· TAB')}</span></div>
   <div class="strip">
     {#each $timeline.slice(0, 60) as e}
       <div class="ev caps">
         <span class="t">{hhmmss(e.ts)}</span>
-        <span class="ty">{e.type}</span>
-        <span class="lb">{e.label}{e.conf ? ` (${e.conf.toFixed(2)})` : ''}</span>
+        <span class="ty">{trServer(e.type)}</span>
+        <span class="lb">{trServer(e.label)}{e.conf ? ` (${e.conf.toFixed(2)})` : ''}</span>
       </div>
     {/each}
-    {#if $timeline.length === 0}<div class="empty caps">NO EVENTS</div>{/if}
+    {#if $timeline.length === 0}<div class="empty caps">{tr('NO EVENTS')}</div>{/if}
   </div>
 </div>
 

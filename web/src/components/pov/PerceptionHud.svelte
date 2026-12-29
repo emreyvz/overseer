@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { TASK_NAME } from '../../lib/fog'
+  import { tr, locale } from '../../lib/i18n'
+  import Rich from '../Rich.svelte'
   // PERCEPTION — one column, all the readouts.
   //
   // Each engine used to position its own readout absolutely, which meant two of them switched on
@@ -52,7 +55,7 @@
              switched something on has no other way to find out. Two short lines, not a paragraph. -->
         <header class="hd">
           <span class="nm">FOG OF WAR</span>
-          <span class="for">what this camera cannot really see</span>
+          <span class="for">{tr('what this camera cannot really see')}</span>
         </header>
 
         <div class="ringrow">
@@ -65,18 +68,18 @@
             <span class="rval">{Math.round(cov.percent)}%</span>
           </div>
           <div class="ringtxt">
-            of this view is watched well enough to <b>{cov.task}</b> someone
+            <Rich text={tr('of this view is watched well enough. Standard: <b>{task}</b>', { task: TASK_NAME[cov.task] ?? cov.task })} />
           </div>
         </div>
 
-        <div class="rowline"><span class="swatch static"></span><span class="lt">Static = not really watched</span></div>
-        <div class="rowline"><span class="swatch clear"></span><span class="lt">Clear = seen properly</span></div>
+        <div class="rowline"><span class="swatch static"></span><span class="lt">{tr('Static = not really watched')}</span></div>
+        <div class="rowline"><span class="swatch clear"></span><span class="lt">{tr('Clear = seen properly')}</span></div>
 
         <!-- The four distance bands used to be listed here. They pushed the way in below the fold
              of a scrolling column, which meant the one control that mattered was the one you
              could not see. Reference detail belongs on the screen this button opens. -->
         <button class="open" onclick={() => { coverageScreen.set(true); sfx('sonar') }}>
-          {gaps ? `SEE ALL ${gaps} BLIND SPOT${gaps === 1 ? '' : 'S'}` : 'OPEN THE COVERAGE REPORT'}
+          {gaps ? tr('SEE ALL {gaps} BLIND SPOT{s}', { gaps, s: gaps === 1 ? '' : 'S' }) : tr('OPEN THE COVERAGE REPORT')}
           <span class="arw">▸</span>
         </button>
       </section>
@@ -86,26 +89,26 @@
       <section class="card">
         <header class="hd">
           <span class="nm">GRAIN</span>
-          <span class="for">how people normally move through here</span>
-          <span class="state" class:ready={grain.mature}>{grain.mature ? 'READY' : 'LEARNING'}</span>
+          <span class="for">{tr('how people normally move through here')}</span>
+          <span class="state" class:ready={grain.mature}>{grain.mature ? tr('READY') : tr('LEARNING')}</span>
         </header>
 
         {#if !grain.mature}
           <div class="bar"><span class="fill" style={`width:${Math.round(grain.maturity * 100)}%`}></span></div>
-          <div class="sub">Watched {grain.tracks.toLocaleString()} journeys so far. Not judging anyone yet.</div>
+          <div class="sub">{tr('Watched {tracks} journeys so far. Not judging anyone yet.', { tracks: grain.tracks.toLocaleString(locale) })}</div>
         {:else}
-          <div class="sub">Learned from {grain.tracks.toLocaleString()} journeys over {grain.days} day{grain.days === 1 ? '' : 's'}.</div>
+          <div class="sub">{tr('Learned from {tracks} journeys over {days} day{s}.', { tracks: grain.tracks.toLocaleString(locale), days: grain.days, s: grain.days === 1 ? '' : 's' })}</div>
         {/if}
-        {#if grain.suspended}<div class="warn">Paused · {grain.suspended}</div>{/if}
-        {#if grain.stale}<div class="warn">The camera moved, so the model no longer fits this view.</div>{/if}
+        {#if grain.suspended}<div class="warn">{tr('Paused · {suspended}', { suspended: grain.suspended })}</div>{/if}
+        {#if grain.stale}<div class="warn">{tr('The camera moved, so the model no longer fits this view.')}</div>{/if}
 
-        <div class="lk">THE RING ON EACH PERSON</div>
-        <div class="rowline"><span class="pip ord"></span><span class="lt">Ordinary here. Ignore it.</span></div>
-        <div class="rowline"><span class="pip odd"></span><span class="lt">Rare for this place.</span></div>
-        <div class="rowline"><span class="pip unk"></span><span class="lt">Not seen enough to say.</span></div>
+        <div class="lk">{tr('THE RING ON EACH PERSON')}</div>
+        <div class="rowline"><span class="pip ord"></span><span class="lt">{tr('Ordinary here. Ignore it.')}</span></div>
+        <div class="rowline"><span class="pip odd"></span><span class="lt">{tr('Rare for this place.')}</span></div>
+        <div class="rowline"><span class="pip unk"></span><span class="lt">{tr('Not seen enough to say.')}</span></div>
 
         <button class="open" onclick={() => { grainScreen.set(true); sfx('sonar') }}>
-          OPEN THE LEARNED MODEL<span class="arw">▸</span>
+          {tr('OPEN THE LEARNED MODEL')}<span class="arw">▸</span>
         </button>
       </section>
     {/if}
@@ -114,20 +117,19 @@
       <section class="card">
         <header class="hd">
           <span class="nm">EARDRUM</span>
-          <span class="for">vibration read off surfaces, too small to see</span>
+          <span class="for">{tr('vibration read off surfaces, too small to see')}</span>
         </header>
         <!-- Kept deliberately short. With all three engines on, a longer card pushed its own way
              in below the fold of the column, which is the failure this whole card exists to
              avoid. The key to the marks on the video lives in the drawer this button opens. -->
         <div class="sub">
-          {$probes.length} listening point{$probes.length === 1 ? '' : 's'}. Tells you a machine is
-          running rough, or that something struck a surface.
+          {tr('{probes} listening point{s}. Tells you a machine is running rough, or that something struck a surface.', { probes: $probes.length, s: $probes.length === 1 ? '' : 's' })}
         </div>
 
         <!-- This button did not exist. With probes already placed there was NO visible way to
              reach the analysis, only Shift+L, so the operator reported the UI simply not opening. -->
         <button class="open" onclick={() => { eardrumDrawer.set(true); sfx('sonar') }}>
-          OPEN WHAT THEY ARE HEARING<span class="arw">▸</span>
+          {tr('OPEN WHAT THEY ARE HEARING')}<span class="arw">▸</span>
         </button>
       </section>
     {/if}
@@ -167,7 +169,7 @@
   .rval { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
     font-size: 15px; color: var(--cyan); }
   .ringtxt { font-size: 11px; color: var(--ink-dim); line-height: 1.5; }
-  .ringtxt b { color: var(--ink); font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; }
+  .ringtxt :global(b) { color: var(--ink); font-weight: 500; text-transform: uppercase; letter-spacing: 0.08em; }
 
   .sub { font-size: 11px; color: var(--ink-dim); line-height: 1.5; }
   .warn { font-size: 10px; color: var(--amber); line-height: 1.5; }

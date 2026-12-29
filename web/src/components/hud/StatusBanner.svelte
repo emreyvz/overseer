@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { trServer } from '../../lib/serverText'
   // Center status banner: red solid = alarm, black/white = neutral (brief §7.c).
   import { banner } from '../../lib/stores'
 </script>
 
 {#if $banner}
   <div class="banner caps" class:alarm={$banner.alarm}>
-    <span>{$banner.text}</span>
+    <span>{trServer($banner.text)}</span>
   </div>
 {/if}
 

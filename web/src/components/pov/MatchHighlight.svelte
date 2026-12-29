@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Green pointer brackets over a located search / watchlist hit, so the moment its camera
   // opens the operator sees exactly where on the frame the match is. Pulses in, then clears
   // itself after a few seconds so it draws attention without lingering.
@@ -20,7 +21,7 @@
   <div class="mh" style={`left:${pc(b[0])};top:${pc(b[1])};width:${pc(b[2])};height:${pc(b[3])}`}>
     <span class="br p1"></span><span class="br p2"></span><span class="br p3"></span><span class="br p4"></span>
     <span class="pulse"></span>
-    <span class="lbl caps">◈ LOCATED</span>
+    <span class="lbl caps">{tr('◈ LOCATED')}</span>
   </div>
 {/if}
 

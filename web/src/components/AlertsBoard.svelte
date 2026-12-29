@@ -3,6 +3,8 @@
      case). The DominantRail only ever features the single top incident on POV; this is the full
      ledger. -->
 <script lang="ts">
+  import { tr, locale } from '../lib/i18n'
+  import { trServer } from '../lib/serverText'
   import { onMount } from 'svelte'
   import { alerts, cameras, activeCam, mode, stage, investigateCase, flashBanner, incidents, hydrateIncidents } from '../lib/stores'
   import { sendCommand } from '../lib/ws'
@@ -33,7 +35,7 @@
     sfx('click')
     recordFeedback(a.type, a.cam, v, a.uid)
     marks[keyOf(a)] = v
-    flashBanner(`MARKED ${v} · LEARNING`, false, 1300)
+    flashBanner(tr('MARKED {v} · LEARNING', { v }), false, 1300)
   }
   function showCase(id: number) {
     investigateCase.set(id); stage.set('live'); mode.set('case'); onclose()
@@ -45,7 +47,7 @@
       .filter((a) => sev === 'all' || a.severity === sev)
       .filter((a) => {
         const s = q.trim().toLowerCase()
-        return !s || `${a.type} ${a.cam} ${a.summary}`.toLowerCase().includes(s)
+        return !s || `${a.type} ${a.cam} ${a.summary} ${trServer(a.type)} ${trServer(a.summary)}`.toLowerCase().includes(s)
       }),
   )
   const counts = $derived({
@@ -56,11 +58,11 @@
     aiReal: shown.filter((a) => a.ai?.verdict === 'real').length,
   })
 
-  const clock = (ts: number) => new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  const clock = (ts: number) => new Date(ts).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
   function goToCamera(name: string) {
     const cam = $cameras.find((c) => c.name === name) ?? $cameras.find((c) => c.name.toLowerCase() === name.toLowerCase())
-    if (!cam) { flashBanner('camera not found', true, 1200); return }
+    if (!cam) { flashBanner(tr('camera not found'), true, 1200); return }
     stage.set('live'); mode.set('pov')
     activeCam.set(cam.id)
     if (!SIM) sendCommand(`connect:${cam.name}`)
@@ -74,41 +76,41 @@
     try {
       const c = await api.caseFromAlert({ ts: String(a.ts), severity: a.severity, type: a.type, cam: a.cam, summary: a.summary })
       if (c?.id != null) { investigateCase.set(c.id); stage.set('live'); mode.set('case'); onclose() }
-    } catch { flashBanner('could not open case', true, 1200) } finally { busy = false }
+    } catch { flashBanner(tr('could not open case'), true, 1200) } finally { busy = false }
   }
 </script>
 
-<div class="board" role="dialog" aria-label="All alerts">
+<div class="board" role="dialog" aria-label={tr('All alerts')}>
   <header>
-    <div class="ttl caps">ALERTS <span class="all">· ALL CAMERAS</span></div>
+    <div class="ttl caps">{tr('ALERTS')} <span class="all">{tr('· ALL CAMERAS')}</span></div>
     <div class="filters caps">
       {#each (['all', 'critical', 'warning', 'info'] as const) as k}
         <button class="chip {sev === k ? 'on' : ''} {k}" onclick={() => (sev = k)}>{k}<span class="n">{counts[k]}</span></button>
       {/each}
       {#if triageOn}
-        <button class="chip" class:on={aiReal} aria-pressed={aiReal} onclick={() => (aiReal = !aiReal)}>AI REAL<span class="n">{counts.aiReal}</span></button>
+        <button class="chip" class:on={aiReal} aria-pressed={aiReal} onclick={() => (aiReal = !aiReal)}>{tr('AI REAL')}<span class="n">{counts.aiReal}</span></button>
       {/if}
     </div>
-    <input class="search" placeholder="filter alerts…" bind:value={q} />
-    <button class="x" onclick={onclose} aria-label="Close">ESC</button>
+    <input class="search" placeholder={tr('filter alerts…')} bind:value={q} />
+    <button class="x" onclick={onclose} aria-label={tr('Close')}>ESC</button>
   </header>
 
   {#if strip.length}
-    <section class="incs" aria-label="Incidents">
-      <div class="ihead caps">INCIDENTS <span class="all">· {strip.length}</span></div>
+    <section class="incs" aria-label={tr('Incidents')}>
+      <div class="ihead caps">{tr('INCIDENTS')} <span class="all">· {strip.length}</span></div>
       {#each strip as i (i.id)}
         <article class="inc {i.severity}">
           <div class="it">
             <span class="dot"></span>
             <span class="time">{clock(i.ts)}</span>
             <span class="ititle caps">{i.title}</span>
-            {#if i.caseId != null}<button class="icase" onclick={() => showCase(i.caseId!)}>CASE #{i.caseId}</button>{/if}
+            {#if i.caseId != null}<button class="icase" onclick={() => showCase(i.caseId!)}>{tr('CASE #{caseId}', { caseId: i.caseId })}</button>{/if}
           </div>
           <div class="ia">{i.assessment}</div>
           {#if i.nextStep}<div class="in">▸ {i.nextStep}</div>{/if}
           <div class="im">
             {#each i.alerts as m (m.uid)}
-              <button class="mem caps {m.severity}" onclick={() => goToCamera(m.cam)} title="Go to this camera">{clock(m.ts)} {m.type} · {m.cam}</button>
+              <button class="mem caps {m.severity}" onclick={() => goToCamera(m.cam)} title={tr('Go to this camera')}>{clock(m.ts)} {trServer(m.type)} · {m.cam}</button>
             {/each}
           </div>
         </article>
@@ -118,28 +120,28 @@
 
   <div class="list">
     {#if rows.length === 0}
-      <div class="empty caps">NO ALERTS{q || sev !== 'all' || (aiReal && triageOn) ? ' MATCH THIS FILTER' : ' YET'}</div>
+      <div class="empty caps">{q || sev !== 'all' || (aiReal && triageOn) ? tr('NO ALERTS MATCH THIS FILTER') : tr('NO ALERTS YET')}</div>
     {:else}
       {#each rows as a (a.ts + a.type + a.cam)}
         <div class="row {a.severity}" class:lfalse={likelyFalse(a)}>
           <span class="dot"></span>
           <span class="time">{clock(a.ts)}</span>
-          <span class="type caps">{a.type}</span>
-          <button class="cam" onclick={() => goToCamera(a.cam)} title="Go to this camera">{a.cam}</button>
+          <span class="type caps">{trServer(a.type)}</span>
+          <button class="cam" onclick={() => goToCamera(a.cam)} title={tr('Go to this camera')}>{a.cam}</button>
           {#if (a.hits ?? 1) > 1}<span class="hits">×{a.hits}</span>{/if}
           {#if a.ai}
             <span class="aiv caps {a.ai.verdict}">{verdictLabel(a.ai)}</span>
             {#if severityNote(a)}<span class="was caps">{severityNote(a)}</span>{/if}
           {/if}
-          <span class="summary">{a.summary}{#if a.ai}<span class="why" title={a.ai.action ? `${a.ai.reason} ▸ ${a.ai.action}` : a.ai.reason}>{a.ai.reason}</span>{/if}</span>
+          <span class="summary">{trServer(a.summary)}{#if a.ai}<span class="why" title={a.ai.action ? `${a.ai.reason} ▸ ${a.ai.action}` : a.ai.reason}>{a.ai.reason}</span>{/if}</span>
           {#if a.threat}<span class="thr">{a.threat}</span>{/if}
           <span class="acts">
             {#if triageOn}
-              <button class:on={marks[keyOf(a)] === 'real'} onclick={() => mark(a, 'real')} title="Mark as a real alert">REAL</button>
-              <button class:on={marks[keyOf(a)] === 'false'} onclick={() => mark(a, 'false')} title="Mark as a false alarm">FALSE</button>
+              <button class:on={marks[keyOf(a)] === 'real'} onclick={() => mark(a, 'real')} title={tr('Mark as a real alert')}>{tr('REAL')}</button>
+              <button class:on={marks[keyOf(a)] === 'false'} onclick={() => mark(a, 'false')} title={tr('Mark as a false alarm')}>{tr('FALSE')}</button>
             {/if}
-            <button onclick={() => goToCamera(a.cam)}>GO</button>
-            <button onclick={() => openCase(a)} disabled={busy}>CASE</button>
+            <button onclick={() => goToCamera(a.cam)}>{tr('GO')}</button>
+            <button onclick={() => openCase(a)} disabled={busy}>{tr('CASE')}</button>
           </span>
         </div>
       {/each}

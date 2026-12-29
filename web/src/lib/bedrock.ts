@@ -3,6 +3,7 @@
 // The query is built from chips, never typed as text, and the plain-language box compiles into
 // the same chips. That is the trust mechanism: the operator watches their sentence become a
 // structured query and fixes a wrong reading by editing one chip instead of re-prompting.
+import { tr } from './i18n'
 import { get, writable } from 'svelte/store'
 import { bedrockAsOf, bedrockQuery, bedrockResult } from './stores'
 import { api } from './api'
@@ -71,7 +72,7 @@ export async function runQuery(q?: BedrockQuery): Promise<void> {
       bedrockResult.set(r as BedrockResult)
     }
   } catch {
-    queryError.set({ message: 'BACKEND UNREACHABLE' })
+    queryError.set({ message: tr('BACKEND UNREACHABLE') })
     bedrockResult.set(null)
   } finally {
     running.set(false)
@@ -84,7 +85,7 @@ export function clauseText(v: BedrockVocab | null, c: BedrockClause, entities: B
   if (c.t === 'pred') {
     const m = predMeta(v, c.pred)
     const obj = c.obj != null ? (entities.find((e) => e.uid === c.obj)?.label ?? `#${c.obj}`) : null
-    const val = Array.isArray(c.val) ? `${c.val[0]} TO ${c.val[1]}` : c.val != null ? String(c.val) : 'ANYTHING'
+    const val = Array.isArray(c.val) ? tr('{val} TO {val2}', { val: c.val[0], val2: c.val[1] }) : c.val != null ? String(c.val) : tr('ANYTHING')
     return ['', (m?.label ?? c.pred).toUpperCase(), String(obj ?? val).toUpperCase()]
   }
   if (c.t === 'count') return ['HAPPENED', `${c.op} ${c.n}`, (predMeta(v, c.pred)?.label ?? c.pred).toUpperCase()]
@@ -129,21 +130,21 @@ function simVocab(): BedrockVocab {
     version: 1,
     kinds: ['person', 'vehicle', 'animal', 'object', 'zone', 'camera', 'event', 'alert', 'subject'],
     predicates: [
-      mk('seen_on', 'presence', 'entity', 'WAS SEEN ON'),
-      mk('present_in', 'presence', 'entity', 'WAS INSIDE'),
-      mk('entered', 'presence', 'entity', 'ENTERED'),
-      mk('exited', 'presence', 'entity', 'LEFT'),
-      mk('near', 'spatial', 'entity', 'WAS NEAR'),
-      mk('co_present_with', 'spatial', 'entity', 'WAS THERE WITH'),
-      mk('wore', 'appearance', 'literal', 'WORE'),
-      mk('has_plate', 'appearance', 'literal', 'HAS PLATE'),
-      mk('is_subtype', 'appearance', 'literal', 'IS A'),
-      mk('estimated_height', 'appearance', 'number', 'IS ROUGHLY (CM)'),
-      mk('intent', 'behaviour', 'literal', 'APPEARED TO BE'),
-      mk('conformity', 'behaviour', 'number', 'CONFORMITY PERCENTILE'),
-      mk('same_as', 'identity', 'entity', 'IS THE SAME AS'),
-      mk('alerted', 'system', 'literal', 'RAISED THE ALERT'),
-      mk('diverged', 'system', 'number', 'DIVERGED BY (SIGMA)'),
+      mk('seen_on', 'presence', 'entity', tr('WAS SEEN ON')),
+      mk('present_in', 'presence', 'entity', tr('WAS INSIDE')),
+      mk('entered', 'presence', 'entity', tr('ENTERED')),
+      mk('exited', 'presence', 'entity', tr('LEFT')),
+      mk('near', 'spatial', 'entity', tr('WAS NEAR')),
+      mk('co_present_with', 'spatial', 'entity', tr('WAS THERE WITH')),
+      mk('wore', 'appearance', 'literal', tr('WORE')),
+      mk('has_plate', 'appearance', 'literal', tr('HAS PLATE')),
+      mk('is_subtype', 'appearance', 'literal', tr('IS A')),
+      mk('estimated_height', 'appearance', 'number', tr('IS ROUGHLY (CM)')),
+      mk('intent', 'behaviour', 'literal', tr('APPEARED TO BE')),
+      mk('conformity', 'behaviour', 'number', tr('CONFORMITY PERCENTILE')),
+      mk('same_as', 'identity', 'entity', tr('IS THE SAME AS')),
+      mk('alerted', 'system', 'literal', tr('RAISED THE ALERT')),
+      mk('diverged', 'system', 'number', tr('DIVERGED BY (SIGMA)')),
     ],
   }
 }
@@ -151,10 +152,10 @@ function simVocab(): BedrockVocab {
 function simSuggestions() {
   const now = Date.now()
   return [
-    { label: 'ANY PERSON · WAS SEEN ON · NORTH GATE · LAST 24H', count: 412,
+    { label: tr('ANY PERSON · WAS SEEN ON · NORTH GATE · LAST 24H'), count: 412,
       query: { select: 'entity' as const, where: [{ t: 'kind' as const, kind: 'person' }],
                window: { from: now - DAY, to: now }, limit: 200 } },
-    { label: 'ANY VEHICLE · HAS PLATE · LAST 7D', count: 38,
+    { label: tr('ANY VEHICLE · HAS PLATE · LAST 7D'), count: 38,
       query: { select: 'entity' as const, where: [{ t: 'pred' as const, pred: 'has_plate' }],
                window: { from: now - 7 * DAY, to: now }, limit: 200 } },
   ]
@@ -162,7 +163,7 @@ function simSuggestions() {
 
 function simStats() {
   return { facts: 41_882, entities: 1_204,
-           backfill: { running: false, done: 4, total: 4, phase: 'DONE' } }
+           backfill: { running: false, done: 4, total: 4, phase: tr('DONE') } }
 }
 
 function simResult(q: BedrockQuery): BedrockResult {

@@ -1,15 +1,16 @@
 // Web Speech API wrapper for the AI Operator: browser speech-to-text (voice commands) + spoken
-// replies (TTS) + audio-device enumeration. Turkish and English. Everything degrades gracefully
+// replies (TTS) + audio-device enumeration, in every interface language. Everything degrades gracefully
 // when the browser lacks support (Electron/Chromium has it; the buttons hide otherwise).
 //
 // Note on device selection: the Web Speech API always captures from the system default mic and
 // SpeechSynthesis always plays to the default output — neither accepts a deviceId. So the device
 // picker persists a preference and (for the mic) requests that device via getUserMedia to nudge
 // the OS default; true per-app routing needs a local STT engine (a Whisper model, a later phase).
-export type Lang = 'tr' | 'en'
+import { LANGUAGES, lang as uiLang, type Lang } from './i18n'
+export type { Lang }
 const LS = 'overseer.voice'
 export type VoicePrefs = { lang: Lang; tts: boolean; micId?: string; outId?: string }
-const DEFAULTS: VoicePrefs = { lang: 'en', tts: true }
+const DEFAULTS: VoicePrefs = { lang: uiLang, tts: true }
 
 export function loadPrefs(): VoicePrefs {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(LS) || '{}') } } catch { return { ...DEFAULTS } }
@@ -21,7 +22,7 @@ export function savePrefs(p: Partial<VoicePrefs>) {
 const SR: any = (globalThis as any).SpeechRecognition || (globalThis as any).webkitSpeechRecognition
 export const sttSupported = () => !!SR
 export const ttsSupported = () => typeof globalThis.speechSynthesis !== 'undefined'
-const BCP = (l: Lang) => (l === 'tr' ? 'tr-TR' : 'en-US')
+const BCP = (l: Lang) => LANGUAGES[l]?.bcp ?? 'en-US'
 
 export type STTHandlers = {
   interim?: (t: string) => void
@@ -90,14 +91,17 @@ async function backendSpeak(text: string, lang: Lang): Promise<boolean> {
   } catch { return false }
 }
 
+const READS_LATIN = new Set<Lang>(['en', 'tr', 'es', 'pt', 'fr', 'de'])
+
 function browserSpeak(text: string, lang: Lang) {
   if (!ttsSupported() || !text) return
   const utter = () => {
     const u = new SpeechSynthesisUtterance(text)
     u.lang = BCP(lang)
     const vs = speechSynthesis.getVoices()
-    const v = vs.find((x) => x.lang?.toLowerCase().startsWith(lang === 'tr' ? 'tr' : 'en')) ||
-              vs.find((x) => x.default) || vs[0]
+    const v = vs.find((x) => x.lang?.toLowerCase().startsWith(lang)) ||
+              (READS_LATIN.has(lang) ? vs.find((x) => x.default) || vs[0] : undefined)
+    if (!v && vs.length) return   // no installed voice can read this script
     if (v) u.voice = v
     u.rate = 1.03; u.volume = 1; u.pitch = 1
     try { speechSynthesis.cancel(); speechSynthesis.resume(); speechSynthesis.speak(u) } catch { /* noop */ }

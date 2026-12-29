@@ -1,13 +1,14 @@
 <!-- Always-available way to summon the AI Operator, so it is never more than one click (or the I
      key) away. Sits out of the way bottom-right; hidden while the Operator itself is open. -->
 <script lang="ts">
+  import { tr } from '../lib/i18n'
   import { operatorOpen } from '../lib/stores'
   import { sfx } from '../lib/audio'
   function open() { sfx('click'); operatorOpen.set(true) }
 </script>
 
-<button class="launch" onclick={open} title="AI Operator (I)" aria-label="Open AI Operator">
-  <span class="orb"></span><span class="lbl caps">OPERATOR</span>
+<button class="launch" onclick={open} title={tr('AI Operator (I)')} aria-label={tr('Open AI Operator')}>
+  <span class="orb"></span><span class="lbl caps">{tr('OPERATOR')}</span>
 </button>
 
 <style>

@@ -1,76 +1,79 @@
-// OVERSEER — English HUD lexicon (ALL CAPS, machine-verb, `_` for in-progress).
+// OVERSEER — HUD lexicon (ALL CAPS, machine-verb, `_` for in-progress).
 
-/** Uppercase helper (kept name for back-compat; UI is English). */
-export const trUpper = (s: string): string => s.toUpperCase()
+import { LANGUAGES, lang, tr } from './i18n'
+import { trServer } from './serverText'
+
+/** A server label in the interface language, upper case by that language's rules. */
+export const trUpper = (s: string): string => trServer(s).toLocaleUpperCase(LANGUAGES[lang].bcp)
 export const enUpper = trUpper
 
 import type { ConnState, Severity } from './types'
 
 export const LEX = {
   conn: {
-    connecting: 'CONNECTING_',
-    online: 'FEED ONLINE',
-    reconnecting: 'RECONNECTING_',
-    offline: 'NO SIGNAL',
+    connecting: tr('CONNECTING_'),
+    online: tr('FEED ONLINE'),
+    reconnecting: tr('RECONNECTING_'),
+    offline: tr('NO SIGNAL'),
   } as Record<ConnState, string>,
 
-  scanning: 'SCANNING SOURCE_',
-  vector: 'ACQUIRING TARGET VECTOR_',
-  exporting: 'EXPORTING DATA_',
-  trajectory: 'CALCULATING TRAJECTORY_',
-  located: 'TARGET LOCATED',
-  rec: '● REC',
+  scanning: tr('SCANNING SOURCE_'),
+  vector: tr('ACQUIRING TARGET VECTOR_'),
+  exporting: tr('EXPORTING DATA_'),
+  trajectory: tr('CALCULATING TRAJECTORY_'),
+  located: tr('TARGET LOCATED'),
+  rec: tr('● REC'),
 
-  prompt: 'ENTER TARGET_',
-  cmd: 'COMMAND_',
-  cmdUnknown: 'COMMAND UNKNOWN',
+  prompt: tr('ENTER TARGET_'),
+  cmd: tr('COMMAND_'),
+  cmdUnknown: tr('COMMAND UNKNOWN'),
 
-  boot1: 'INITIALIZING PRIMARY OPERATIONS_',
-  boot2: 'ESTABLISHING FEED ACCESS_',
-  boot3: 'CORE ONLINE',
+  boot1: tr('INITIALIZING PRIMARY OPERATIONS_'),
+  boot2: tr('ESTABLISHING FEED ACCESS_'),
+  boot3: tr('CORE ONLINE'),
 
-  anon: 'ANONYMOUS · EVENT-BASED ANALYSIS',
+  anon: tr('ANONYMOUS · EVENT-BASED ANALYSIS'),
 
-  dominant: 'DOMINANT',
-  auxiliary: 'AUXILIARY',
-  modules: 'MODULES',
-  timeline: 'EVENT TIMELINE',
+  dominant: tr('DOMINANT'),
+  auxiliary: tr('AUXILIARY'),
+  modules: tr('MODULES'),
+  timeline: tr('EVENT TIMELINE'),
   modes: {
-    pov: 'POV', montage: 'MONTAGE', topology: 'TOPOLOGY',
-    forensic: 'FORENSIC', archive: 'ARCHIVE', case: 'CASE',
+    pov: tr('POV'), montage: tr('MONTAGE'), topology: tr('TOPOLOGY'),
+    forensic: tr('FORENSIC'), archive: tr('ARCHIVE'), case: tr('CASE'),
   },
 } as const
 
 export const SEVERITY_LABEL: Record<Severity, string> = {
-  info: 'INFO', warning: 'WARNING', critical: 'CRITICAL',
+  info: tr('INFO'), warning: tr('WARNING'), critical: tr('CRITICAL'),
 }
 
 export const MODULES = [
-  { key: 'motion', label: 'MOTION', group: 'DETECTION' },
-  { key: 'person', label: 'PERSON', group: 'DETECTION' },
-  { key: 'vehicle', label: 'VEHICLE', group: 'DETECTION' },
-  { key: 'animal', label: 'ANIMAL', group: 'DETECTION' },
-  { key: 'weapon', label: 'WEAPON', group: 'DETECTION' },
-  { key: 'track', label: 'TRACKING', group: 'DETECTION' },
-  { key: 'daynight', label: 'DAY/NIGHT', group: 'ENVIRONMENT' },
-  { key: 'fog', label: 'FOG', group: 'ENVIRONMENT' },
-  { key: 'rain', label: 'RAIN', group: 'ENVIRONMENT' },
-  { key: 'wind', label: 'WIND', group: 'ENVIRONMENT' },
-  { key: 'weather', label: 'WEATHER', group: 'ENVIRONMENT' },
-  { key: 'lightning', label: 'LIGHTNING', group: 'SKY' },
-  { key: 'meteor', label: 'METEOR', group: 'SKY' },
-  { key: 'satellite', label: 'SATELLITE', group: 'SKY' },
-  { key: 'tracklet', label: 'TRACKLET', group: 'FORENSIC' },
-  { key: 'heatmap', label: 'HEATMAP', group: 'VISUAL' },
-  { key: 'tactical', label: 'TACTICAL', group: 'VISUAL' },
-  { key: 'ghosts', label: 'FORESIGHT', group: 'VISUAL' },
-  { key: 'social', label: 'SOCIAL X-RAY', group: 'VISUAL' },
+  { key: 'motion', label: tr('MOTION'), group: tr('DETECTION') },
+  { key: 'person', label: tr('PERSON'), group: tr('DETECTION') },
+  { key: 'vehicle', label: tr('VEHICLE'), group: tr('DETECTION') },
+  { key: 'animal', label: tr('ANIMAL'), group: tr('DETECTION') },
+  { key: 'weapon', label: tr('WEAPON'), group: tr('DETECTION') },
+  { key: 'track', label: tr('TRACKING'), group: tr('DETECTION') },
+  { key: 'daynight', label: tr('DAY/NIGHT'), group: tr('ENVIRONMENT') },
+  { key: 'fog', label: tr('FOG'), group: tr('ENVIRONMENT') },
+  { key: 'rain', label: tr('RAIN'), group: tr('ENVIRONMENT') },
+  { key: 'wind', label: tr('WIND'), group: tr('ENVIRONMENT') },
+  { key: 'weather', label: tr('WEATHER'), group: tr('ENVIRONMENT') },
+  { key: 'lightning', label: tr('LIGHTNING'), group: tr('SKY') },
+  { key: 'meteor', label: tr('METEOR'), group: tr('SKY') },
+  { key: 'satellite', label: tr('SATELLITE'), group: tr('SKY') },
+  { key: 'tracklet', label: tr('TRACKLET'), group: tr('FORENSIC') },
+  { key: 'heatmap', label: tr('HEATMAP'), group: tr('VISUAL') },
+  { key: 'tactical', label: tr('TACTICAL'), group: tr('VISUAL') },
+  { key: 'ghosts', label: tr('FORESIGHT'), group: tr('VISUAL') },
+  { key: 'social', label: tr('SOCIAL X-RAY'), group: tr('VISUAL') },
   // PERCEPTION: the four engines that model the place itself rather than the objects in it.
   // NOTE `unseen`, not `fog` — the `fog` key above is weather fog under ENVIRONMENT.
-  { key: 'dream', label: 'DREAMSTATE', group: 'PERCEPTION' },
-  { key: 'unseen', label: 'FOG OF WAR', group: 'PERCEPTION' },
-  { key: 'grain', label: 'GRAIN', group: 'PERCEPTION' },
-  { key: 'listen', label: 'EARDRUM', group: 'PERCEPTION' },
+  { key: 'dream', label: tr('DREAMSTATE'), group: tr('PERCEPTION') },
+  { key: 'unseen', label: tr('FOG OF WAR'), group: tr('PERCEPTION') },
+  { key: 'grain', label: tr('GRAIN'), group: tr('PERCEPTION') },
+  { key: 'listen', label: tr('EARDRUM'), group: tr('PERCEPTION') },
 ] as const
 
 export const clock = (d = new Date()): string =>

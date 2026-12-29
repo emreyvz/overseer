@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // POV zone/line editor: draw new ones (→ a matching alert rule is created), and
   // see / delete the existing zones on this camera right on the feed.
   import { zoneEditor, activeCam, flashBanner } from '../../lib/stores'
@@ -26,13 +27,13 @@
   }
   function finish() {
     if ((kind === 'line' && pts.length < 2) || (kind === 'area' && pts.length < 3)) return
-    const zname = name.trim() || (kind === 'line' ? 'CROSSING LINE' : 'RESTRICTED AREA')
+    const zname = name.trim() || (kind === 'line' ? tr('CROSSING LINE') : tr('RESTRICTED AREA'))
     const z = addZone({ name: zname, kind, cam: $activeCam ?? '', points: pts })
     addRule({ name: zname, event: kind === 'line' ? 'line' : 'restricted', zoneId: z.id, threshold: 0, severity: 'warning' })
-    sfx('sonar'); flashBanner('ZONE + ALERT CREATED', false, 1400)
+    sfx('sonar'); flashBanner(tr('ZONE + ALERT CREATED'), false, 1400)
     pts = []; name = '' // keep the editor open to add / manage more
   }
-  function removeZone(e: MouseEvent, id: string) { e.stopPropagation(); sfx('click'); delZone(id); flashBanner('ZONE REMOVED', false, 1000) }
+  function removeZone(e: MouseEvent, id: string) { e.stopPropagation(); sfx('click'); delZone(id); flashBanner(tr('ZONE REMOVED'), false, 1000) }
   function close() { sfx('click'); zoneEditor.set(false) }
 </script>
 
@@ -69,15 +70,15 @@
   {/each}
 
   <div class="bar panel caps">
-    <span class="lead hot">/// {kind === 'line' ? 'CROSSING LINE' : 'RESTRICTED AREA'}</span>
+    <span class="lead hot">/// {kind === 'line' ? tr('CROSSING LINE') : tr('RESTRICTED AREA')}</span>
     <div class="seg">
-      <button class:on={kind === 'line'} onclick={() => { kind = 'line'; pts = [] }}>LINE</button>
-      <button class:on={kind === 'area'} onclick={() => { kind = 'area'; pts = [] }}>AREA</button>
+      <button class:on={kind === 'line'} onclick={() => { kind = 'line'; pts = [] }}>{tr('LINE')}</button>
+      <button class:on={kind === 'area'} onclick={() => { kind = 'area'; pts = [] }}>{tr('AREA')}</button>
     </div>
-    <input bind:value={name} placeholder="ZONE NAME" spellcheck="false" />
-    <span class="tip">{kind === 'line' ? 'CLICK 2 POINTS' : 'CLICK POINTS · DBL-CLICK FINISH'} · {mine.length} ON CAM · ✕ TO DELETE</span>
-    <button class="go" onclick={finish}>ADD</button>
-    <button class="go" onclick={close}>DONE (ESC)</button>
+    <input bind:value={name} placeholder={tr('ZONE NAME')} spellcheck="false" />
+    <span class="tip">{tr('{n} · {mine} ON CAM · ✕ TO DELETE', { n: kind === 'line' ? tr('CLICK 2 POINTS') : tr('CLICK POINTS · DBL-CLICK FINISH'), mine: mine.length })}</span>
+    <button class="go" onclick={finish}>{tr('ADD')}</button>
+    <button class="go" onclick={close}>{tr('DONE (ESC)')}</button>
   </div>
 </div>
 

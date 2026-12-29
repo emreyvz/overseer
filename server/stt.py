@@ -108,7 +108,7 @@ class STT:
 
     def transcribe(self, audio: bytes, lang: str | None = None) -> str | None:
         """Transcribe recorded audio. The client sends 16 kHz mono WAV (decoded here without
-        ffmpeg); a webm/opus fallback is decoded by faster-whisper. lang 'en'/'tr' or auto.
+        ffmpeg); a webm/opus fallback is decoded by faster-whisper. lang is a two-letter code or auto.
         Returns the text, or None when unavailable / nothing was said."""
         if not audio or not self._ensure():
             return None
@@ -123,7 +123,7 @@ class STT:
                 src = tmp
 
             def _run(vad: bool) -> str:
-                # No cross-segment context, no timestamps; language honoured ('tr' for Turkish).
+                # No cross-segment context, no timestamps; language honoured when given.
                 opts = dict(language=(lang or None), vad_filter=vad, beam_size=self._beam,
                             condition_on_previous_text=False, without_timestamps=True)
                 segments, _info = self._model.transcribe(src, **opts)

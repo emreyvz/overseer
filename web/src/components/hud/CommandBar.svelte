@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   import { commandOpen, mode, stage, pickerView, zoneEditor, alertRules, objectRegister, storageScreen, watchlistOpen, operatorOpen, suggestionsOpen, shuttingDown, flashBanner, triggerGlitch, type Mode } from '../../lib/stores'
   import { sfx, keyTick } from '../../lib/audio'
   import { sendCommand } from '../../lib/ws'
@@ -16,20 +17,20 @@
 
   interface Sug { v: string; d: string }
   const BASE: Sug[] = [
-    { v: 'sources', d: 'SOURCE PICKER' },
-    { v: 'map', d: 'CAMERA MAP' },
-    { v: 'cases', d: 'INVESTIGATION CASES' },
-    { v: 'forensic', d: 'FORENSIC SEARCH' },
-    { v: 'watchlist', d: 'WATCHLIST · TARGETS' },
-    { v: 'roster', d: 'ROSTER · PEOPLE & VEHICLES' },
-    { v: 'operator', d: 'AI OPERATOR · VOICE / COMMAND' },
-    { v: 'suggestions', d: 'SMART SUGGESTIONS · RECOMMENDATIONS' },
-    { v: 'archive', d: 'ARCHIVE' },
-    { v: 'zones', d: 'DRAW ZONE / LINE' },
-    { v: 'object', d: 'TRACK UNKNOWN OBJECT' },
-    { v: 'alerts', d: 'ALERT RULES' },
-    { v: 'storage', d: 'STORAGE / RECORDINGS' },
-    { v: 'shutdown', d: 'SHUT DOWN SYSTEM' },
+    { v: 'sources', d: tr('SOURCE PICKER') },
+    { v: 'map', d: tr('CAMERA MAP') },
+    { v: 'cases', d: tr('INVESTIGATION CASES') },
+    { v: 'forensic', d: tr('FORENSIC SEARCH') },
+    { v: 'watchlist', d: tr('WATCHLIST · TARGETS') },
+    { v: 'roster', d: tr('ROSTER · PEOPLE & VEHICLES') },
+    { v: 'operator', d: tr('AI OPERATOR · VOICE / COMMAND') },
+    { v: 'suggestions', d: tr('SMART SUGGESTIONS · RECOMMENDATIONS') },
+    { v: 'archive', d: tr('ARCHIVE') },
+    { v: 'zones', d: tr('DRAW ZONE / LINE') },
+    { v: 'object', d: tr('TRACK UNKNOWN OBJECT') },
+    { v: 'alerts', d: tr('ALERT RULES') },
+    { v: 'storage', d: tr('STORAGE / RECORDINGS') },
+    { v: 'shutdown', d: tr('SHUT DOWN SYSTEM') },
   ]
 
   let suggestions = $derived.by<Sug[]>(() => {
@@ -76,7 +77,7 @@
 </script>
 
 {#if $commandOpen}
-  <button class="scrim" aria-label="close" onpointerdown={close}></button>
+  <button class="scrim" aria-label={tr('close')} onpointerdown={close}></button>
   <div class="wrap">
     {#if suggestions.length}
       <ul class="sugs caps">
@@ -92,8 +93,8 @@
     <div class="bar">
       <span class="lead caps">{LEX.cmd}</span>
       <input bind:this={el} bind:value class="type" onkeydown={onKey}
-        placeholder="ENTER TARGET_ · ↑↓ NAV · TAB COMPLETE" spellcheck="false" autocomplete="off" />
-      <span class="hint caps">ENTER · RUN</span>
+        placeholder={tr('ENTER TARGET_ · ↑↓ NAV · TAB COMPLETE')} spellcheck="false" autocomplete="off" />
+      <span class="hint caps">{tr('ENTER · RUN')}</span>
     </div>
   </div>
 {/if}

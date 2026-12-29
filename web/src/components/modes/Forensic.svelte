@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Attribute-based forensic search (item 11). Select params → cinematic scan across
   // all feeds → match found → that camera expands to POV with the target card.
   import { onDestroy, onMount } from 'svelte'
@@ -17,9 +18,9 @@
   // Simple, guided search: pick WHAT you're looking for, then just colour (+ height
   // for people). Icons carry the primary choice so it isn't a wall of chips.
   const KINDS = [
-    { k: 'person', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>', label: 'PERSON' },
-    { k: 'vehicle', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l1.6-4A2.2 2.2 0 0 1 7.7 7.6h8.6A2.2 2.2 0 0 1 18.4 9L20 13"/><path d="M2.8 13.5A1 1 0 0 1 3.8 13h16.4a1 1 0 0 1 1 .5V17a.8.8 0 0 1-.8.8h-1.9"/><path d="M6.5 17.8H3.6a.8.8 0 0 1-.8-.8v-3.5"/><circle cx="7.3" cy="17.5" r="1.7"/><circle cx="16.7" cy="17.5" r="1.7"/></svg>', label: 'VEHICLE' },
-    { k: 'animal', icon: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><ellipse cx="7.5" cy="9.6" rx="1.5" ry="2.1"/><ellipse cx="12" cy="8" rx="1.6" ry="2.3"/><ellipse cx="16.5" cy="9.6" rx="1.5" ry="2.1"/><path d="M12 12.4c-2.7 0-4.8 1.9-4.8 3.9 0 1.5 1.3 2.2 2.7 1.7 .8-.3 1.4-.5 2.1-.5s1.3.2 2.1.5c1.4.5 2.7-.2 2.7-1.7 0-2-2.1-3.9-4.8-3.9z"/></svg>', label: 'ANIMAL' },
+    { k: 'person', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.4"/><path d="M5.5 20a6.5 6.5 0 0 1 13 0"/></svg>', label: tr('PERSON') },
+    { k: 'vehicle', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l1.6-4A2.2 2.2 0 0 1 7.7 7.6h8.6A2.2 2.2 0 0 1 18.4 9L20 13"/><path d="M2.8 13.5A1 1 0 0 1 3.8 13h16.4a1 1 0 0 1 1 .5V17a.8.8 0 0 1-.8.8h-1.9"/><path d="M6.5 17.8H3.6a.8.8 0 0 1-.8-.8v-3.5"/><circle cx="7.3" cy="17.5" r="1.7"/><circle cx="16.7" cy="17.5" r="1.7"/></svg>', label: tr('VEHICLE') },
+    { k: 'animal', icon: '<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><ellipse cx="7.5" cy="9.6" rx="1.5" ry="2.1"/><ellipse cx="12" cy="8" rx="1.6" ry="2.3"/><ellipse cx="16.5" cy="9.6" rx="1.5" ry="2.1"/><path d="M12 12.4c-2.7 0-4.8 1.9-4.8 3.9 0 1.5 1.3 2.2 2.7 1.7 .8-.3 1.4-.5 2.1-.5s1.3.2 2.1.5c1.4.5 2.7-.2 2.7-1.7 0-2-2.1-3.9-4.8-3.9z"/></svg>', label: tr('ANIMAL') },
   ]
   const COLORS = ['BLACK', 'WHITE', 'GRAY', 'RED', 'BLUE', 'GREEN', 'YELLOW', 'BROWN']
   const HEIGHTS = ['SHORT', 'MEDIUM', 'TALL']
@@ -40,13 +41,13 @@
   // camera and drop the green located-match brackets so the operator sees it at once.
   async function searchByPlate() {
     const p = plateQ.trim()
-    if (!p) { sfx('error'); flashBanner('ENTER A PLATE', true, 1400); return }
-    if (SIM) { flashBanner('PLATE SEARCH NEEDS LIVE CAMERAS', true, 1600); return }
+    if (!p) { sfx('error'); flashBanner(tr('ENTER A PLATE'), true, 1400); return }
+    if (SIM) { flashBanner(tr('PLATE SEARCH NEEDS LIVE CAMERAS'), true, 1600); return }
     sfx('sonar'); phase = 'scan'; matchId = null
     try {
       const res = await api.plateMatch(p)
       const best = res.matches?.[0]
-      if (!best) { phase = 'idle'; sfx('error'); flashBanner('PLATE NOT FOUND IN ANY LIVE FEED', true, 1800); return }
+      if (!best) { phase = 'idle'; sfx('error'); flashBanner(tr('PLATE NOT FOUND IN ANY LIVE FEED'), true, 1800); return }
       matchId = best.camId; phase = 'match'; sfx('ping', { critical: true, volume: 0.5 })
       activeCam.set(best.camId)
       const cam = $cameras.find((c) => c.id === best.camId)
@@ -57,9 +58,9 @@
           severity: 'info', klass: 'TARGET', caseAlias: `PLATE ${best.plate}`, plate: best.plate })
         matchHighlight.set({ camId: best.camId, bbox: best.bbox, ts: Date.now() })
         phase = 'idle'; mode.set('pov')
-        flashBanner(`PLATE ${best.plate} · ${best.cam}`, false, 1700)
+        flashBanner(tr('PLATE {plate} · {cam}', { plate: best.plate, cam: best.cam }), false, 1700)
       }, 900))
-    } catch { phase = 'idle'; flashBanner('PLATE SEARCH FAILED', true, 1400) }
+    } catch { phase = 'idle'; flashBanner(tr('PLATE SEARCH FAILED'), true, 1400) }
   }
 
   const sel = (cur: string, v: string) => { sfx('click', { volume: 0.25 }); return cur === v ? '' : v }
@@ -67,7 +68,7 @@
 
   async function search() {
     const q0 = query()
-    if (!q0) { sfx('error'); flashBanner('SELECT WHAT TO SEARCH FOR', true, 1400); return }
+    if (!q0) { sfx('error'); flashBanner(tr('SELECT WHAT TO SEARCH FOR'), true, 1400); return }
     sfx('sonar'); phase = 'scan'; matchId = null
     const now = Date.now() / 1000
     const spans: Record<string, number> = { '1h': 3600, '24h': 86400, '7d': 604800 }
@@ -82,7 +83,7 @@
       hits = (res?.hits as any) ?? []
     } catch { await minWait }
     // Honest result: only reveal a match when the query actually returned one.
-    if (hits.length === 0) { phase = 'idle'; sfx('error'); flashBanner('NO MATCH FOUND', true, 1700); return }
+    if (hits.length === 0) { phase = 'idle'; sfx('error'); flashBanner(tr('NO MATCH FOUND'), true, 1700); return }
     const src = (hits[0] as any).source || camFilter
     matchId = ($cameras.find((c) => c.id === src)?.id) ?? (camFilter || ($cameras.find((c) => c.health === 'online')?.id ?? $cameras[0]?.id ?? null))
     phase = 'match'; sfx('ping', { critical: true, volume: 0.5 })   // found cue (bypass the 2-sound cap)
@@ -98,7 +99,7 @@
     }
     const det: Detection = {
       id: `TK_${Math.floor(Math.random() * 900 + 100)}.MATCH`, cls: (kind || 'person') as any, bbox: [0.44, 0.3, 0.12, 0.34],
-      conf: 0.91, severity: 'info', klass: 'TARGET', caseAlias: 'MATCH',
+      conf: 0.91, severity: 'info', klass: 'TARGET', caseAlias: tr('MATCH'),
       attrs: { upper_color: color.toLowerCase() || 'navy', height: (height.toLowerCase() as any) || 'medium' },
     }
     selectedDetection.set(det)
@@ -125,19 +126,19 @@
         if (!SIM && cam) sendCommand(`connect:${cam.name}`)
         timers.push(setTimeout(() => {
           triggerGlitch(200)
-          selectedDetection.set({ id: 'IMG.MATCH', cls: (kind || 'person') as any, bbox: best.bbox, conf: best.score, severity: 'info', klass: 'TARGET', caseAlias: 'IMAGE MATCH' })
+          selectedDetection.set({ id: 'IMG.MATCH', cls: (kind || 'person') as any, bbox: best.bbox, conf: best.score, severity: 'info', klass: 'TARGET', caseAlias: tr('IMAGE MATCH') })
           matchHighlight.set({ camId: best.camId, bbox: best.bbox, ts: Date.now() })
           phase = 'idle'; mode.set('pov')
           flashBanner(matchBanner(best.cam, best.score, best.ambiguous), false, 1700)
         }, 900))
-      } else { phase = 'idle'; flashBanner('IMAGE NOT FOUND IN ANY LIVE FEED', true, 1800) }
-    } catch { phase = 'idle'; flashBanner('IMAGE SEARCH FAILED', true, 1400) }
+      } else { phase = 'idle'; flashBanner(tr('IMAGE NOT FOUND IN ANY LIVE FEED'), true, 1800) }
+    } catch { phase = 'idle'; flashBanner(tr('IMAGE SEARCH FAILED'), true, 1400) }
   }
 
   // Search for an existing enrolled target across all cameras by its image.
   let scanning = $state('')
   async function locateEntity(e: (typeof $watchlist)[number]) {
-    if (!e.image || SIM) { sfx('error'); flashBanner('NO IMAGE FOR THIS TARGET', true, 1400); return }
+    if (!e.image || SIM) { sfx('error'); flashBanner(tr('NO IMAGE FOR THIS TARGET'), true, 1400); return }
     scanning = e.id; sfx('sonar'); phase = 'scan'; matchId = null
     try {
       const res = await api.visualMatch(e.image, e.kind, matchMinScore(e.kind))
@@ -155,8 +156,8 @@
           phase = 'idle'; mode.set('pov')
           flashBanner(matchBanner(best.cam, best.score, best.ambiguous), false, 1600)
         }, 900)
-      } else { phase = 'idle'; flashBanner('NOT FOUND IN ANY LIVE FEED', true, 1600) }
-    } catch { phase = 'idle'; flashBanner('MATCH FAILED', true, 1400) }
+      } else { phase = 'idle'; flashBanner(tr('NOT FOUND IN ANY LIVE FEED'), true, 1600) }
+    } catch { phase = 'idle'; flashBanner(tr('MATCH FAILED'), true, 1400) }
     scanning = ''
   }
 
@@ -168,10 +169,10 @@
 </script>
 
 <section class="forensic">
-  <div class="hdr caps"><span class="hot">///</span> FORENSIC SEARCH <span class="hint">ESC · POV</span></div>
+  <div class="hdr caps"><span class="hot">///</span> {tr('FORENSIC SEARCH')} <span class="hint">{tr('ESC · POV')}</span></div>
 
   <!-- 1 · what are you looking for -->
-  <div class="ask caps">WHAT ARE YOU LOOKING FOR?</div>
+  <div class="ask caps">{tr('WHAT ARE YOU LOOKING FOR?')}</div>
   <div class="kinds">
     {#each KINDS as o}
       <button class="kind" class:on={kind === o.k} onclick={() => (kind = sel(kind, o.k) as any)}>
@@ -182,21 +183,21 @@
 
   <!-- 2 · colour (always) + height (people) -->
   <div class="grp">
-    <div class="gl caps">COLOUR</div>
+    <div class="gl caps">{tr('COLOUR')}</div>
     <div class="chips">
       {#each COLORS as c}<button class="chip caps sw-{c.toLowerCase()}" class:on={color === c} onclick={() => (color = sel(color, c))}><span class="dotc"></span>{c}</button>{/each}
     </div>
   </div>
   {#if kind === 'person' || kind === ''}
     <div class="grp">
-      <div class="gl caps">HEIGHT</div>
+      <div class="gl caps">{tr('HEIGHT')}</div>
       <div class="chips">{#each HEIGHTS as hh}<button class="chip caps" class:on={height === hh} onclick={() => (height = sel(height, hh))}>{hh}</button>{/each}</div>
     </div>
   {/if}
 
   {#if $watchlist.length}
     <div class="grp">
-      <div class="gl caps">◈ OR FIND A SAVED TARGET · VISUAL MATCH</div>
+      <div class="gl caps">{tr('◈ OR FIND A SAVED TARGET · VISUAL MATCH')}</div>
       <div class="wlrow">
         {#each $watchlist.slice(0, 14) as e (e.id)}
           <button class="wlcard" class:on={scanning === e.id} onclick={() => locateEntity(e)} title={e.name}>
@@ -210,28 +211,28 @@
 
   <!-- 3 · free text + optional camera/time -->
   <div class="bar">
-    <span class="lead caps hot">OR TYPE_</span>
-    <input bind:value={q} class="type" placeholder="E.G. RED JACKET"
+    <span class="lead caps hot">{tr('OR TYPE_')}</span>
+    <input bind:value={q} class="type" placeholder={tr('E.G. RED JACKET')}
       onkeydown={(e) => e.key === 'Enter' && search()} spellcheck="false" />
-    <label class="go caps img">⬆ IMAGE<input type="file" accept="image/*" onchange={searchByImage} hidden /></label>
-    <button class="go caps" onclick={search}>◎ SEARCH</button>
-    <input bind:value={plateQ} class="type plateq" placeholder="PLATE #"
+    <label class="go caps img">{tr('⬆ IMAGE')}<input type="file" accept="image/*" onchange={searchByImage} hidden /></label>
+    <button class="go caps" onclick={search}>{tr('◎ SEARCH')}</button>
+    <input bind:value={plateQ} class="type plateq" placeholder={tr('PLATE #')}
       onkeydown={(e) => e.key === 'Enter' && searchByPlate()} spellcheck="false" />
-    <button class="go caps" onclick={searchByPlate}>▤ PLATE</button>
+    <button class="go caps" onclick={searchByPlate}>{tr('▤ PLATE')}</button>
   </div>
 
-  <button class="morebtn caps" onclick={() => (more = !more)}>{more ? '▾' : '▸'} CAMERA / TIME FILTERS</button>
+  <button class="morebtn caps" onclick={() => (more = !more)}>{tr('{n} CAMERA / TIME FILTERS', { n: more ? '▾' : '▸' })}</button>
   {#if more}
     <div class="filters">
       <div class="grp">
-        <div class="gl caps">CAMERA</div>
+        <div class="gl caps">{tr('CAMERA')}</div>
         <div class="chips">
-          <button class="chip caps" class:on={camFilter === ''} onclick={() => (camFilter = '')}>ALL</button>
+          <button class="chip caps" class:on={camFilter === ''} onclick={() => (camFilter = '')}>{tr('ALL')}</button>
           {#each $cameras as c}<button class="chip caps" class:on={camFilter === c.id} onclick={() => (camFilter = c.id)}>{c.name}</button>{/each}
         </div>
       </div>
       <div class="grp">
-        <div class="gl caps">TIME</div>
+        <div class="gl caps">{tr('TIME')}</div>
         <div class="chips">
           {#each [['', 'ANY'], ['1h', 'LAST HOUR'], ['24h', 'LAST DAY'], ['7d', 'LAST WEEK']] as [v, l]}
             <button class="chip caps" class:on={timeFilter === v} onclick={() => (timeFilter = v as any)}>{l}</button>
@@ -244,13 +245,13 @@
 
 {#if phase !== 'idle'}
   <div class="scan">
-    <div class="stitle caps">{phase === 'match' ? 'MATCH LOCATED_' : `SCANNING ${$cameras.length} FEEDS_`}</div>
+    <div class="stitle caps">{phase === 'match' ? tr('MATCH LOCATED_') : tr('SCANNING {cameras} FEEDS_', { cameras: $cameras.length })}</div>
     <div class="feeds">
       {#each $cameras as c (c.id)}
         <div class="fcell" class:match={phase === 'match' && matchId === c.id} class:dim={phase === 'match' && matchId !== c.id}>
-          <div class="fthumb">{#if c.health === 'online'}<LiveThumb id={c.id} fps={3} />{:else}<div class="fno caps">NO SIGNAL</div>{/if}</div>
+          <div class="fthumb">{#if c.health === 'online'}<LiveThumb id={c.id} fps={3} />{:else}<div class="fno caps">{tr('NO SIGNAL')}</div>{/if}</div>
           <div class="fname caps">{c.name}</div>
-          {#if phase === 'match' && matchId === c.id}<div class="fbadge caps">▼ TARGET</div>{/if}
+          {#if phase === 'match' && matchId === c.id}<div class="fbadge caps">{tr('▼ TARGET')}</div>{/if}
         </div>
       {/each}
     </div>

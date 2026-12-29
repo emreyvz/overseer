@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // DREAMSTATE — the surprise veil.
   //
   // Calm draws NOTHING. Not a dimmed heatmap, not a grid: an empty frame. That restraint is the
@@ -87,10 +88,10 @@
         <polygon class="blob" points={live.blob.map((p) => `${p[0] * 100},${p[1] * 100}`).join(' ')} />
       </svg>
       <button class="tag" style={`left:${live.blob[0][0] * 100}%; top:${live.blob[0][1] * 100}%`}
-        onclick={() => dreamConsole.set(live.id)} title="Open this divergence">
+        onclick={() => dreamConsole.set(live.id)} title={tr('Open this divergence')}>
         <span class="sig display">Δ {live.peak_sigma.toFixed(1)}σ</span>
         <span class="sub caps">
-          UNEXPECTED · {live.triage === 'subject' ? 'SUBJECT BEHAVIOUR' : 'SCENE CHANGE'}
+          {tr('UNEXPECTED · {n}', { n: live.triage === 'subject' ? tr('SUBJECT BEHAVIOUR') : tr('SCENE CHANGE') })}
         </span>
       </button>
     {/if}

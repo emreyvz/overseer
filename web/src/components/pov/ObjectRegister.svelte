@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Register an unknown object for visual tracking: draw a box, name it, register.
   import { objectRegister, flashBanner } from '../../lib/stores'
   import { sfx } from '../../lib/audio'
@@ -34,7 +35,7 @@
     if (!rect || rect.w < 0.01 || rect.h < 0.01) { sfx('error'); return }
     sfx('sonar')
     sendCommand(`ooi:${name.trim() || 'OBJECT'}|${rect.x.toFixed(4)},${rect.y.toFixed(4)},${rect.w.toFixed(4)},${rect.h.toFixed(4)}`)
-    flashBanner('OBJECT REGISTERED · TRACKING', false, 1600)
+    flashBanner(tr('OBJECT REGISTERED · TRACKING'), false, 1600)
     objectRegister.set(false)
   }
   function cancel() { sfx('click'); objectRegister.set(false) }
@@ -50,11 +51,11 @@
   </button>
 
   <div class="bar panel caps">
-    <span class="lead hot">/// REGISTER OBJECT</span>
-    <input bind:value={name} placeholder="OBJECT NAME (e.g. RED BACKPACK)" spellcheck="false" />
-    <span class="tip">{p1 && !p2 ? 'CLICK 2ND CORNER' : 'CLICK TWO CORNERS'}</span>
-    <button class="go" onclick={register}>REGISTER ▸</button>
-    <button class="go" onclick={cancel}>CANCEL (ESC)</button>
+    <span class="lead hot">{tr('/// REGISTER OBJECT')}</span>
+    <input bind:value={name} placeholder={tr('OBJECT NAME (e.g. RED BACKPACK)')} spellcheck="false" />
+    <span class="tip">{p1 && !p2 ? tr('CLICK 2ND CORNER') : tr('CLICK TWO CORNERS')}</span>
+    <button class="go" onclick={register}>{tr('REGISTER ▸')}</button>
+    <button class="go" onclick={cancel}>{tr('CANCEL (ESC)')}</button>
   </div>
 </div>
 

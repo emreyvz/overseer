@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
+  import { trServer } from '../../lib/serverText'
   // Stationary editor for the selected tracklet (opens via the tracking panel's FILE).
   import { selectedDetection, dossierOpen, flashBanner } from '../../lib/stores'
   import { sfx } from '../../lib/audio'
@@ -24,7 +26,7 @@
     if (!d) return
     sfx('sonar')
     annotate(d.id, { alias, owner, species, notes, threat, upper_color: upper, height })
-    flashBanner('ANNOTATION SAVED', false, 1000)
+    flashBanner(tr('ANNOTATION SAVED'), false, 1000)
     dossierOpen.set(false)
   }
 </script>
@@ -32,29 +34,29 @@
 {#if d && $dossierOpen}
   <aside class="dossier panel">
     <header class="tab caps" class:alarm={d.severity !== 'info' || threat === 'high'}>
-      <span>/// {alias || d.klass} · FILE</span>
-      <button class="x" onclick={close} aria-label="close">×</button>
+      <span>{tr('/// {alias} · FILE', { alias: alias || d.klass })}</span>
+      <button class="x" onclick={close} aria-label={tr('close')}>×</button>
     </header>
 
     <div class="rows caps">
-      <div class="r"><span class="k">TRACKLET ID</span><span class="chip chip--invert">{d.id}</span></div>
-      <div class="r"><span class="k">CLASS</span><span class="v">{d.klass} · {trUpper(d.cls)}</span></div>
-      <div class="r"><span class="k">CONFIDENCE</span><span class="v">{Math.round(d.conf * 100)}%</span></div>
+      <div class="r"><span class="k">{tr('TRACKLET ID')}</span><span class="chip chip--invert">{d.id}</span></div>
+      <div class="r"><span class="k">{tr('CLASS')}</span><span class="v">{trServer(d.klass)} · {trUpper(d.cls)}</span></div>
+      <div class="r"><span class="k">{tr('CONFIDENCE')}</span><span class="v">{Math.round(d.conf * 100)}%</span></div>
     </div>
 
     <div class="edit caps">
-      <label>ALIAS<input bind:value={alias} spellcheck="false" /></label>
-      <label>OWNER<input bind:value={owner} placeholder="LINK TO PERSON/CASE" spellcheck="false" /></label>
-      {#if d.cls === 'animal'}<label>SPECIES<input bind:value={species} placeholder="DOG / CAT …" spellcheck="false" /></label>{/if}
+      <label>{tr('ALIAS')}<input bind:value={alias} spellcheck="false" /></label>
+      <label>{tr('OWNER')}<input bind:value={owner} placeholder={tr('LINK TO PERSON/CASE')} spellcheck="false" /></label>
+      {#if d.cls === 'animal'}<label>{tr('SPECIES')}<input bind:value={species} placeholder={tr('DOG / CAT …')} spellcheck="false" /></label>{/if}
       <div class="two">
-        <label>UPPER<input bind:value={upper} spellcheck="false" /></label>
-        <label>HEIGHT<input bind:value={height} spellcheck="false" /></label>
+        <label>{tr('UPPER')}<input bind:value={upper} spellcheck="false" /></label>
+        <label>{tr('HEIGHT')}<input bind:value={height} spellcheck="false" /></label>
       </div>
-      <label>THREAT
-        <select bind:value={threat}><option value="low">LOW</option><option value="medium">MEDIUM</option><option value="high">HIGH</option></select>
+      <label>{tr('THREAT')}
+        <select bind:value={threat}><option value="low">{tr('LOW')}</option><option value="medium">{tr('MEDIUM')}</option><option value="high">{tr('HIGH')}</option></select>
       </label>
-      <label>NOTES<textarea bind:value={notes} rows="2" spellcheck="false"></textarea></label>
-      <button class="save caps" onclick={save}>SAVE ANNOTATION</button>
+      <label>{tr('NOTES')}<textarea bind:value={notes} rows="2" spellcheck="false"></textarea></label>
+      <button class="save caps" onclick={save}>{tr('SAVE ANNOTATION')}</button>
     </div>
   </aside>
 {/if}

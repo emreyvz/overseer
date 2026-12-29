@@ -3,6 +3,7 @@
 // Keeps the learned movement field for the active camera warm while the overlay is on. The field
 // changes on the scale of days, so this refreshes slowly; the per-subject conformity arrives on
 // the detection stream and needs nothing from here.
+import { tr } from './i18n'
 import { get } from 'svelte/store'
 import { activeCam, grainStatus, grainTracks, modules } from './stores'
 import { api } from './api'
@@ -119,7 +120,7 @@ export function cellStat(st: GrainStatus, cell: number): GrainCellStat | null {
 }
 
 export const FACTOR_LABEL: Record<string, string> = {
-  path: 'PATH', speed: 'SPEED', heading: 'HEADING', dwell: 'DWELL', order: 'ORDER',
+  path: tr('PATH'), speed: tr('SPEED'), heading: tr('HEADING'), dwell: tr('DWELL'), order: tr('ORDER'),
 }
 
 // ── SIM fixtures ────────────────────────────────────────────────────────────────────────────
@@ -166,7 +167,7 @@ function simTracks(): GrainTrackRow[] {
       id: 901, det_id: 'TK_009.44', start_ts: now - 240000, end_ts: now - 198000,
       percentile: 0.3, state: 'unusual',
       factors: { path: 1.2, speed: 46, heading: 8.1, dwell: 0.4 },
-      why: 'Stood still far longer than anyone normally does here, and took a route this place almost never sees.',
+      why: tr('Stood still far longer than anyone normally does here, and took a route this place almost never sees.'),
       placed: true, path: line(24, (u) => [0.18 + u * 0.34, 0.68 - u * 0.06]),
     },
     {

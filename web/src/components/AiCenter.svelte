@@ -3,6 +3,8 @@
 </script>
 
 <script lang="ts">
+  import { tr, locale } from '../lib/i18n'
+  import { trServer } from '../lib/serverText'
   // AI CENTER: three questions, one screen. What do I want to know (ask the record), what happened
   // on this shift (the briefing), and what has the AI been doing by itself (activity and budget).
   // Every number here is counted by the server; only the sentences are written by the model.
@@ -22,7 +24,7 @@
   let { onclose }: { onclose: () => void } = $props()
 
   // ---- ask ----------------------------------------------------------------------------------
-  const EXAMPLES = ['What happened at night?', 'Which camera had the most alerts?', 'Did a red vehicle come by today?']
+  const EXAMPLES = [tr('What happened at night?'), tr('Which camera had the most alerts?'), tr('Did a red vehicle come by today?')]
   let question = $state('')
   let asked = $state('')
   let asking = $state(false)
@@ -32,7 +34,7 @@
 
   const refs = $derived<(EventRef | SubjectRef)[]>([...(answer?.events ?? []), ...(answer?.subjects ?? [])])
   const refKey = (r: EventRef | SubjectRef) => `${r.kind}:${r.id}`
-  const cutNote = $derived(Object.entries(answer?.cut ?? {}).map(([k, v]) => `${v.sent} OF ${v.matched} ${k}`).join(' · '))
+  const cutNote = $derived(Object.entries(answer?.cut ?? {}).map(([k, v]) => tr('{sent} OF {matched} {k}', { sent: v.sent, matched: v.matched, k: trServer(k) })).join(' · '))
 
   async function ask(q = question) {
     q = q.trim()
@@ -64,7 +66,7 @@
   const fig = $derived(brief?.figures)
   const TILES = [['events', 'EVENTS'], ['alerts', 'ALERTS'], ['critical', 'CRITICAL'], ['divergences', 'SCENE CHANGES'], ['unusual', 'ODD JOURNEYS']] as const
   const delta = (f: Figure) =>
-    f.change !== null ? `${f.change > 0 ? '+' : ''}${f.change}%` : f.before === null ? '' : `${f.before} THEN`
+    f.change !== null ? `${f.change > 0 ? '+' : ''}${f.change}%` : f.before === null ? '' : tr('{before} THEN', { before: f.before })
   const peak = $derived({
     events: Math.max(1, ...(fig?.bars ?? []).map((b) => b.events)),
     alerts: Math.max(1, ...(fig?.bars ?? []).map((b) => b.alerts)),
@@ -87,17 +89,17 @@
   const loadBrain = async () => { const b = await analyst.brain(); if (!b.error) brain = b }
 
   interface Row { ts: number; kind: string; label: string; cam: string; text: string; tone: string; caseId?: number }
-  const LABEL: Record<string, string> = { insight: 'EXPLAINED', incident: 'INCIDENT', patrol: 'PATROL', alert_verdict: 'CHECKED' }
+  const LABEL: Record<string, string> = { insight: tr('EXPLAINED'), incident: tr('INCIDENT'), patrol: tr('PATROL'), alert_verdict: tr('CHECKED') }
   const str = (v: unknown) => (typeof v === 'string' ? v : '')
   const activity = $derived.by<Row[]>(() => {
     // actions come from the server's own log, so they survive a reload; the rest is live
     const acts = (brain?.actions ?? []).map((a): Row => (
-      { ts: a.ts, kind: 'action', label: 'ACTED', cam: '', text: a.text, tone: 'act', caseId: a.caseId }))
+      { ts: a.ts, kind: 'action', label: tr('ACTED'), cam: '', text: a.text, tone: 'act', caseId: a.caseId }))
     const live = $aiFeed.filter((m) => m.kind in LABEL).map((m): Row => {
       const v = m.kind === 'alert_verdict' ? str(m.verdict) : ''
       const sev = str(m.severity)
       return {
-        ts: m.ts, kind: m.kind, label: v ? `${LABEL[m.kind]} · ${v === 'false' ? 'LIKELY FALSE' : v}` : LABEL[m.kind],
+        ts: m.ts, kind: m.kind, label: v ? `${LABEL[m.kind]} · ${v === 'false' ? tr('LIKELY FALSE') : v}` : LABEL[m.kind],
         cam: str(m.cam) || (Array.isArray(m.cams) ? m.cams.join(', ') : ''),
         text: str(m.text) || str(m.finding) || str(m.title) || str(m.reason),
         tone: v === 'false' ? 'calm' : sev === 'critical' ? 'crit' : sev === 'warning' ? 'warn' : '',
@@ -107,14 +109,14 @@
     return [...acts, ...live].sort((a, b) => b.ts - a.ts).slice(0, 80)
   })
   const meters = $derived(brain ? [
-    { name: 'CALLS', used: brain.callsHour, max: brain.callsMax },
-    { name: 'PICTURES', used: brain.imagesHour, max: brain.imagesMax },
+    { name: tr('CALLS'), used: brain.callsHour, max: brain.callsMax },
+    { name: tr('PICTURES'), used: brain.imagesHour, max: brain.imagesMax },
   ] : [])
 
   // ---- going places -------------------------------------------------------------------------
   function goCamera(name: string) {
     const c = $cameras.find((x) => x.name === name)
-    if (!c) { flashBanner('CAMERA NOT FOUND', true, 1200); return }
+    if (!c) { flashBanner(tr('CAMERA NOT FOUND'), true, 1200); return }
     stage.set('live'); mode.set('pov'); activeCam.set(c.id)
     if (!SIM) sendCommand(`connect:${c.name}`)
     sfx('glitch'); onclose()
@@ -149,14 +151,14 @@
 {#snippet explainBlock(s: ExplainState, run: (force: boolean) => void, about: string)}
   <section class="xp" aria-live="polite">
     <div class="xh caps">
-      <span class="xe">◇ AI READING</span>
+      <span class="xe">{tr('◇ AI READING')}</span>
       {#if s.data}
         <span class="xt">{dayTime(s.data.ts)}</span>
-        <button class="xr caps" onclick={() => run(true)} disabled={s.busy}>↻ REFRESH</button>
+        <button class="xr caps" onclick={() => run(true)} disabled={s.busy}>{tr('↻ REFRESH')}</button>
       {/if}
     </div>
     {#if s.busy}
-      <p class="xw caps">READING THE EVIDENCE_</p>
+      <p class="xw caps">{tr('READING THE EVIDENCE_')}</p>
     {:else if s.data}
       {@const v = insightView(s.data)}
       {#if v.tag}<span class="xtag caps b-{s.data.benign ?? 'unsure'}">{v.tag}</span>{/if}
@@ -172,48 +174,48 @@
           {/each}
         </ul>
       {/if}
-      {#if v.check}<div class="xk caps">CHECK</div><p class="xc">{v.check}</p>{/if}
+      {#if v.check}<div class="xk caps">{tr('CHECK')}</div><p class="xc">{v.check}</p>{/if}
     {:else}
-      <button class="xgo caps" onclick={() => run(false)} disabled={s.ref === null}>◇ EXPLAIN {about}</button>
+      <button class="xgo caps" onclick={() => run(false)} disabled={s.ref === null}>{tr('◇ EXPLAIN {about}', { about })}</button>
     {/if}
     {#if s.note}<p class="xn caps">{s.note}</p>{/if}
   </section>
 {/snippet}
 
-<div class="ac" role="dialog" aria-label="AI center">
+<div class="ac" role="dialog" aria-label={tr('AI center')}>
   <header class="top caps">
-    <span class="eyebrow">◈ AI CENTER</span>
+    <span class="eyebrow">{tr('◈ AI CENTER')}</span>
     {#if $aiStatus.enabled}<span class="cnt">{$aiStatus.model}</span>{/if}
-    {#if brain?.coolingDown}<span class="warnchip">PROVIDER FAILING · BACKGROUND WORK PAUSED</span>{/if}
+    {#if brain?.coolingDown}<span class="warnchip">{tr('PROVIDER FAILING · BACKGROUND WORK PAUSED')}</span>{/if}
     <span class="spacer"></span>
-    <button class="x caps" onclick={onclose}>✕ CLOSE</button>
+    <button class="x caps" onclick={onclose}>{tr('✕ CLOSE')}</button>
   </header>
 
   {#if !$aiStatus.enabled}
     <div class="off">
       <div class="offring">◇</div>
-      <h1 class="display">NO AI PROVIDER CONNECTED</h1>
-      <p>Connect a provider to ask questions over the record, get shift briefings, and have alerts checked. Detection and alarms work the same without one.</p>
-      <button class="go caps" onclick={openSettings}>⚙ OPEN OPERATOR SETTINGS</button>
-      <span class="offhint caps">THE GEAR IN THE OPERATOR CONSOLE HOLDS THE PROVIDER AND KEY</span>
+      <h1 class="display">{tr('NO AI PROVIDER CONNECTED')}</h1>
+      <p>{tr('Connect a provider to ask questions over the record, get shift briefings, and have alerts checked. Detection and alarms work the same without one.')}</p>
+      <button class="go caps" onclick={openSettings}>{tr('⚙ OPEN OPERATOR SETTINGS')}</button>
+      <span class="offhint caps">{tr('THE GEAR IN THE OPERATOR CONSOLE HOLDS THE PROVIDER AND KEY')}</span>
     </div>
   {:else}
     <div class="body">
       <!-- ASK -->
       <aside class="col ask">
-        <div class="ck caps">ASK THE RECORD</div>
+        <div class="ck caps">{tr('ASK THE RECORD')}</div>
         {#if aiOn($aiStatus, 'semantic')}
           <form class="askbar" onsubmit={(e) => { e.preventDefault(); ask() }}>
-            <input bind:this={input} bind:value={question} placeholder="What do you want to know?"
-              maxlength="500" spellcheck="false" autocomplete="off" aria-label="Ask the record" />
-            <button class="caps" type="submit" disabled={asking || !question.trim()}>ASK</button>
+            <input bind:this={input} bind:value={question} placeholder={tr('What do you want to know?')}
+              maxlength="500" spellcheck="false" autocomplete="off" aria-label={tr('Ask the record')} />
+            <button class="caps" type="submit" disabled={asking || !question.trim()}>{tr('ASK')}</button>
           </form>
           {#if asking}
-            <p class="wait caps">SEARCHING THE RECORD_</p>
+            <p class="wait caps">{tr('SEARCHING THE RECORD_')}</p>
           {:else if answer}
             <p class="qecho">{asked}</p>
             {#if answer.empty}
-              <p class="ans">Nothing in the record matches.</p>
+              <p class="ans">{tr('Nothing in the record matches.')}</p>
             {:else if answer.answer}
               <p class="ans">{answer.answer}</p>
             {:else}
@@ -221,14 +223,14 @@
             {/if}
             {#if answer.plan}
               <p class="scope caps">
-                {dayTime(answer.plan.from)} TO {dayTime(answer.plan.to)}
+                {tr('{from} TO {to}', { from: dayTime(answer.plan.from), to: dayTime(answer.plan.to) })}
                 {#if answer.plan.cameras.length}· {answer.plan.cameras.join(', ')}{/if}
                 {#if answer.plan.event_types.length}· {answer.plan.event_types.join(', ').replaceAll('_', ' ')}{/if}
-                {#if cutNote}<br />LIST CUT: THE AI READ {cutNote}. COUNTS COVER ALL.{/if}
+                {#if cutNote}<br />{tr('LIST CUT: THE AI READ {cutNote}. COUNTS COVER ALL.', { cutNote })}{/if}
               </p>
             {/if}
             {#if refs.length}
-              <div class="ck caps">BASED ON</div>
+              <div class="ck caps">{tr('BASED ON')}</div>
               {#each refs as r (refKey(r))}
                 <button class="ref" class:on={openRef === refKey(r)} onclick={() => (openRef = openRef === refKey(r) ? null : refKey(r))}>
                   <span class="rt">{dayTime(r.kind === 'subject' ? r.last : r.ts)}</span>
@@ -240,49 +242,49 @@
                 {#if openRef === refKey(r)}
                   <div class="refbox">
                     {#if r.snapshot}<img src={snapUrl(r.snapshot)} alt="" />{/if}
-                    {#if r.kind !== 'subject' && r.label}<p>{r.label}</p>{/if}
+                    {#if r.kind !== 'subject' && r.label}<p>{trServer(r.label)}</p>{/if}
                     {#if r.kind === 'subject'}
-                      <button class="mini caps" onclick={() => goSubject(r.id)}>OPEN IN ROSTER ▸</button>
+                      <button class="mini caps" onclick={() => goSubject(r.id)}>{tr('OPEN IN ROSTER ▸')}</button>
                     {:else}
-                      <button class="mini caps" onclick={() => goCamera(r.cam)}>GO TO CAMERA ▸</button>
+                      <button class="mini caps" onclick={() => goCamera(r.cam)}>{tr('GO TO CAMERA ▸')}</button>
                     {/if}
                   </div>
                 {/if}
               {/each}
             {/if}
           {:else}
-            <p class="hintp">Ask in your own words. Events, alerts and everyone in the roster are searched.</p>
+            <p class="hintp">{tr('Ask in your own words. Events, alerts and everyone in the roster are searched.')}</p>
             {#each EXAMPLES as ex}<button class="ex" onclick={() => ask(ex)}>{ex}</button>{/each}
           {/if}
         {:else}
-          <p class="hintp">Semantic event search is switched off in the operator settings.</p>
+          <p class="hintp">{tr('Semantic event search is switched off in the operator settings.')}</p>
         {/if}
       </aside>
 
       <!-- BRIEFING -->
       <main class="col brief">
         <div class="bh caps">
-          <span class="ck">BRIEFING</span>
+          <span class="ck">{tr('BRIEFING')}</span>
           <div class="seg">
             {#each PERIODS as p}<button class:on={hours === p} onclick={() => loadBrief(p)} disabled={!briefOn}>{p}H</button>{/each}
           </div>
-          {#if brief?.ts}<span class="made">WRITTEN {hhmm(brief.ts)}</span>{/if}
+          {#if brief?.ts}<span class="made">{tr('WRITTEN {ts}', { ts: hhmm(brief.ts) })}</span>{/if}
           <span class="spacer"></span>
-          <button class="mini caps" onclick={() => loadBrief(hours, true)} disabled={writing || !briefOn}>↻ REFRESH</button>
+          <button class="mini caps" onclick={() => loadBrief(hours, true)} disabled={writing || !briefOn}>{tr('↻ REFRESH')}</button>
         </div>
 
         {#if !briefOn}
-          <p class="hintp">Shift briefings are switched off in the operator settings.</p>
+          <p class="hintp">{tr('Shift briefings are switched off in the operator settings.')}</p>
         {:else if writing && !brief}
-          <p class="wait caps">WRITING THE BRIEFING_</p>
+          <p class="wait caps">{tr('WRITING THE BRIEFING_')}</p>
         {:else if brief}
           <div class="btext" class:stale={writing}>
             {#if brief.headline}
               <h1 class="display">{brief.headline}</h1>
               <p class="sum">{brief.summary}</p>
             {:else if brief.empty}
-              <h1 class="display">NOTHING RECORDED</h1>
-              <p class="sum">No events, alerts or open cases in this period.</p>
+              <h1 class="display">{tr('NOTHING RECORDED')}</h1>
+              <p class="sum">{tr('No events, alerts or open cases in this period.')}</p>
             {/if}
             {#if failText(brief)}<p class="note caps">{failText(brief)}</p>{/if}
           </div>
@@ -291,20 +293,20 @@
             <div class="tiles">
               {#each TILES as [k, label]}
                 <div class="tile">
-                  <span class="tv">{fig[k].now.toLocaleString('en-GB')}</span>
+                  <span class="tv">{fig[k].now.toLocaleString(locale)}</span>
                   <span class="tl caps">{label}</span>
                   <span class="td caps">{delta(fig[k])}</span>
                 </div>
               {/each}
             </div>
             <p class="cmp caps">
-              {fig.yesterday === 'full' ? 'CHANGE IS AGAINST THE SAME HOURS YESTERDAY'
-                : fig.yesterday === 'partial' ? 'YESTERDAY WAS ONLY PARTLY RECORDED' : 'NO RECORD OF YESTERDAY TO COMPARE WITH'}
+              {fig.yesterday === 'full' ? tr('CHANGE IS AGAINST THE SAME HOURS YESTERDAY')
+                : fig.yesterday === 'partial' ? tr('YESTERDAY WAS ONLY PARTLY RECORDED') : tr('NO RECORD OF YESTERDAY TO COMPARE WITH')}
             </p>
 
             <!-- the shift itself, left to right; two rows because the two counts share no scale -->
             <div class="shift" role="img" onpointerleave={() => (hover = null)}
-              aria-label={`Activity: at most ${peak.events} events and ${peak.alerts} alerts per bar`}>
+              aria-label={tr('Activity: at most {events} events and {alerts} alerts per bar', { events: peak.events, alerts: peak.alerts })}>
               <div class="bars">
                 {#each fig.bars as b, i}
                   <span class="slot" class:hot={hover === i} role="presentation" onpointerenter={() => (hover = i)}>
@@ -323,9 +325,9 @@
                 <span>{hhmm(fig.from)}</span>
                 <span class="read">
                   {#if hover !== null && fig.bars[hover]}
-                    {hhmm(fig.bars[hover].t)} · {fig.bars[hover].events} EVENTS · {fig.bars[hover].alerts} ALERTS
+                    {tr('{t} · {events} EVENTS · {alerts} ALERTS', { t: hhmm(fig.bars[hover].t), events: fig.bars[hover].events, alerts: fig.bars[hover].alerts })}
                   {:else}
-                    <i class="sw e"></i>EVENTS <i class="sw a"></i>ALERTS
+                    <i class="sw e"></i>{tr('EVENTS')} <i class="sw a"></i>{tr('ALERTS')}
                   {/if}
                 </span>
                 <span>{hhmm(fig.to)}</span>
@@ -334,12 +336,12 @@
           {/if}
 
           {#if brief.notable?.length}
-            <div class="ck caps">WORTH KNOWING</div>
+            <div class="ck caps">{tr('WORTH KNOWING')}</div>
             <ul class="notable">
               {#each brief.notable as n}
                 <li class="n-{n.severity}">
                   <span class="nt">{n.text}</span>
-                  {#if n.cam}<button class="nc" onclick={() => goCamera(n.cam!)} title="Go to this camera">{n.cam}</button>{/if}
+                  {#if n.cam}<button class="nc" onclick={() => goCamera(n.cam!)} title={tr('Go to this camera')}>{n.cam}</button>{/if}
                 </li>
               {/each}
             </ul>
@@ -348,17 +350,17 @@
             <div class="two">
               {#if brief.watch_next?.length}
                 <div>
-                  <div class="ck caps">WATCH NEXT</div>
+                  <div class="ck caps">{tr('WATCH NEXT')}</div>
                   <ul class="plain">{#each brief.watch_next as w}<li>{w}</li>{/each}</ul>
                 </div>
               {/if}
-              {#if brief.quiet}<div><div class="ck caps">QUIET</div><p class="plainp">{brief.quiet}</p></div>{/if}
+              {#if brief.quiet}<div><div class="ck caps">{tr('QUIET')}</div><p class="plainp">{brief.quiet}</p></div>{/if}
             </div>
           {/if}
         {/if}
 
         {#if aiOn($aiStatus, 'insights') && $cameras.length}
-          <div class="ck caps prof">CAMERA PROFILES</div>
+          <div class="ck caps prof">{tr('CAMERA PROFILES')}</div>
           <div class="cams">
             {#each $cameras as c (c.id)}
               <button class="cam" class:on={camId === c.id} onclick={() => loadProfile(c.id)}>{c.name}</button>
@@ -367,12 +369,12 @@
           {#if camId}
             <div class="pbox">
               {#if profiling}
-                <p class="wait caps">READING THIS CAMERA_</p>
+                <p class="wait caps">{tr('READING THIS CAMERA_')}</p>
               {:else if profile?.character}
                 <p class="plainp">{profile.character}</p>
-                {#each profile.modules ?? [] as m}<p class="prow"><b class="caps">MODULE {m.key}</b>{m.why}</p>{/each}
-                {#each profile.rules ?? [] as r}<p class="prow"><b class="caps">RULE {r.event.replaceAll('_', ' ')}</b>{r.why}</p>{/each}
-                <button class="mini caps" onclick={() => loadProfile(camId!, true)}>↻ REFRESH</button>
+                {#each profile.modules ?? [] as m}<p class="prow"><b class="caps">{tr('MODULE {key}', { key: m.key })}</b>{m.why}</p>{/each}
+                {#each profile.rules ?? [] as r}<p class="prow"><b class="caps">{tr('RULE {event}', { event: r.event.replaceAll('_', ' ') })}</b>{r.why}</p>{/each}
+                <button class="mini caps" onclick={() => loadProfile(camId!, true)}>{tr('↻ REFRESH')}</button>
               {:else if profile}
                 <p class="note caps">{failText(profile)}</p>
               {/if}
@@ -383,20 +385,20 @@
 
       <!-- ACTIVITY -->
       <aside class="col act">
-        <div class="ck caps">WHAT THE AI DID BY ITSELF</div>
+        <div class="ck caps">{tr('WHAT THE AI DID BY ITSELF')}</div>
         {#if brain}
           <div class="budget">
             {#each meters as m}
               {@const share = m.max ? Math.min(1, m.used / m.max) : 1}
               <div class="meter">
                 <span class="mk caps">{m.name}</span>
-                <span class="mb" role="meter" aria-label={`${m.name} this hour`} aria-valuemin="0" aria-valuemax={m.max} aria-valuenow={m.used}>
+                <span class="mb" role="meter" aria-label={tr('{name} this hour', { name: m.name })} aria-valuemin="0" aria-valuemax={m.max} aria-valuenow={m.used}>
                   <span class="mf" class:full={share >= 0.8} style={`width:${share * 100}%`}></span>
                 </span>
                 <span class="mv">{m.used} / {m.max}</span>
               </div>
             {/each}
-            <p class="mnote caps">THIS HOUR'S BACKGROUND BUDGET · AUTHORITY: {brain.autonomy}</p>
+            <p class="mnote caps">{tr('THIS HOUR\'S BACKGROUND BUDGET · AUTHORITY: {autonomy}', { autonomy: brain.autonomy })}</p>
           </div>
         {/if}
         <div class="feed">
@@ -406,11 +408,11 @@
               <span class="am">
                 <span class="al2 caps">{r.label}{#if r.cam}<span class="acam">{r.cam}</span>{/if}</span>
                 <span class="ax">{r.text}</span>
-                {#if r.caseId}<button class="mini caps" onclick={() => goCase(r.caseId!)}>OPEN CASE ▸</button>{/if}
+                {#if r.caseId}<button class="mini caps" onclick={() => goCase(r.caseId!)}>{tr('OPEN CASE ▸')}</button>{/if}
               </span>
             </div>
           {:else}
-            <p class="hintp">Nothing yet. Checked alerts, incidents, explanations and actions appear here as they happen.</p>
+            <p class="hintp">{tr('Nothing yet. Checked alerts, incidents, explanations and actions appear here as they happen.')}</p>
           {/each}
         </div>
       </aside>

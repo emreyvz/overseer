@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from './lib/i18n'
   import { onMount } from 'svelte'
   import { get } from 'svelte/store'
   import {
@@ -14,7 +15,7 @@
   import { startFogEngine } from './lib/fog'
   import { startGrainEngine } from './lib/grain'
   import { startDreamEngine } from './lib/dreamstate'
-  import { refreshAiStatus, aiStatus } from './lib/ai'
+  import { refreshAiStatus, aiStatus, syncAiLanguage } from './lib/ai'
   import { LEX } from './lib/lexicon'
   import type { Camera } from './lib/types'
 
@@ -55,7 +56,7 @@
 
   const MODE_KEYS: Record<string, Mode> = { a: 'forensic', r: 'archive', k: 'case', b: 'bedrock' }
 
-  onMount(() => { startZoneEngine(); startAnomalyEngine(); startFogEngine(); startGrainEngine(); startDreamEngine(); if (SIM) startSim(); else { connectWs(); refreshAiStatus(); hydrateAlerts(); hydrateModules() }
+  onMount(() => { startZoneEngine(); startAnomalyEngine(); startFogEngine(); startGrainEngine(); startDreamEngine(); if (SIM) startSim(); else { connectWs(); refreshAiStatus().then(syncAiLanguage); hydrateAlerts(); hydrateModules() }
     if (SIM && location.search.includes('shot=')) {   // dev-only screenshot hook (SIM + ?shot=; inert in prod), see scripts/shot_capture.cjs
       aiStatus.set({ enabled: true, provider: 'glm', base: 'https://api.z.ai/api/coding/paas/v4', model: 'glm-4.6', vision_model: 'glm-4.6v', vision: true, features: {} } as any)
       const shot = new URLSearchParams(location.search).get('shot')
@@ -207,7 +208,7 @@
     if (k === 'd' && $activeCam) { spatialOpen.set($activeCam); sfx('click'); return }
     if (k === 'n' && $mode === 'pov') { narrateOn.update((v) => !v); sfx('click'); return }
     if (k === 'e' && $mode === 'pov') { enhanceMode.update((v) => !v); sfx('click'); return }
-    if (k === 'f' && $mode === 'pov') { if ($selectedDetection) { followOn.update((v) => !v); sfx('click') } else { flashBanner('SELECT A TARGET TO FOLLOW', true, 1400) } return }
+    if (k === 'f' && $mode === 'pov') { if ($selectedDetection) { followOn.update((v) => !v); sfx('click') } else { flashBanner(tr('SELECT A TARGET TO FOLLOW'), true, 1400) } return }
     if (k === 's' && $mode === 'pov') { toggleModule('social'); sfx('click'); return }   // S -> Social X-ray
     // ── PERCEPTION suite: bare key toggles the live overlay, SHIFT opens its screen ──────────
     if (k === 'p') { perceptionPanel.update((v) => !v); sfx('click'); return }
@@ -243,13 +244,13 @@
   {#if $enrollOpen}<EnrollModal />{/if}
   {#if $pickerView === 'map' && !acquireTarget && !returningCam}
     <nav class="selnav caps">
-      <button class="mode on" onclick={() => pickerView.set('map')}>MAP<span class="key">G</span></button>
-      <button class="mode" onclick={() => pickerView.set('grid')}>SOURCES<span class="key">C</span></button>
-      <button class="mode" onclick={() => { triggerGlitch(160); stage.set('live'); mode.set('forensic') }}>FORENSIC<span class="key">A</span></button>
-      <button class="mode" onclick={() => watchlistOpen.set(true)}>WATCHLIST<span class="key">W</span></button>
-      <button class="mode" onclick={() => operatorOpen.set(true)}>OPERATOR<span class="key">I</span></button>
-      <button class="mode" onclick={() => { triggerGlitch(160); stage.set('live'); mode.set('archive') }}>ARCHIVE<span class="key">R</span></button>
-      <button class="mode cmd" onclick={() => commandOpen.set(true)}>COMMAND<span class="key">SPACE</span></button>
+      <button class="mode on" onclick={() => pickerView.set('map')}>{tr('MAP')}<span class="key">G</span></button>
+      <button class="mode" onclick={() => pickerView.set('grid')}>{tr('SOURCES')}<span class="key">C</span></button>
+      <button class="mode" onclick={() => { triggerGlitch(160); stage.set('live'); mode.set('forensic') }}>{tr('FORENSIC')}<span class="key">A</span></button>
+      <button class="mode" onclick={() => watchlistOpen.set(true)}>{tr('WATCHLIST')}<span class="key">W</span></button>
+      <button class="mode" onclick={() => operatorOpen.set(true)}>{tr('OPERATOR')}<span class="key">I</span></button>
+      <button class="mode" onclick={() => { triggerGlitch(160); stage.set('live'); mode.set('archive') }}>{tr('ARCHIVE')}<span class="key">R</span></button>
+      <button class="mode cmd" onclick={() => commandOpen.set(true)}>{tr('COMMAND')}<span class="key">SPACE</span></button>
     </nav>
   {/if}
   <CommandBar />
@@ -293,7 +294,7 @@
   /* bottom nav on the map/picker screen — mirrors the in-camera bar */
   .selnav { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 105;
     display: flex; gap: 18px; font-size: 13px; color: var(--ink-dim); letter-spacing: var(--tracking); }
-  .selnav .mode { display: inline-flex; align-items: center; gap: 7px; background: rgba(0,0,0,0.5); border: none; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; padding: 4px 8px; }
+  .selnav .mode { display: inline-flex; white-space: nowrap; align-items: center; gap: 7px; background: rgba(0,0,0,0.5); border: none; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; padding: 4px 8px; }
   .selnav .mode .key { color: var(--ink); border: 1px solid var(--ink-dim); padding: 1px 6px; font-size: 11px; min-width: 18px; text-align: center; }
   .selnav .mode:hover { color: var(--ink); }
   .selnav .mode.on { color: var(--cyan); }

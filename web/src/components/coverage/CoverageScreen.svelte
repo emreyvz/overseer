@@ -1,4 +1,8 @@
 <script lang="ts">
+  import { TASK_NAME } from '../../lib/fog'
+  import { tr } from '../../lib/i18n'
+  import Rich from '../Rich.svelte'
+  import { trServer } from '../../lib/serverText'
   // FOG OF WAR — the coverage cockpit.
   //
   // A ranked ledger of everything this camera cannot see, and for each one: which of the four
@@ -28,18 +32,18 @@
     occlusion: '◧', resolution: '◔', radiometric: '◑', empirical: '✕', indeterminate: '?',
   }
   const KIND_LABEL: Record<BlindKind, string> = {
-    occlusion: 'HIDDEN BEHIND SOMETHING', resolution: 'TOO FAR TO RESOLVE',
-    radiometric: 'TOO DARK, BLOWN OR BLURRED', empirical: 'TRACKS KEEP DYING HERE',
-    indeterminate: 'GLASS OR WATER · DEPTH IS UNRELIABLE',
+    occlusion: tr('HIDDEN BEHIND SOMETHING'), resolution: tr('TOO FAR TO RESOLVE'),
+    radiometric: tr('TOO DARK, BLOWN OR BLURRED'), empirical: tr('TRACKS KEEP DYING HERE'),
+    indeterminate: tr('GLASS OR WATER · DEPTH IS UNRELIABLE'),
   }
   // The four channels arrive from the backend under their engineering names. Nobody outside this
   // codebase knows what "optical" or "empirical" mean as a cause of blindness, so each is shown
   // as what it actually means and keeps its real name inside the explanation.
   const CHAN: Record<string, { label: string; term: string }> = {
-    geometric: { label: 'HIDDEN BEHIND SOMETHING', term: 'occlusion' },
-    optical: { label: 'TOO FAR TO MAKE ANYONE OUT', term: 'dori' },
-    radiometric: { label: 'TOO DARK OR TOO BRIGHT', term: 'radiometric' },
-    empirical: { label: 'PEOPLE VANISH HERE', term: 'empirical' },
+    geometric: { label: tr('HIDDEN BEHIND SOMETHING'), term: 'occlusion' },
+    optical: { label: tr('TOO FAR TO MAKE ANYONE OUT'), term: 'dori' },
+    radiometric: { label: tr('TOO DARK OR TOO BRIGHT'), term: 'radiometric' },
+    empirical: { label: tr('PEOPLE VANISH HERE'), term: 'empirical' },
   }
   const RC = 2 * Math.PI * 26
 
@@ -64,9 +68,9 @@
 
   const pct = (n: number) => `${Math.round(n * 100)}%`
   const ago = (ts: number) => {
-    if (!ts) return 'UNKNOWN'
+    if (!ts) return tr('UNKNOWN')
     const d = Math.floor((Date.now() / 1000 - ts) / 86400)
-    return d <= 0 ? 'TODAY' : d === 1 ? '1 DAY' : `${d} DAYS`
+    return d <= 0 ? tr('TODAY') : d === 1 ? tr('1 DAY') : tr('{d} DAYS', { d })
   }
   const area = (s: BlindSpot) => (s.area_m2 == null ? '—' : `~${s.area_m2.toFixed(0)} m2`)
   const dominant = (s: BlindSpot): BlindKind => {
@@ -157,11 +161,11 @@
   onDestroy(() => window.removeEventListener('keydown', onkey, true))
 </script>
 
-<div class="cs" role="dialog" aria-label="Coverage">
+<div class="cs" role="dialog" aria-label={tr('Coverage')}>
   <header class="top caps">
-    <span class="eyebrow">◈ COVERAGE</span>
-    <span class="cnt">◉ {cam?.name ?? 'CAM —'}</span>
-    <span class="cnt">{open.length} BLIND SPOT{open.length === 1 ? '' : 'S'}</span>
+    <span class="eyebrow">{tr('◈ COVERAGE')}</span>
+    <span class="cnt">◉ {cam?.name ?? tr('CAM —')}</span>
+    <span class="cnt">{tr('{open} BLIND SPOT{s}', { open: open.length, s: open.length === 1 ? '' : 'S' })}</span>
     <span class="spacer"></span>
     {#if cov}
       <div class="gauge">
@@ -176,38 +180,38 @@
       <!-- The task name is rendered OUTSIDE the button so it can carry its own explanation:
            nesting one interactive element inside another steals the click and breaks keyboard
            traversal. The button next to it does the cycling. -->
-      <span class="fieldlbl caps">COUNTED AS COVERED IF CLOSE ENOUGH TO</span>
+      <span class="fieldlbl caps">{tr('COUNTED AS COVERED IF CLOSE ENOUGH TO')}</span>
       <span class="fieldval caps"><Explain term={cov.task} /></span>
-      <button class="chip caps" onclick={cycleTask} title="Change what counts as covered">↻<span class="k">T</span></button>
-      <span class="fieldlbl caps">FOR A</span>
-      <span class="fieldval caps">{HEIGHTS.find(([h]) => h === fogHeight)?.[1] ?? 'STANDING'}</span>
-      <button class="chip caps" onclick={cycleHeight} title="Change the assumed target height">↻<span class="k">H</span></button>
+      <button class="chip caps" onclick={cycleTask} title={tr('Change what counts as covered')}>↻<span class="k">T</span></button>
+      <span class="fieldlbl caps">{tr('TARGET')}</span>
+      <span class="fieldval caps">{HEIGHTS.find(([h]) => h === fogHeight)?.[1] ?? tr('STANDING')}</span>
+      <button class="chip caps" onclick={cycleHeight} title={tr('Change the assumed target height')}>↻<span class="k">H</span></button>
     {/if}
-    <button class="ref caps" onclick={exportReport} disabled={busy}>{exported ? '✓ EXPORTED' : '⤓ EXPORT REPORT'}</button>
-    <button class="ref caps" onclick={() => reload(true)}>↻ RESCAN</button>
-    <button class="x caps" onclick={onclose}>✕ CLOSE</button>
+    <button class="ref caps" onclick={exportReport} disabled={busy}>{exported ? tr('✓ EXPORTED') : tr('⤓ EXPORT REPORT')}</button>
+    <button class="ref caps" onclick={() => reload(true)}>{tr('↻ RESCAN')}</button>
+    <button class="x caps" onclick={onclose}>{tr('✕ CLOSE')}</button>
   </header>
 
   <ScreenIntro
     what="Every patch of ground this camera cannot usefully watch."
-    hint="You get a ranked list of gaps, the reason for each, and what would fix it."
+    hint={tr('You get a ranked list of gaps, the reason for each, and what would fix it.')}
     look="The list on the left, worst first. Click one." />
 
   {#if building && !cov}
-    <div class="empty caps"><span class="pulse">MAPPING THE UNSEEN_</span></div>
+    <div class="empty caps"><span class="pulse">{tr('MAPPING THE UNSEEN_')}</span></div>
   {:else if !cov}
     <div class="empty caps">
       <div class="warnring">⛶</div>
-      <div>NO SCENE GEOMETRY</div>
-      <div class="sub">FOG OF WAR NEEDS THE 3D RECONSTRUCTION TO KNOW WHAT STANDS IN THE WAY.</div>
-      <button class="go caps" onclick={() => { if ($activeCam) spatialOpen.set($activeCam) }}>⛶ BUILD SCENE</button>
+      <div>{tr('NO SCENE GEOMETRY')}</div>
+      <div class="sub">{tr('FOG OF WAR NEEDS THE 3D RECONSTRUCTION TO KNOW WHAT STANDS IN THE WAY.')}</div>
+      <button class="go caps" onclick={() => { if ($activeCam) spatialOpen.set($activeCam) }}>{tr('⛶ BUILD SCENE')}</button>
     </div>
   {:else if !open.length}
     <div class="empty caps">
       <div class="okring">✓</div>
-      <div>NOTHING HIDDEN IN THIS VIEW</div>
+      <div>{tr('NOTHING HIDDEN IN THIS VIEW')}</div>
       <div class="sub">
-        COVERAGE IS OF OBSERVED GROUND ONLY · {Math.round(cov.fov_deg)}° OF 360° IS OUTSIDE THIS CAMERA
+        {tr('COVERAGE IS OF OBSERVED GROUND ONLY · {fov_deg}° OF 360° IS OUTSIDE THIS CAMERA', { fov_deg: Math.round(cov.fov_deg) })}
       </div>
     </div>
   {:else}
@@ -223,10 +227,10 @@
             <button class="qrow" class:on={sel?.id === s.id} onclick={() => (selId = s.id)}>
               <span class="glyph">{KIND_GLYPH[s.kind]}</span>
               <span class="qmid">
-                <span class="qttl">{s.name}</span>
+                <span class="qttl">{trServer(s.name)}</span>
                 <span class="qsub caps">{area(s)} · {ago(s.first_seen)}</span>
               </span>
-              {#if s.events}<span class="qn caps">{s.events} LOST</span>{/if}
+              {#if s.events}<span class="qn caps">{tr('{events} LOST', { events: s.events })}</span>{/if}
             </button>
           {/each}
         {/if}
@@ -239,18 +243,18 @@
             <button class="qrow" class:on={sel?.id === s.id} onclick={() => (selId = s.id)}>
               <span class="glyph">{KIND_GLYPH[s.kind]}</span>
               <span class="qmid">
-                <span class="qttl">{s.name}</span>
+                <span class="qttl">{trServer(s.name)}</span>
                 <span class="qsub caps">{area(s)}</span>
               </span>
             </button>
           {/each}
         {/if}
         {#if dismissed.length}
-          <div class="qgrp caps"><span class="qd d"></span>DISMISSED<span class="qgn">{dismissed.length}</span></div>
+          <div class="qgrp caps"><span class="qd d"></span>{tr('DISMISSED')}<span class="qgn">{dismissed.length}</span></div>
           {#each dismissed as s (s.id)}
             <button class="qrow off" class:on={sel?.id === s.id} onclick={() => (selId = s.id)}>
               <span class="glyph">{KIND_GLYPH[s.kind]}</span>
-              <span class="qmid"><span class="qttl">{s.name}</span></span>
+              <span class="qmid"><span class="qttl">{trServer(s.name)}</span></span>
             </button>
           {/each}
         {/if}
@@ -264,29 +268,28 @@
         {#if sel}
           {#key sel.id}
             <div class="hero">
-              {#if $activeCam}<LiveThumb id={$activeCam} fps={6} />{:else}<div class="nolive caps">NO FEED</div>{/if}
+              {#if $activeCam}<LiveThumb id={$activeCam} fps={6} />{:else}<div class="nolive caps">{tr('NO FEED')}</div>{/if}
               <svg class="mark" viewBox="0 0 100 100" preserveAspectRatio="none">
                 <polygon class="spot" points={sel.polygon.map((p) => `${p[0] * 100},${p[1] * 100}`).join(' ')} />
               </svg>
-              <span class="camtag caps">◉ {cam?.name ?? 'CAM —'}</span>
+              <span class="camtag caps">◉ {cam?.name ?? tr('CAM —')}</span>
               <span class="kindtag caps k-{sel.kind}">{KIND_GLYPH[sel.kind]} {sel.kind}</span>
-              {#if sel.persistent}<span class="ptag caps">PERSISTENT {ago(sel.first_seen)}</span>{/if}
+              {#if sel.persistent}<span class="ptag caps">{tr('PERSISTENT {first_seen}', { first_seen: ago(sel.first_seen) })}</span>{/if}
             </div>
 
             <div class="detail">
               <div class="kind caps">{KIND_LABEL[sel.kind]}</div>
-              <h2 class="stitle">{sel.name}</h2>
+              <h2 class="stitle">{trServer(sel.name)}</h2>
               <p class="swhy">
-                {area(sel)} of ground that this camera cannot observe at the
-                <b>{cov.task}</b> standard for a <b>{HEIGHTS.find(([h]) => h === fogHeight)?.[1].toLowerCase()}</b>
-                target{sel.events ? `, where ${sel.events} track${sel.events === 1 ? ' has' : 's have'} already been lost` : ''}.
-                {#if cov.scale_estimated}<span class="est">Areas and ranges are estimated from an uncalibrated depth field.</span>{/if}
+                <Rich text={tr('This camera cannot observe {area} of ground here well enough. Standard: <b>{task}</b>. Target: <b>{height}</b>.', { area: area(sel), task: TASK_NAME[cov.task] ?? cov.task, height: HEIGHTS.find(([h]) => h === fogHeight)?.[1] })} />
+                {#if sel.events}{tr('Tracks already lost here: {n}.', { n: sel.events })}{/if}
+                {#if cov.scale_estimated}<span class="est">{tr('Areas and ranges are estimated from an uncalibrated depth field.')}</span>{/if}
               </p>
 
               <div class="panels">
                 <section class="pnl">
-                  <div class="pk caps">WHY IT IS BLIND</div>
-                  <div class="pnote">Four separate reasons. The longest bar is the one to fix.</div>
+                  <div class="pk caps">{tr('WHY IT IS BLIND')}</div>
+                  <div class="pnote">{tr('Four separate reasons. The longest bar is the one to fix.')}</div>
                   {#each Object.entries(sel.channels) as [k, v]}
                     <button class="chan" class:muted={channelMute[k]} onclick={() => (channelMute = { ...channelMute, [k]: !channelMute[k] })}>
                       <span class="ck caps"><Explain term={CHAN[k]?.term ?? k}>{CHAN[k]?.label ?? k}</Explain></span>
@@ -294,52 +297,51 @@
                       <span class="cv caps">{pct(v)}</span>
                     </button>
                   {/each}
-                  <div class="hint caps">CLICK A REASON TO HIDE IT · OR PRESS 1-4</div>
+                  <div class="hint caps">{tr('CLICK A REASON TO HIDE IT · OR PRESS 1-4')}</div>
                 </section>
 
                 <section class="pnl">
-                  <div class="pk caps">HOW WE KNOW</div>
+                  <div class="pk caps">{tr('HOW WE KNOW')}</div>
                   {#if sel.kind === 'resolution' || (demo && demo.have < demo.need)}
                     {#if demo}
                       <div class="demo">
                         <div class="dcol">
                           <div class="dbox" style={`height:${Math.max(6, Math.min(78, demo.have * 0.36))}px`}></div>
-                          <div class="dlbl caps">YOU HAVE<br /><Explain term="px/m">{demo.have} PX/M</Explain></div>
+                          <div class="dlbl caps">{tr('YOU HAVE')}<br /><Explain term="px/m">{tr('{have} PX/M', { have: demo.have })}</Explain></div>
                         </div>
                         <div class="dcol">
                           <div class="dbox need" style={`height:${Math.max(6, Math.min(78, demo.need * 0.36))}px`}></div>
-                          <div class="dlbl caps">YOU NEED<br />{demo.need} PX/M</div>
+                          <div class="dlbl caps">{tr('YOU NEED')}<br />{tr('{need} PX/M', { need: demo.need })}</div>
                         </div>
-                        <div class="dnote caps">A TARGET HERE IS {Math.round((demo.have / demo.need) * 100)}% OF WHAT {demo.task} REQUIRES</div>
+                        <div class="dnote caps">{tr('A TARGET HERE IS {have}% OF WHAT {task} REQUIRES', { have: Math.round((demo.have / demo.need) * 100), task: TASK_NAME[demo.task] })}</div>
                       </div>
                     {/if}
                   {:else if sel.kind === 'empirical'}
                     <div class="ev caps">
-                      {sel.events} TRACK{sel.events === 1 ? '' : 'S'} ENDED HERE AWAY FROM THE FRAME EDGE.
-                      <div class="evsub">A TRACK THAT DIES IN OPEN VIEW IS THE SYSTEM ADMITTING IT LOST SOMEONE.</div>
+                      {tr('{events} TRACK{s} ENDED HERE AWAY FROM THE FRAME EDGE.', { events: sel.events, s: sel.events === 1 ? '' : 'S' })}
+                      <div class="evsub">{tr('A TRACK THAT DIES IN OPEN VIEW IS THE SYSTEM ADMITTING IT LOST SOMEONE.')}</div>
                     </div>
                   {:else if sel.kind === 'occlusion'}
                     <div class="ev caps">
-                      GEOMETRIC SHADOW CAST BY A STANDING OBJECT.
+                      {tr('GEOMETRIC SHADOW CAST BY A STANDING OBJECT.')}
                       <div class="evsub">
-                        AT THIS MOUNT HEIGHT THE SHADOW ENDS WHERE THE SIGHTLINE CLEARS THE OBJECT'S TOP.
-                        RAISING THE CAMERA SHORTENS EVERY SHADOW IN THE SCENE AT ONCE.
+                        {tr('AT THIS MOUNT HEIGHT THE SHADOW ENDS WHERE THE SIGHTLINE CLEARS THE OBJECT\'S TOP. RAISING THE CAMERA SHORTENS EVERY SHADOW IN THE SCENE AT ONCE.')}
                       </div>
                     </div>
                   {:else}
                     <div class="ev caps">
-                      PHOTOMETRIC QUALITY IS BELOW THE USABLE FLOOR IN THIS REGION.
-                      <div class="evsub">LOW CONTRAST, CLIPPED HIGHLIGHTS OR PERSISTENT BLUR.</div>
+                      {tr('PHOTOMETRIC QUALITY IS BELOW THE USABLE FLOOR IN THIS REGION.')}
+                      <div class="evsub">{tr('LOW CONTRAST, CLIPPED HIGHLIGHTS OR PERSISTENT BLUR.')}</div>
                     </div>
                   {/if}
                 </section>
 
                 <section class="pnl">
-                  <div class="pk caps">WHAT WOULD FIX IT</div>
+                  <div class="pk caps">{tr('WHAT WOULD FIX IT')}</div>
                   {#each sel.remedies as r}
                     <div class="rem">
                       <span class="rdot"></span>
-                      <span class="rtxt">{r.text}</span>
+                      <span class="rtxt">{trServer(r.text)}</span>
                       {#if r.recovers_m2}<span class="rgain caps">+{r.recovers_m2.toFixed(0)} m2</span>{/if}
                     </div>
                   {/each}
@@ -347,16 +349,16 @@
               </div>
 
               <div class="actions">
-                <button class="go caps" onclick={() => { if ($activeCam) spatialOpen.set($activeCam) }}>⛶ SEE IT IN 3D</button>
+                <button class="go caps" onclick={() => { if ($activeCam) spatialOpen.set($activeCam) }}>{tr('⛶ SEE IT IN 3D')}</button>
                 <button class="alt caps" onclick={() => dismiss(sel)} disabled={busy || sel.id < 0}>
-                  {sel.dismissed ? '↺ RESTORE' : '✕ DISMISS'}
+                  {sel.dismissed ? tr('↺ RESTORE') : tr('✕ DISMISS')}
                 </button>
               </div>
-              <div class="hint caps">↑↓ NAVIGATE · T TASK · H TARGET HEIGHT · D DISMISS · ESC CLOSE</div>
+              <div class="hint caps">{tr('↑↓ NAVIGATE · T TASK · H TARGET HEIGHT · D DISMISS · ESC CLOSE')}</div>
             </div>
           {/key}
         {:else}
-          <div class="empty caps">SELECT A BLIND SPOT</div>
+          <div class="empty caps">{tr('SELECT A BLIND SPOT')}</div>
         {/if}
       </main>
     </div>
@@ -468,7 +470,7 @@
   .kind { font-size: 11px; color: var(--scarlet); letter-spacing: 0.2em; }
   .stitle { font-size: 22px; font-weight: 500; color: var(--ink); margin: 0; }
   .swhy { font-size: 12px; color: var(--ink-dim); line-height: 1.7; margin: 0; max-width: 760px; }
-  .swhy b { color: var(--ink); font-weight: 500; }
+  .swhy :global(b) { color: var(--ink); font-weight: 500; }
   .est { display: block; margin-top: 4px; font-size: 10px; color: var(--ink-ghost); }
 
   .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px;

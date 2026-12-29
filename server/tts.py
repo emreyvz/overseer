@@ -7,6 +7,7 @@ browser voice (or stays silent).
 from __future__ import annotations
 
 import os
+import re
 import tempfile
 import threading
 
@@ -14,6 +15,8 @@ from loguru import logger as log
 
 _lock = threading.Lock()      # pyttsx3 is not thread-safe
 _failed = False
+#: Languages a voice of another language can still read out, badly but recognisably.
+_LATIN = {"en", "tr", "es", "pt", "fr", "de"}
 
 
 def available() -> bool:
@@ -28,18 +31,26 @@ def available() -> bool:
         return False
 
 
-def _pick_voice(engine, lang: str | None) -> None:
-    """Prefer a voice matching the requested language (tr/en)."""
-    want = "tr" if (lang or "").lower().startswith("tr") else "en"
+_NAMES = {"en": "english", "tr": "turkish", "es": "spanish", "pt": "portuguese", "fr": "french",
+          "de": "german", "ru": "russian", "zh": "chinese", "ja": "japanese", "ko": "korean",
+          "ar": "arabic", "hi": "hindi"}
+
+
+def _pick_voice(engine, lang: str | None) -> bool:
+    """Use a voice of the requested language; False when none is installed. The two-letter code has
+    to stand alone: "es" is also in "voices", "de" in "model"."""
+    want = (lang or "en").lower()[:2]
+    pat = re.compile(rf"(?<![a-z]){re.escape(want)}(?![a-z])|{_NAMES.get(want, want)}")
     try:
         for v in engine.getProperty("voices"):
             hay = " ".join(str(x) for x in (getattr(v, "languages", []) or []))
             hay = f"{hay} {getattr(v, 'id', '')} {getattr(v, 'name', '')}".lower()
-            if want in hay:
+            if pat.search(hay):
                 engine.setProperty("voice", v.id)
-                return
+                return True
     except Exception:  # noqa: BLE001
         pass
+    return False
 
 
 def synth(text: str, lang: str | None = None) -> bytes | None:
@@ -52,7 +63,8 @@ def synth(text: str, lang: str | None = None) -> bytes | None:
         import pyttsx3
         with _lock:
             engine = pyttsx3.init()
-            _pick_voice(engine, lang)
+            if not _pick_voice(engine, lang) and (lang or "en")[:2] not in _LATIN:
+                return None        # an English voice reads this script as silence or noise
             with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
                 tmp = f.name
             engine.save_to_file(text, tmp)

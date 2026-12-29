@@ -6,6 +6,7 @@
 //
 // This file is the answer to "what is this and is it ready", in one place, in plain language.
 // Every string here is written for someone seeing the feature for the first time.
+import { tr, locale } from './i18n'
 import { derived, get, writable, type Readable } from 'svelte/store'
 import {
   bedrockAsOf, coverage, coverageScreen, dreamConsole, dreamStatus, eardrumDrawer, grainScreen,
@@ -34,57 +35,49 @@ export const FEATURES: Feature[] = [
   {
     key: 'unseen',
     name: 'FOG OF WAR',
-    what: 'Shades the ground this camera cannot usefully watch: hidden behind something, too far '
-      + 'away to identify anyone, too dark to use, or where it keeps losing people. The ring '
-      + 'tells you how much of the view you are actually covering.',
-    next: 'Press the coverage ring to see each blind spot and what would fix it.',
+    what: tr('Shades the ground this camera cannot usefully watch: hidden behind something, too far away to identify anyone, too dark to use, or where it keeps losing people. The ring tells you how much of the view you are actually covering.'),
+    next: tr('Press the coverage ring to see each blind spot and what would fix it.'),
     open: () => coverageScreen.set(true),
-    openLabel: () => 'SEE EVERY BLIND SPOT',
+    openLabel: () => tr('SEE EVERY BLIND SPOT'),
     accel: 'U',
   },
   {
     key: 'dream',
     name: 'DREAMSTATE',
-    what: 'Learns what this place normally looks like at this hour, then marks anything that does '
-      + 'not match. It cannot tell you WHAT happened, only that something here is not usual.',
-    next: 'Leave it on for a day. It stays blank until it has learned, and blank means calm.',
+    what: tr('Learns what this place normally looks like at this hour, then marks anything that does not match. It cannot tell you WHAT happened, only that something here is not usual.'),
+    next: tr('Leave it on for a day. It stays blank until it has learned, and blank means calm.'),
     open: () => dreamConsole.set('live'),
-    openLabel: () => 'COMPARE NOW WITH WHAT IT REMEMBERS',
+    openLabel: () => tr('COMPARE NOW WITH WHAT IT REMEMBERS'),
     accel: 'M',
   },
   {
     key: 'grain',
     name: 'GRAIN',
-    what: 'Learns which way people normally move through here and draws it as a slow current. '
-      + 'Each person gets a ring that stays quiet unless their movement is rare for this place. '
-      + 'It never looks at what anyone looks like.',
-    next: 'Needs a couple of weeks of traffic before it will judge anyone.',
+    what: tr('Learns which way people normally move through here and draws it as a slow current. Each person gets a ring that stays quiet unless their movement is rare for this place. It never looks at what anyone looks like.'),
+    next: tr('Needs a couple of weeks of traffic before it will judge anyone.'),
     open: () => grainScreen.set(true),
-    openLabel: () => 'SEE THE LEARNED MOVEMENT MODEL',
+    openLabel: () => tr('SEE THE LEARNED MOVEMENT MODEL'),
     accel: 'H',
   },
   {
     key: 'listen',
     name: 'EARDRUM',
-    what: 'Reads vibration from movements too small to see in the picture, so a camera with no '
-      + 'microphone can tell you a motor is running rough or something struck a surface, days '
-      + 'before anyone would hear it.',
-    next: 'Draw a box on a machine or a rail, then freeze a baseline while it is healthy.',
+    what: tr('Reads vibration from movements too small to see in the picture, so a camera with no microphone can tell you a motor is running rough or something struck a surface, days before anyone would hear it.'),
+    next: tr('Draw a box on a machine or a rail, then freeze a baseline while it is healthy.'),
     // With probes already placed there was NO route to the analysis except a shortcut you had to
     // already know, so the operator reported that the Eardrum UI simply did not open. The way in
     // now depends on what you have: place your first probe, or read the ones you have.
     open: () => { if (get(probes).length) eardrumDrawer.set(true); else listenPlacing.set(true) },
-    openLabel: () => (get(probes).length ? 'SEE WHAT THE PROBES HEAR' : 'PLACE YOUR FIRST PROBE'),
+    openLabel: () => (get(probes).length ? tr('SEE WHAT THE PROBES HEAR') : tr('PLACE YOUR FIRST PROBE')),
     accel: 'L',
   },
   {
     key: '',
     name: 'BEDROCK',
-    what: 'Turns the past into something you can question. Ask what happened, who was near what, '
-      + 'and what the system believed at the time rather than what it believes now.',
-    next: 'Open it and press BUILD THE RECORD once to import the history you already have.',
+    what: tr('Turns the past into something you can question. Ask what happened, who was near what, and what the system believed at the time rather than what it believes now.'),
+    next: tr('Open it and press BUILD THE RECORD once to import the history you already have.'),
     open: () => { stage.set('live'); mode.set('bedrock') },
-    openLabel: () => 'ASK THE RECORD A QUESTION',
+    openLabel: () => tr('ASK THE RECORD A QUESTION'),
     accel: 'B',
   },
 ]
@@ -108,40 +101,40 @@ export const readiness: Readable<Record<string, { state: Ready; note: string }>>
     const out: Record<string, { state: Ready; note: string }> = {}
 
     out.unseen = !on('unseen')
-      ? { state: 'off', note: 'Off' }
+      ? { state: 'off', note: tr('Off') }
       : $coverage
-        ? { state: 'ready', note: `Covering ${Math.round($coverage.percent)}% of the ground it can see` }
-        : { state: 'learning', note: 'Working out the shape of the scene' }
+        ? { state: 'ready', note: tr('Covering {percent}% of the ground it can see', { percent: Math.round($coverage.percent) }) }
+        : { state: 'learning', note: tr('Working out the shape of the scene') }
 
     out.dream = !on('dream')
-      ? { state: 'off', note: 'Off' }
+      ? { state: 'off', note: tr('Off') }
       : !$dream
-        ? { state: 'learning', note: 'Starting up' }
+        ? { state: 'learning', note: tr('Starting up') }
         : $dream.maturity >= 1
-          ? { state: 'ready', note: 'Has learned this hour and is watching' }
-          : { state: 'learning', note: `Learning this hour, ${Math.round($dream.maturity * 100)}% of the way` }
+          ? { state: 'ready', note: tr('Has learned this hour and is watching') }
+          : { state: 'learning', note: tr('Learning this hour, {maturity}% of the way', { maturity: Math.round($dream.maturity * 100) }) }
 
     out.grain = !on('grain')
-      ? { state: 'off', note: 'Off' }
+      ? { state: 'off', note: tr('Off') }
       : !$grain
-        ? { state: 'learning', note: 'Starting up' }
+        ? { state: 'learning', note: tr('Starting up') }
         : $grain.mature
-          ? { state: 'ready', note: `Learned from ${$grain.tracks.toLocaleString()} journeys` }
-          : { state: 'learning', note: `Watching how people move, ${Math.round($grain.maturity * 100)}% of the way` }
+          ? { state: 'ready', note: tr('Learned from {tracks} journeys', { tracks: $grain.tracks.toLocaleString(locale) }) }
+          : { state: 'learning', note: tr('Watching how people move, {maturity}% of the way', { maturity: Math.round($grain.maturity * 100) }) }
 
     out.listen = !on('listen')
-      ? { state: 'off', note: 'Off' }
+      ? { state: 'off', note: tr('Off') }
       : $probes.length
-        ? { state: 'ready', note: `Listening at ${$probes.length} point${$probes.length === 1 ? '' : 's'}` }
-        : { state: 'setup', note: 'Nothing is listening yet' }
+        ? { state: 'ready', note: tr('Listening at {probes} point{s}', { probes: $probes.length, s: $probes.length === 1 ? '' : 's' }) }
+        : { state: 'setup', note: tr('Nothing is listening yet') }
 
-    out[''] = { state: 'ready', note: 'Ask the record a question' }
+    out[''] = { state: 'ready', note: tr('Ask the record a question') }
     return out
   },
 )
 
 export const READY_LABEL: Record<Ready, string> = {
-  ready: 'READY', learning: 'LEARNING', setup: 'NEEDS SETUP', off: 'OFF',
+  ready: tr('READY'), learning: tr('LEARNING'), setup: tr('NEEDS SETUP'), off: tr('OFF'),
 }
 
 // ── first-run coaching ──────────────────────────────────────────────────────────────────────
@@ -176,35 +169,23 @@ export function resetCoaching() {
 /** The card shown the first time each overlay appears: what you are looking at, and what to do. */
 export const COACH: Record<string, { title: string; body: string; tip?: string }> = {
   unseen: {
-    title: 'THIS IS WHAT THE CAMERA CANNOT SEE',
-    body: 'Anything covered in static is ground you are not really watching: behind an object, '
-      + 'too far to make anyone out, too dark, or a spot where people keep disappearing from '
-      + 'tracking. Clean picture means you can see it properly.',
-    tip: 'The lines across the view are distances. Past each one, a person is too few pixels for '
-      + 'the task named on it.',
+    title: tr('THIS IS WHAT THE CAMERA CANNOT SEE'),
+    body: tr('Anything covered in static is ground you are not really watching: behind an object, too far to make anyone out, too dark, or a spot where people keep disappearing from tracking. Clean picture means you can see it properly.'),
+    tip: tr('The lines across the view are distances. Past each one, a person is too few pixels for the task named on it.'),
   },
   dream: {
-    title: 'AN EMPTY SCREEN IS THE GOOD NEWS',
-    body: 'This draws nothing while the scene matches what it has learned about this hour. When '
-      + 'something appears, changes or vanishes in a way this place does not normally do, that '
-      + 'patch gets a red hatch and a number saying how unusual it is.',
-    tip: 'It does not know WHAT it found. Open the comparison to see the remembered scene beside '
-      + 'the live one.',
+    title: tr('AN EMPTY SCREEN IS THE GOOD NEWS'),
+    body: tr('This draws nothing while the scene matches what it has learned about this hour. When something appears, changes or vanishes in a way this place does not normally do, that patch gets a red hatch and a number saying how unusual it is.'),
+    tip: tr('It does not know WHAT it found. Open the comparison to see the remembered scene beside the live one.'),
   },
   grain: {
-    title: 'THE FAINT STREAKS ARE THE USUAL FLOW',
-    body: 'Each streak points the way people normally walk in that spot, and the brighter it is '
-      + 'the more consistent they are. Scattered, still specks mean the model has not seen that '
-      + 'area enough to have an opinion.',
-    tip: 'The ring on each person is how ordinary their movement is here. Quiet grey is normal; '
-      + 'you are meant to ignore it.',
+    title: tr('THE FAINT STREAKS ARE THE USUAL FLOW'),
+    body: tr('Each streak points the way people normally walk in that spot, and the brighter it is the more consistent they are. Scattered, still specks mean the model has not seen that area enough to have an opinion.'),
+    tip: tr('The ring on each person is how ordinary their movement is here. Quiet grey is normal; you are meant to ignore it.'),
   },
   listen: {
-    title: 'YOU ARE PLACING A VIBRATION SENSOR',
-    body: 'Draw a box on something solid and textured, like a machine housing, a rail or a bolt. '
-      + 'Overseer measures how much that surface trembles by tracking movements far smaller than '
-      + 'one pixel.',
-    tip: 'The first box becomes the reference: put it somewhere that does NOT vibrate, so the '
-      + 'camera’s own shake can be subtracted from everything else.',
+    title: tr('YOU ARE PLACING A VIBRATION SENSOR'),
+    body: tr('Draw a box on something solid and textured, like a machine housing, a rail or a bolt. Overseer measures how much that surface trembles by tracking movements far smaller than one pixel.'),
+    tip: tr('The first box becomes the reference: put it somewhere that does NOT vibrate, so the camera’s own shake can be subtracted from everything else.'),
   },
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Tactical god-view: a top-down radar built from a single flat camera. Each subject's ground
   // point is inverse-perspective projected onto a bird's-eye scope, so the operator sees the
   // whole space from above: who is where, moving which way, and (from the foresight engine)
@@ -78,9 +79,9 @@
 
 <div class="tac">
   <div class="thead caps">
-    <span class="tt">◎ TACTICAL · GOD-VIEW</span>
-    <span class="tmode" class:lock={!!df} title={df ? 'Placed by Depth Anything scene depth' : 'Estimated (no depth field yet)'}>{df ? '◈ DEPTH-LOCKED' : '◇ ESTIMATED'}</span>
-    <span class="tc">{blips.length} CONTACT{blips.length === 1 ? '' : 'S'}</span>
+    <span class="tt">{tr('◎ TACTICAL · GOD-VIEW')}</span>
+    <span class="tmode" class:lock={!!df} title={df ? tr('Placed by Depth Anything scene depth') : tr('Estimated (no depth field yet)')}>{df ? tr('◈ DEPTH-LOCKED') : tr('◇ ESTIMATED')}</span>
+    <span class="tc">{tr('{blips} CONTACT{s}', { blips: blips.length, s: blips.length === 1 ? '' : 'S' })}</span>
   </div>
   <div class="scope">
     <svg viewBox={`0 0 ${VB_W} ${VB_H}`} preserveAspectRatio="xMidYMid meet">
@@ -102,19 +103,19 @@
       {#each blips as b (b.id)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <circle class="blip" class:alarm={b.alarm} cx={b.x} cy={b.y} r={b.r}
-          style={`fill:${b.color}`} role="button" tabindex="-1" aria-label={`contact ${b.id}`}
+          style={`fill:${b.color}`} role="button" tabindex="-1" aria-label={tr('contact {id}', { id: b.id })}
           onclick={() => pick(b.id)} onkeydown={(e) => { if (e.key === 'Enter') pick(b.id) }} />
       {/each}
       {#each encs as e, i (i)}
         <circle class="encm" cx={e.x} cy={e.y} r="4.5" />
       {/each}
     </svg>
-    {#if blips.length === 0}<div class="tempty caps">NO CONTACTS IN VIEW</div>{/if}
+    {#if blips.length === 0}<div class="tempty caps">{tr('NO CONTACTS IN VIEW')}</div>{/if}
   </div>
   <div class="tlegend caps">
-    <span><i class="lp per"></i>PERSON</span>
-    <span><i class="lp veh"></i>VEHICLE</span>
-    <span><i class="lp gho"></i>FORECAST</span>
+    <span><i class="lp per"></i>{tr('PERSON')}</span>
+    <span><i class="lp veh"></i>{tr('VEHICLE')}</span>
+    <span><i class="lp gho"></i>{tr('FORECAST')}</span>
   </div>
 </div>
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr, locale } from '../../lib/i18n'
+  import { trServer } from '../../lib/serverText'
   // GRAIN — per-subject conformity, drawn on the subject.
   //
   // An ordinary person carries a near-complete grey ring that nobody notices. That is the point:
@@ -91,7 +93,7 @@
     try { await api.grainVerdict(row.id, v) } catch { /* offline: the verdict is advisory */ }
   }
 
-  const when = (ts: number) => new Date(ts).toLocaleDateString(undefined, { day: '2-digit', month: 'short' })
+  const when = (ts: number) => new Date(ts).toLocaleDateString(locale, { day: '2-digit', month: 'short' })
   const polyline = (path: [number, number][], w = 100, h = 100) =>
     path.map((p) => `${p[0] * w},${p[1] * h}`).join(' ')
 
@@ -116,7 +118,7 @@
   {#each scored as d (d.id)}
     {@const c = d.conformity!}
     <button class="gauge t-{tone(d)}" style={`left:${d.bbox[0] * 100}%; top:${d.bbox[1] * 100}%`}
-      onclick={() => openCard(d)} title="How ordinary this movement is for this place">
+      onclick={() => openCard(d)} title={tr('How ordinary this movement is for this place')}>
       <svg viewBox="0 0 24 24">
         {#if c.state === 'unjudged'}
           <circle class="ring dotted" cx="12" cy="12" r={R} />
@@ -128,7 +130,7 @@
         {/if}
       </svg>
       {#if c.state === 'unusual'}
-        <span class="tag caps">{c.p.toFixed(1)}% · UNUSUAL</span>
+        <span class="tag caps">{tr('{p}% · UNUSUAL', { p: c.p.toFixed(1) })}</span>
       {/if}
     </button>
 
@@ -143,15 +145,14 @@
     <div class="why panel" style={`left:${Math.min(72, opened.bbox[0] * 100 + 4)}%; top:${Math.min(58, opened.bbox[1] * 100)}%`}>
       <header class="wh caps">
         <span class="wid">{opened.id}</span>
-        <span class="wp t-{tone(opened)}">{c.p.toFixed(1)}TH PERCENTILE</span>
-        <span class="wst caps t-{tone(opened)}">{c.state}</span>
-        <button class="wx" onclick={() => (openFor = null)} aria-label="close">✕</button>
+        <span class="wp t-{tone(opened)}">{tr('{p}TH PERCENTILE', { p: c.p.toFixed(1) })}</span>
+        <span class="wst caps t-{tone(opened)}">{trServer(c.state)}</span>
+        <button class="wx" onclick={() => (openFor = null)} aria-label={tr('close')}>✕</button>
       </header>
 
       {#if c.state === 'unjudged'}
         <p class="wtxt">
-          This place has not been walked through enough for the model to have an opinion here.
-          It is not saying this is normal, and it is not saying it is odd.
+          {tr('This place has not been walked through enough for the model to have an opinion here. It is not saying this is normal, and it is not saying it is odd.')}
         </p>
       {:else}
         <div class="factors">
@@ -168,42 +169,41 @@
             </div>
           {/each}
         </div>
-        {#if c.why}<p class="wtxt">{c.why}</p>{/if}
+        {#if c.why}<p class="wtxt">{trServer(c.why)}</p>{/if}
       {/if}
 
       <div class="prec">
-        <div class="pk caps">PRECEDENT</div>
+        <div class="pk caps">{tr('PRECEDENT')}</div>
         {#if loadingPrec}
-          <div class="pmt caps"><span class="pulse">SEARCHING THE RECORD_</span></div>
+          <div class="pmt caps"><span class="pulse">{tr('SEARCHING THE RECORD_')}</span></div>
         {:else if precedents && precedents.length}
           <div class="pstrip">
             {#each precedents as p (p.id)}
               <button class="pcell" onmouseenter={() => (hoverPrec = p)} onmouseleave={() => (hoverPrec = null)}
-                title={p.placed ? 'Hover to trace this path over the frame' : 'Older record: where it happened was not saved'}>
+                title={p.placed ? tr('Hover to trace this path over the frame') : tr('Older record: where it happened was not saved')}>
                 <svg viewBox="0 0 40 26" preserveAspectRatio="none">
                   <polyline points={thumbPoints(p.path)} />
                 </svg>
                 <span class="pdate caps">{when(p.start_ts)}</span>
                 <span class="pv caps v-{p.verdict ?? 'none'}">
-                  {p.verdict === 'noteworthy' ? 'NOTED' : p.verdict === 'ordinary' ? 'ORDINARY' : '—'}
+                  {p.verdict === 'noteworthy' ? tr('NOTED') : p.verdict === 'ordinary' ? tr('ORDINARY') : '—'}
                 </span>
               </button>
             {/each}
           </div>
           <div class="pnote caps">
-            {precedents.filter((p) => p.verdict === 'noteworthy').length} OF {precedents.length}
-            COMPARABLE TRACKS WERE MARKED NOTEWORTHY
+            {tr('{n} OF {precedents} COMPARABLE TRACKS WERE MARKED NOTEWORTHY', { n: precedents.filter((p) => p.verdict === 'noteworthy').length, precedents: precedents.length })}
           </div>
         {:else}
-          <div class="pmt caps">NO COMPARABLE TRACK IN THE RECORD YET</div>
+          <div class="pmt caps">{tr('NO COMPARABLE TRACK IN THE RECORD YET')}</div>
         {/if}
       </div>
 
       <div class="wact">
-        <button class="ok caps" onclick={() => verdict(opened, 'ordinary')}>✓ ORDINARY</button>
-        <button class="flag caps" onclick={() => verdict(opened, 'noteworthy')}>⚑ NOTEWORTHY</button>
+        <button class="ok caps" onclick={() => verdict(opened, 'ordinary')}>{tr('✓ ORDINARY')}</button>
+        <button class="flag caps" onclick={() => verdict(opened, 'noteworthy')}>{tr('⚑ NOTEWORTHY')}</button>
       </div>
-      <div class="foot caps">MOVEMENT ONLY · NO APPEARANCE OR IDENTITY FEATURE IS USED</div>
+      <div class="foot caps">{tr('MOVEMENT ONLY · NO APPEARANCE OR IDENTITY FEATURE IS USED')}</div>
     </div>
   {/if}
 </div>

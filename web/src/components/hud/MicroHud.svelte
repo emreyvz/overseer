@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Top-right micro-HUD: coords · fps · gpu · cpu · ram · REC (brief §4.7).
   import { onMount } from 'svelte'
   import { system, frame, activeCam, cameras, conn } from '../../lib/stores'
@@ -20,7 +21,7 @@
 </script>
 
 <div class="hud caps">
-  <span class="dim">COORD</span>
+  <span class="dim">{tr('COORD')}</span>
   <span>{cam?.coords ? `${cam.coords[0].toFixed(2)} / ${cam.coords[1].toFixed(2)}` : '--.-- / --.--'}</span>
   <span class="sep">·</span>
   <span class="dim">FPS</span><span>{$frame.fps ? $frame.fps.toFixed(1) : '–'}</span>
@@ -31,9 +32,9 @@
   <span class="sep">·</span>
   <span class="dim">RAM</span><span>{pct($system.ram)}</span>
   <span class="sep">·</span>
-  <span class="dim">OCC</span><span class="occ occ-{occBand}" title="OCCUPANCY · ANONYMOUS HEADCOUNT">{$occupancy}{#if $occupancyPeak > $occupancy}<span class="pk">/{$occupancyPeak}</span>{/if}</span>
+  <span class="dim">{tr('OCC')}</span><span class="occ occ-{occBand}" title={tr('OCCUPANCY · ANONYMOUS HEADCOUNT')}>{$occupancy}{#if $occupancyPeak > $occupancy}<span class="pk">/{$occupancyPeak}</span>{/if}</span>
   {#if spark}<svg class="spark" width="34" height="10" viewBox="0 0 34 10" aria-hidden="true"><polyline points={spark} /></svg>{/if}
-  {#if $frame.movingCam}<span class="sep">·</span><span class="moving" title="Camera in motion (dashcam) — vehicle speeds are ego-compensated">◈ MOVING CAM</span>{/if}
+  {#if $frame.movingCam}<span class="sep">·</span><span class="moving" title={tr('Camera in motion (dashcam) — vehicle speeds are ego-compensated')}>{tr('◈ MOVING CAM')}</span>{/if}
   <span class="sep">·</span>
   <span class="conn" class:off={$conn === 'offline'}>{LEX.conn[$conn]}</span>
   {#if $system.recActive}<span class="rec">{LEX.rec}</span>{/if}

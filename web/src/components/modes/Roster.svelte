@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Session roster — an anonymous, deduped gallery of every person and vehicle seen this
   // session, with a photo each (and plates for vehicles). Click one for a profile: larger
   // photo (optionally background-removed), plate, attributes, seen-times and editable notes.
@@ -132,70 +133,70 @@
 </script>
 
 <section class="roster">
-  <div class="hdr caps"><span class="hot">///</span> ROSTER · {nPeople} PEOPLE · {nVehicles} VEHICLES <span class="hint">ESC</span></div>
+  <div class="hdr caps"><span class="hot">///</span> {tr('ROSTER · {nPeople} PEOPLE · {nVehicles} VEHICLES', { nPeople, nVehicles })} <span class="hint">ESC</span></div>
   <div class="toolbar">
     <div class="filters">
       {#each FILTERS as [k, label]}
         <button class="chip caps" class:on={filter === k} onclick={() => (filter = k)}>{label}</button>
       {/each}
-      {#if nWatched > 0}<button class="chip caps bolo" class:on={bolo} onclick={() => (bolo = !bolo)}>◉ BOLO {nWatched}</button>{/if}
+      {#if nWatched > 0}<button class="chip caps bolo" class:on={bolo} onclick={() => (bolo = !bolo)}>{tr('◉ BOLO {nWatched}', { nWatched })}</button>{/if}
     </div>
     <div class="search">
       <span class="mag caps">⌕</span>
-      <input class="q caps" bind:value={query} list="rostermakes" placeholder="SEARCH ID · PLATE · MAKE · COLOR · CAMERA" spellcheck="false" />
+      <input class="q caps" bind:value={query} list="rostermakes" placeholder={tr('SEARCH ID · PLATE · MAKE · COLOR · CAMERA')} spellcheck="false" />
       <datalist id="rostermakes">{#each makes as m}<option value={m}></option>{/each}</datalist>
-      {#if query}<button class="clr" onclick={() => (query = '')} aria-label="clear">×</button>{/if}
+      {#if query}<button class="clr" onclick={() => (query = '')} aria-label={tr('clear')}>×</button>{/if}
     </div>
     <div class="sort caps">
-      <button class="schip" class:on={sort === 'recent'} onclick={() => (sort = 'recent')}>RECENT</button>
-      <button class="schip" class:on={sort === 'seen'} onclick={() => (sort = 'seen')}>MOST SEEN</button>
+      <button class="schip" class:on={sort === 'recent'} onclick={() => (sort = 'recent')}>{tr('RECENT')}</button>
+      <button class="schip" class:on={sort === 'seen'} onclick={() => (sort = 'seen')}>{tr('MOST SEEN')}</button>
     </div>
-    <button class="chip caps platebtn" class:on={platePanel || platesWatched.length > 0} onclick={() => (platePanel = !platePanel)}>▤ PLATE BOLO{#if platesWatched.length} {platesWatched.length}{/if}</button>
+    <button class="chip caps platebtn" class:on={platePanel || platesWatched.length > 0} onclick={() => (platePanel = !platePanel)}>{tr('▤ PLATE BOLO')}{#if platesWatched.length} {platesWatched.length}{/if}</button>
   </div>
   {#if aiOn($aiStatus, 'semantic')}
     <form class="askrow" onsubmit={(e) => { e.preventDefault(); askRoster() }}>
       <span class="mag caps">◇</span>
-      <input class="q" bind:value={askText} placeholder="Ask in words: white vans seen this morning" maxlength="500" spellcheck="false" aria-label="Ask in words" />
+      <input class="q" bind:value={askText} placeholder={tr('Ask in words: white vans seen this morning')} maxlength="500" spellcheck="false" aria-label={tr('Ask in words')} />
       {#if askNote}<span class="asknote caps">{askNote}</span>{/if}
-      {#if askIds}<span class="askn caps">{askIds.size} MATCH{askIds.size === 1 ? '' : 'ES'}</span>{/if}
-      {#if askIds || askNote}<button type="button" class="clr" onclick={clearAsk} aria-label="clear">×</button>{/if}
-      <button type="submit" class="askgo caps" disabled={askBusy || !askText.trim()}>{askBusy ? 'ASKING_' : 'ASK'}</button>
+      {#if askIds}<span class="askn caps">{tr('{size} MATCH{s}', { size: askIds.size, s: askIds.size === 1 ? '' : 'ES' })}</span>{/if}
+      {#if askIds || askNote}<button type="button" class="clr" onclick={clearAsk} aria-label={tr('clear')}>×</button>{/if}
+      <button type="submit" class="askgo caps" disabled={askBusy || !askText.trim()}>{askBusy ? tr('ASKING_') : tr('ASK')}</button>
     </form>
   {/if}
   <!-- detailed attribute filters (colour · vehicle type · height) -->
   <div class="attrbar caps">
-    <span class="al">COLOUR</span>
+    <span class="al">{tr('COLOUR')}</span>
     {#each COLORS as c}<button class="ac sw-{c}" class:on={color === c} onclick={() => (color = tog(color, c))}><span class="dotc"></span>{c}</button>{/each}
     {#if filter !== 'person'}
-      <span class="al">TYPE</span>
+      <span class="al">{tr('TYPE')}</span>
       {#each SUBTYPES as s}<button class="ac" class:on={subtype === s} onclick={() => (subtype = tog(subtype, s))}>{s}</button>{/each}
     {/if}
     {#if filter !== 'vehicle'}
-      <span class="al">HEIGHT</span>
+      <span class="al">{tr('HEIGHT')}</span>
       {#each HEIGHTS as h}<button class="ac" class:on={height === h} onclick={() => (height = tog(height, h))}>{h}</button>{/each}
     {/if}
-    {#if attrActive}<button class="ac clr-attrs" onclick={clearAttrs}>× CLEAR</button>{/if}
+    {#if attrActive}<button class="ac clr-attrs" onclick={clearAttrs}>{tr('× CLEAR')}</button>{/if}
   </div>
 
   {#if platePanel}
     <div class="platewatch">
-      <div class="pwh caps"><span class="hot">◉</span> PLATE WATCHLIST · ANY CAMERA READ FIRES AN ALERT</div>
+      <div class="pwh caps"><span class="hot">◉</span> {tr('PLATE WATCHLIST · ANY CAMERA READ FIRES AN ALERT')}</div>
       <div class="pwadd">
-        <input class="pwin caps" bind:value={plateInput} placeholder="PLATE e.g. 34ABC123" spellcheck="false"
+        <input class="pwin caps" bind:value={plateInput} placeholder={tr('PLATE e.g. 34ABC123')} spellcheck="false"
           onkeydown={(e) => e.key === 'Enter' && addPlate()} />
-        <button class="pwgo caps" onclick={addPlate}>WATCH</button>
+        <button class="pwgo caps" onclick={addPlate}>{tr('WATCH')}</button>
       </div>
       <div class="pwlist">
         {#each platesWatched as p (p)}
-          <span class="pwtag caps">{p}<button class="pwx" onclick={() => removePlate(p)} aria-label="remove">×</button></span>
+          <span class="pwtag caps">{p}<button class="pwx" onclick={() => removePlate(p)} aria-label={tr('remove')}>×</button></span>
         {/each}
-        {#if platesWatched.length === 0}<span class="pwnone caps">NO PLATES WATCHED</span>{/if}
+        {#if platesWatched.length === 0}<span class="pwnone caps">{tr('NO PLATES WATCHED')}</span>{/if}
       </div>
     </div>
   {/if}
 
   {#if shown.length === 0}
-    <div class="empty caps">{#if askIds}NO SUBJECT MATCHES · CLEAR THE QUESTION TO SEE EVERYONE{:else}SCANNING ALL CAMERAS · THE ROSTER FILLS AUTOMATICALLY AS PEOPLE AND VEHICLES ARE SEEN{/if}</div>
+    <div class="empty caps">{#if askIds}{tr('NO SUBJECT MATCHES · CLEAR THE QUESTION TO SEE EVERYONE')}{:else}{tr('SCANNING ALL CAMERAS · THE ROSTER FILLS AUTOMATICALLY AS PEOPLE AND VEHICLES ARE SEEN')}{/if}</div>
   {:else}
     <div class="grid">
       {#each shown as e (e.id)}
@@ -203,11 +204,11 @@
         <button class="card" class:sel={selected?.id === e.id} class:watched={e.watched} onclick={() => open(e)}
           onpointerenter={hoverPlay} onpointerleave={hoverStop}>
           <div class="ph">
-            {#if photo(e)}<img src={photo(e)} alt="" />{:else}<div class="noimg caps">NO IMG</div>{/if}
+            {#if photo(e)}<img src={photo(e)} alt="" />{:else}<div class="noimg caps">{tr('NO IMG')}</div>{/if}
             {#if clipSrc(e)}<!-- svelte-ignore a11y_media_has_caption --><video class="clipv" src={clipSrc(e)} muted loop playsinline preload="none"></video>{/if}
             {#if clipSrc(e)}<span class="vtag caps">▶</span>{/if}
             <span class="badge caps">{e.cls === 'vehicle' ? '🚗' : '👤'}</span>
-            {#if e.watched}<span class="bolo caps">◉ BOLO</span>{/if}
+            {#if e.watched}<span class="bolo caps">{tr('◉ BOLO')}</span>{/if}
           </div>
           <div class="meta">
             <span class="nm caps">{a.alias || e.id}</span>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
+  import { trServer } from '../../lib/serverText'
   // Smart suggestions advisor: a triage cockpit, not a list. A prioritised QUEUE on the left
   // (highest-impact coverage gaps first); the SELECTED suggestion fills the stage on the right
   // with its own live camera, the evidence behind it (the camera's DNA, how often the behaviour
@@ -74,9 +76,9 @@
   const tags = (name: string): string[] => dna[name]?.dna ?? []
   const rep = (name: string): number | null => (dna[name] ? dna[name].reputation : null)
   const impact = (s: Suggestion): string =>
-    s.kind === 'camera' ? 'ADVISORY'
-      : s.kind === 'zone' ? ((s.count ?? 0) >= 120 ? 'HIGH' : 'MEDIUM')
-      : s.rule?.severity === 'critical' ? 'HIGH' : (s.count ?? 0) >= 8 ? 'HIGH' : 'MEDIUM'
+    s.kind === 'camera' ? tr('ADVISORY')
+      : s.kind === 'zone' ? ((s.count ?? 0) >= 120 ? tr('HIGH') : tr('MEDIUM'))
+      : s.rule?.severity === 'critical' ? tr('HIGH') : (s.count ?? 0) >= 8 ? tr('HIGH') : tr('MEDIUM')
 
   async function load() {
     loading = true
@@ -115,8 +117,8 @@
     if (!s || busy || s.kind !== 'zone' || zonePts.length < 3) return
     busy = s.title; sfx('sonar')
     try {
-      const z = addZone({ name: `${s.cam} WATCH`, kind: 'area', cam: s.cam, points: zonePts.map((p) => [p[0], p[1]] as [number, number]) })
-      addRule({ name: `Loitering · ${s.cam}`, event: 'loiter', zoneId: z.id, threshold: 5, severity: (s.rule?.severity as 'info' | 'warning' | 'critical') ?? 'warning' })
+      const z = addZone({ name: tr('{cam} WATCH', { cam: s.cam }), kind: 'area', cam: s.cam, points: zonePts.map((p) => [p[0], p[1]] as [number, number]) })
+      addRule({ name: tr('Loitering · {cam}', { cam: s.cam }), event: 'loiter', zoneId: z.id, threshold: 5, severity: (s.rule?.severity as 'info' | 'warning' | 'critical') ?? 'warning' })
       if (s.rule) await api.addAlertRule(s.rule).catch(() => { /* backend rule optional */ })
       done = [...done, s.title]
       triggerGlitch(120)
@@ -174,13 +176,13 @@
   onDestroy(() => window.removeEventListener('keydown', onkey, true))
 </script>
 
-<div class="ss" role="dialog" aria-label="Smart suggestions">
+<div class="ss" role="dialog" aria-label={tr('Smart suggestions')}>
   <header class="top caps">
-    <span class="eyebrow">◈ SMART SUGGESTIONS</span>
-    <span class="cnt">{items.length} OPEN</span>
+    <span class="eyebrow">{tr('◈ SMART SUGGESTIONS')}</span>
+    <span class="cnt">{tr('{items} OPEN', { items: items.length })}</span>
     <span class="spacer"></span>
     <!-- coverage gauge: fills as alert-coverage gaps are closed -->
-    <div class="gauge" title="Alert-coverage gaps closed this session">
+    <div class="gauge" title={tr('Alert-coverage gaps closed this session')}>
       <svg viewBox="0 0 60 60">
         <circle class="track" cx="30" cy="30" r="26" />
         <circle class="prog" cx="30" cy="30" r="26"
@@ -188,29 +190,29 @@
       </svg>
       <span class="gval">{coverage}%</span>
     </div>
-    <span class="glabel caps">COVERAGE</span>
-    <button class="ref caps" onclick={load}>↻ RESCAN</button>
-    <button class="x caps" onclick={onclose}>✕ CLOSE</button>
+    <span class="glabel caps">{tr('COVERAGE')}</span>
+    <button class="ref caps" onclick={load}>{tr('↻ RESCAN')}</button>
+    <button class="x caps" onclick={onclose}>{tr('✕ CLOSE')}</button>
   </header>
 
   {#if loading}
-    <div class="empty caps"><span class="pulse">READING THE RECORD_</span></div>
+    <div class="empty caps"><span class="pulse">{tr('READING THE RECORD_')}</span></div>
   {:else if items.length === 0}
     <div class="empty caps">
       <div class="okring">✓</div>
-      <div>NOTHING TO SUGGEST · COVERAGE LOOKS HEALTHY</div>
+      <div>{tr('NOTHING TO SUGGEST · COVERAGE LOOKS HEALTHY')}</div>
     </div>
   {:else}
     <div class="body">
       <!-- QUEUE: prioritised, keyboard-navigable -->
       <aside class="queue">
         {#if alertQ.length}
-          <div class="qgrp caps"><span class="qd alert"></span>ALERT COVERAGE<span class="qgn">{alertQ.length}</span></div>
-          {#each alertQ as s (s.title)}
+          <div class="qgrp caps"><span class="qd alert"></span>{tr('ALERT COVERAGE')}<span class="qgn">{alertQ.length}</span></div>
+          {#each alertQ as s, i (s.title + i)}
             <button class="qrow" class:on={selected?.title === s.title} class:added={done.includes(s.title)} onclick={() => select(s)}>
               <span class="pdot sev-{s.rule?.severity ?? 'info'}"></span>
               <span class="qmid">
-                <span class="qttl">{s.title}</span>
+                <span class="qttl">{trServer(s.title)}</span>
                 <span class="qcam caps">◉ {s.cam}</span>
               </span>
               {#if done.includes(s.title)}<span class="qok">✓</span>
@@ -219,39 +221,39 @@
           {/each}
         {/if}
         {#if zoneQ.length}
-          <div class="qgrp caps"><span class="qd zone"></span>ZONE COVERAGE<span class="qgn">{zoneQ.length}</span></div>
-          {#each zoneQ as s (s.title)}
+          <div class="qgrp caps"><span class="qd zone"></span>{tr('ZONE COVERAGE')}<span class="qgn">{zoneQ.length}</span></div>
+          {#each zoneQ as s, i (s.title + i)}
             <button class="qrow" class:on={selected?.title === s.title} class:added={done.includes(s.title)} onclick={() => select(s)}>
               <span class="pdot zone"></span>
               <span class="qmid">
-                <span class="qttl">{s.title}</span>
+                <span class="qttl">{trServer(s.title)}</span>
                 <span class="qcam caps">◉ {s.cam}</span>
               </span>
               {#if done.includes(s.title)}<span class="qok">✓</span>
-              {:else}<span class="qn caps">◱ ZONE</span>{/if}
+              {:else}<span class="qn caps">{tr('◱ ZONE')}</span>{/if}
             </button>
           {/each}
         {/if}
         {#if covQ.length}
-          <div class="qgrp caps"><span class="qd cov"></span>COVERAGE GAPS<span class="qgn">{covQ.length}</span></div>
-          {#each covQ as s (s.title)}
+          <div class="qgrp caps"><span class="qd cov"></span>{tr('COVERAGE GAPS')}<span class="qgn">{covQ.length}</span></div>
+          {#each covQ as s, i (s.title + i)}
             <button class="qrow" class:on={selected?.title === s.title} onclick={() => select(s)}>
               <span class="pdot cov"></span>
               <span class="qmid">
-                <span class="qttl">{s.title}</span>
+                <span class="qttl">{trServer(s.title)}</span>
                 <span class="qcam caps">◉ {s.cam}</span>
               </span>
-              {#if s.count}<span class="qn caps">{s.count} LOST</span>{:else}<span class="qn caps">⛨ BLIND</span>{/if}
+              {#if s.count}<span class="qn caps">{tr('{count} LOST', { count: s.count })}</span>{:else}<span class="qn caps">{tr('⛨ BLIND')}</span>{/if}
             </button>
           {/each}
         {/if}
         {#if camQ.length}
-          <div class="qgrp caps"><span class="qd cam"></span>CAMERA IMPROVEMENTS<span class="qgn">{camQ.length}</span></div>
-          {#each camQ as s (s.title)}
+          <div class="qgrp caps"><span class="qd cam"></span>{tr('CAMERA IMPROVEMENTS')}<span class="qgn">{camQ.length}</span></div>
+          {#each camQ as s, i (s.title + i)}
             <button class="qrow" class:on={selected?.title === s.title} onclick={() => select(s)}>
               <span class="pdot cam"></span>
               <span class="qmid">
-                <span class="qttl">{s.title}</span>
+                <span class="qttl">{trServer(s.title)}</span>
                 <span class="qcam caps">◉ {s.cam}</span>
               </span>
             </button>
@@ -264,47 +266,47 @@
         {#if selected}
           {#key selected.title}
           <div class="hero" bind:this={heroEl}>
-            {#if camId(selected.cam)}<LiveThumb id={camId(selected.cam)!} fps={6} />{:else}<div class="nolive caps">NO FEED</div>{/if}
+            {#if camId(selected.cam)}<LiveThumb id={camId(selected.cam)!} fps={6} />{:else}<div class="nolive caps">{tr('NO FEED')}</div>{/if}
             {#if selected.kind === 'zone' && zonePts.length >= 3}
               <svg class="zedit" viewBox="0 0 100 100" preserveAspectRatio="none">
                 <polygon class="zpoly" points={zonePts.map((p) => `${p[0] * 100},${p[1] * 100}`).join(' ')} />
               </svg>
               {#each zonePts as p, i}
                 <button class="zvtx" class:drag={dragIdx === i} style="left:{p[0] * 100}%; top:{p[1] * 100}%"
-                        onpointerdown={(e) => startDrag(e, i)} aria-label="zone corner"></button>
+                        onpointerdown={(e) => startDrag(e, i)} aria-label={tr('zone corner')}></button>
               {/each}
-              <span class="ztag caps">◱ PROPOSED ZONE · DRAG TO ADJUST</span>
+              <span class="ztag caps">{tr('◱ PROPOSED ZONE · DRAG TO ADJUST')}</span>
             {/if}
             {#if selected.kind === 'coverage' && selected.spot}
               <svg class="zedit" viewBox="0 0 100 100" preserveAspectRatio="none">
                 <polygon class="cpoly" points={selected.spot.polygon.map((p) => `${p[0] * 100},${p[1] * 100}`).join(' ')} />
               </svg>
-              <span class="ztag caps cov">⛨ UNOBSERVED GROUND</span>
+              <span class="ztag caps cov">{tr('⛨ UNOBSERVED GROUND')}</span>
             {/if}
             <span class="camtag caps">◉ {selected.cam}</span>
-            <span class="impact caps imp-{impact(selected).toLowerCase()}">{impact(selected)} IMPACT</span>
-            {#if selected.count && selected.kind !== 'zone'}<span class="seen caps">{selected.count}× SEEN</span>{/if}
+            <span class="impact caps imp-{impact(selected).toLowerCase()}">{tr('{selected} IMPACT', { selected: impact(selected) })}</span>
+            {#if selected.count && selected.kind !== 'zone'}<span class="seen caps">{tr('{count}× SEEN', { count: selected.count })}</span>{/if}
             {#if selected.kind === 'alert'}
-              <span class="sev caps {selected.rule?.severity}">{selected.rule?.severity === 'critical' ? '● CRITICAL' : '● WARNING'}</span>
+              <span class="sev caps {selected.rule?.severity}">{selected.rule?.severity === 'critical' ? tr('● CRITICAL') : tr('● WARNING')}</span>
             {/if}
           </div>
 
           <div class="detail">
-            <div class="kind caps">{selected.kind === 'alert' ? 'ALERT COVERAGE GAP' : selected.kind === 'zone' ? 'ZONE COVERAGE GAP' : selected.kind === 'coverage' ? 'OBSERVABILITY GAP' : 'CAMERA ADVISORY'}</div>
-            <h2 class="stitle">{selected.title}</h2>
-            <p class="swhy">{selected.why}</p>
+            <div class="kind caps">{selected.kind === 'alert' ? tr('ALERT COVERAGE GAP') : selected.kind === 'zone' ? tr('ZONE COVERAGE GAP') : selected.kind === 'coverage' ? tr('OBSERVABILITY GAP') : tr('CAMERA ADVISORY')}</div>
+            <h2 class="stitle">{trServer(selected.title)}</h2>
+            <p class="swhy">{trServer(selected.why)}</p>
 
             <div class="evidence">
               {#if rep(selected.cam) !== null}
                 <div class="ev">
-                  <div class="evk caps">CAMERA REPUTATION</div>
+                  <div class="evk caps">{tr('CAMERA REPUTATION')}</div>
                   <div class="bar"><span class="fill" style={`width:${Math.round((rep(selected.cam) as number) * 100)}%`}></span></div>
                   <div class="evv caps">{Math.round((rep(selected.cam) as number) * 100)}%</div>
                 </div>
               {/if}
               {#if tags(selected.cam).length}
                 <div class="ev">
-                  <div class="evk caps">WHAT HAPPENS HERE</div>
+                  <div class="evk caps">{tr('WHAT HAPPENS HERE')}</div>
                   <div class="chips">{#each tags(selected.cam) as t}<span class="chip caps">{t}</span>{/each}</div>
                 </div>
               {/if}
@@ -313,44 +315,44 @@
             <div class="actions">
               {#if selected.kind === 'alert'}
                 {#if done.includes(selected.title)}
-                  <span class="ok caps">✓ RULE ADDED · WATCHING NOW</span>
+                  <span class="ok caps">{tr('✓ RULE ADDED · WATCHING NOW')}</span>
                 {:else}
                   <button class="go caps" disabled={busy === selected.title} onclick={() => accept(selected)}>
-                    {busy === selected.title ? 'ADDING_' : '+ CREATE ALERT'}
+                    {busy === selected.title ? tr('ADDING_') : tr('+ CREATE ALERT')}
                   </button>
                   {#if isZone(selected) && camId(selected.cam)}
-                    <button class="zone caps" onclick={() => drawZone(selected)} title="Draw the watch zone on this camera">◱ DRAW ZONE</button>
+                    <button class="zone caps" onclick={() => drawZone(selected)} title={tr('Draw the watch zone on this camera')}>{tr('◱ DRAW ZONE')}</button>
                   {/if}
                 {/if}
               {:else if selected.kind === 'zone'}
                 {#if done.includes(selected.title)}
-                  <span class="ok caps">✓ ZONE + ALERT CREATED · WATCHING NOW</span>
+                  <span class="ok caps">{tr('✓ ZONE + ALERT CREATED · WATCHING NOW')}</span>
                 {:else}
                   <button class="go caps" disabled={busy === selected.title} onclick={() => acceptZone(selected)}>
-                    {busy === selected.title ? 'CREATING_' : '+ CREATE ZONE + ALERT'}
+                    {busy === selected.title ? tr('CREATING_') : tr('+ CREATE ZONE + ALERT')}
                   </button>
-                  <button class="zone caps" onclick={resetZone} title="Restore the suggested shape">↺ RESET SHAPE</button>
+                  <button class="zone caps" onclick={resetZone} title={tr('Restore the suggested shape')}>{tr('↺ RESET SHAPE')}</button>
                   {#if camId(selected.cam)}
-                    <button class="zone caps" onclick={() => drawZone(selected)} title="Open the full editor on this camera">◱ FULL EDITOR</button>
+                    <button class="zone caps" onclick={() => drawZone(selected)} title={tr('Open the full editor on this camera')}>{tr('◱ FULL EDITOR')}</button>
                   {/if}
                 {/if}
               {:else if selected.kind === 'coverage'}
-                <button class="go caps" onclick={() => openCoverage(selected)}>⛨ OPEN COVERAGE REPORT</button>
+                <button class="go caps" onclick={() => openCoverage(selected)}>{tr('⛨ OPEN COVERAGE REPORT')}</button>
                 {#if camId(selected.cam)}
-                  <button class="zone caps" onclick={() => drawZone(selected)} title="Open this camera">◉ OPEN CAMERA</button>
+                  <button class="zone caps" onclick={() => drawZone(selected)} title={tr('Open this camera')}>{tr('◉ OPEN CAMERA')}</button>
                 {/if}
               {:else}
-                <span class="advnote caps">HEALTH ADVISORY · NO RULE TO ADD</span>
+                <span class="advnote caps">{tr('HEALTH ADVISORY · NO RULE TO ADD')}</span>
                 {#if camId(selected.cam)}
-                  <button class="zone caps" onclick={() => drawZone(selected)} title="Open this camera">◉ OPEN CAMERA</button>
+                  <button class="zone caps" onclick={() => drawZone(selected)} title={tr('Open this camera')}>{tr('◉ OPEN CAMERA')}</button>
                 {/if}
               {/if}
             </div>
-            <div class="hint caps">↑↓ NAVIGATE · ⏎ {selected.kind === 'zone' ? 'CREATE ZONE' : 'CREATE'} · {selected.kind === 'zone' ? 'DRAG CORNERS · ' : isZone(selected) ? 'Z DRAW ZONE · ' : ''}ESC CLOSE</div>
+            <div class="hint caps">{[tr('↑↓ NAVIGATE'), `⏎ ${selected.kind === 'zone' ? tr('CREATE ZONE') : tr('CREATE')}`, selected.kind === 'zone' ? tr('DRAG CORNERS') : isZone(selected) ? tr('Z DRAW ZONE') : '', tr('ESC CLOSE')].filter(Boolean).join(' · ')}</div>
           </div>
           {/key}
         {:else}
-          <div class="empty caps">SELECT A RECOMMENDATION</div>
+          <div class="empty caps">{tr('SELECT A RECOMMENDATION')}</div>
         {/if}
       </main>
     </div>
