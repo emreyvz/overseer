@@ -106,6 +106,13 @@ def test_schema_error_names_the_place():
     assert schema_error({"items": [True]}, s) is not None
 
 
+def test_nullable_choice_is_sent_in_a_form_providers_accept():
+    s = strict_schema({"type": ["string", "null"], "enum": ["person", None]})
+    assert s == {"anyOf": [{"type": "string", "enum": ["person"]}, {"type": "null"}]}
+    assert schema_error(None, s) is None and schema_error("person", s) is None
+    assert schema_error("dog", s) is not None
+
+
 def _brain(llm, **limits):
     llm.limits = {**DEFAULT_LIMITS, **limits}
     out = []

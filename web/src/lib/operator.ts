@@ -1,9 +1,9 @@
-// OVERSEER — AI Operator: turn a natural-language (typed or spoken) command into a chain of
-// concrete system actions, then run them. A fast deterministic router handles the common,
-// unambiguous commands with zero latency; anything complex or multi-step is planned by the LLM
-// (server /api/ai/operate) which returns the same {steps,say} shape. While a plan runs, the
-// screen border lights up (green = navigation/query, red = alarm/critical) so the operator can
-// see the AI is driving, and every step is written to a transparent transcript.
+// OVERSEER: AI Operator. A typed or spoken command goes to the operator agent on the server
+// (lib/aiAgent.ts), which looks things up in the record itself and names UI actions to run here;
+// every result goes back to it, so it can react to what really happened. Without a provider, or
+// when it does not answer, a deterministic router handles the common commands. While it works, the
+// screen border lights up (green = navigation/query, red = alarm/critical) and every step is
+// written to a transparent transcript.
 import { get, writable } from 'svelte/store'
 import {
   mode, activeCam, cameras, stage, forensicSeed, zoneEditor, alertRules, watchlistOpen, operatorOpen,
@@ -12,7 +12,7 @@ import {
   povZoom, muted, frame, system, narrateOn, followOn, xrayOn, enhanceMode, selectedDetection,
   flashBanner, triggerGlitch, coverage, coverageScreen, blindSpots, grainScreen, grainStatus,
   divergences, dreamConsole, dreamStatus, bedrockQuery, bedrockResult, bedrockAsOf,
-  probes, probeFrames, eardrumDrawer, listenPlacing, type Mode,
+  probes, probeFrames, eardrumDrawer, listenPlacing, aiCenterOpen, conn, type Mode,
 } from './stores'
 import { setFogTask } from './fog'
 import { runQuery as runBedrock } from './bedrock'
@@ -25,6 +25,7 @@ import { zones, delZone } from './zones'
 import { recordFeedback } from './feedback'
 import { aiStatus } from './ai'
 import { sfx, toggleMute } from './audio'
+import { agentStop, agentTurn, type AgentCall, type AgentPost, type AgentResult } from './aiAgent'
 
 // A compact guide to the whole app, given to the assistant so it can answer "how do I…" and
 // "what does X do" questions about ANY feature, not just run commands.
@@ -34,7 +35,8 @@ SCREENS (open by voice/text, a nav button, or a key): POV live view; Roster (peo
 filter by colour/type/height/BOLO); Forensic (appearance search by colour/type/plate/time); Watchlist;
 Smart Suggestions (key G — proactive alert & zone recommendations you accept in one click); Spatial 3D
 (key D — lift a frame into a 3D scene); Storage; Cases; Alerts board (all alerts across cameras);
-Alert Rules; Zone editor (key Z).
+Alert Rules; Zone editor (key Z); AI Center (key J: shift briefing, incidents, what the AI did on its
+own and why).
 HOW TO ADD AN ALERT: three ways — (1) open Smart Suggestions (G) and accept a proposed rule; (2) open
 Alert Rules and add one; (3) just tell me, e.g. "alarm on loitering at the store" or "alarm if you see
 a weapon" (a weapon turns on weapon detection which auto-alerts).
@@ -49,8 +51,9 @@ EXPERIENTIAL: Follow-Cam (key F or the FOLLOW button on a locked target's card) 
 Live Narration (key N) speaks what the camera sees; Occlusion X-ray shows subjects behind cover;
 Enhance (key E or the ⊹ ENHANCE button) lets you drag a box on the frame to clarify that region.
 SHORTCUTS: I operator, G suggestions, Z zone, W watchlist, A forensic, D spatial 3D, N narration,
-F follow, E enhance, 1-9 switch camera, SPACE command palette.
-YOU (the operator) can chain 70+ actions from one sentence and answer questions from live data.`
+F follow, E enhance, J AI Center, 1-9 switch camera, SPACE command palette.
+AI AUTHORITY: the operator console settings (the gear) set how much the AI may do on its own (OBSERVE,
+ASSIST, ACT), its hourly budget and whether it patrols the cameras.`
 
 // ---- operator state (read by the border overlay + the console transcript) ------------------
 export type BorderKind = 'nav' | 'alert'
@@ -64,7 +67,7 @@ function olog(text: string, kind: LogKind = 'step') {
   operatorLog.update((l) => [...l.slice(-60), { t: Date.now(), text, kind }])
 }
 
-// ---- plan shape (shared with the server planner) -------------------------------------------
+// ---- plan shape -------------------------------------------
 // A step may name its result with `as`, and later steps may reference it in args as "$name"
 // (data passing) — e.g. find a car `as:"car"`, then watch {subject:"$car"}. This is what lets the
 // Operator run a real chain: "go to the street cam, if there's a car add it to the watchlist,
@@ -72,8 +75,9 @@ function olog(text: string, kind: LogKind = 'step') {
 export type Step = { action: string; args?: Record<string, unknown>; as?: string }
 export type Plan = { steps?: Step[]; say?: string; ask?: string; border?: BorderKind; disabled?: boolean }
 // An action returns either a human summary string, or {say, value} where `value` is the data a
-// later step consumes via `as` + "$ref".
-type ActionResult = string | { say?: string; value?: unknown } | void
+// later step consumes via `as` + "$ref". ok:false says that nothing was done, and why.
+type ActionResult = string | { say?: string; value?: unknown; ok?: boolean } | void
+const fail = (say: string) => ({ ok: false, say })
 
 // ---- helpers -------------------------------------------------------------------------------
 function findCam(q: string) {
@@ -87,13 +91,53 @@ function findCam(q: string) {
   )
 }
 
-const MODES: Mode[] = ['pov', 'montage', 'topology', 'forensic', 'archive', 'case', 'roster']
+// The camera an action is about: the named one, else the active one. A name that matches nothing is
+// an error, never the active camera.
+function camFor(q: unknown) {
+  const s = q == null ? '' : String(q).trim()
+  const cam = findCam(/^(active|current)$/i.test(s) ? '' : s)
+  if (cam) return { cam }
+  return { err: fail(s ? `no camera called ${s}; there are: ${get(cameras).map((c) => c.name).join(', ')}` : 'no camera is active') }
+}
+
+// Put a camera on screen. Its picture arrives seconds later, so questions about the live view wait
+// for it (livePicture) instead of reading the previous camera's boxes.
+let switchedAt = 0, onlineAt = 0, seenAt = 0
+conn.subscribe((c) => { if (c === 'online') onlineAt = Date.now() })
+detections.subscribe(() => { seenAt = Date.now() })
+function goCam(cam: { id: string; name: string }) {
+  if (cam.id !== get(activeCam) && !SIM) switchedAt = Date.now()
+  stage.set('live'); mode.set('pov')
+  activeCam.set(cam.id)
+  if (!SIM) sendCommand(`connect:${cam.name}`)
+}
+async function livePicture(): Promise<boolean> {
+  for (const end = Date.now() + 10_000; switchedAt && Date.now() < end;) {
+    if (onlineAt >= switchedAt && seenAt > onlineAt) switchedAt = 0
+    else await new Promise((r) => setTimeout(r, 150))
+  }
+  return !switchedAt
+}
+
+// A subject as find_subject returns it, or just its roster id.
+type Subject = { id?: string; cls?: string; plate?: string | null; subject_uid?: number | null; last_ts?: number; name?: string }
+async function subjectOf(v: unknown): Promise<Subject | undefined> {
+  if (v && typeof v === 'object') return v as Subject
+  const id = v == null ? '' : String(v).trim().toUpperCase()
+  if (!id) return undefined
+  const e = await api.rosterGet(id).catch(() => null)
+  return e?.id ? { id: e.id, cls: e.cls, plate: e.plate, subject_uid: e.subject_uid ?? null, last_ts: e.last_ts, name: '' } : undefined
+}
+
+const MODES: Mode[] = ['pov', 'montage', 'topology', 'forensic', 'archive', 'case', 'roster', 'bedrock']
 
 // ---- the action registry: the whole system's controllable surface -------------------------
 // Each action drives real stores / API. Adding a capability here makes it available to both the
 // deterministic router and the LLM planner. Returns a short human summary for the transcript.
 type Action = (args: Record<string, unknown>) => Promise<ActionResult> | ActionResult
 const S = (v: unknown, d = '') => (v == null ? d : String(v))
+// an on/off argument; absent means on, and a model may well send "false" as text
+const isOn = (v: unknown) => !(v === false || v === 0 || /^(false|off|no|0)$/i.test(S(v)))
 // resolve "$name" args against the running chain's result bag (data passing between steps)
 function resolveArgs(args: Record<string, unknown> | undefined, bag: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}
@@ -118,33 +162,30 @@ export const ACTIONS: Record<string, Action> = {
       assistant: () => operatorOpen.set(true),
       command: () => commandOpen.set(true),
       enroll: () => { stage.set('live'); mode.set('pov'); objectRegister.set(true) },
-      spatial: () => { const c = get(activeCam); if (c) { stage.set('live'); mode.set('pov'); spatialOpen.set(c) } },
+      ai_center: () => aiCenterOpen.set(true),
     }
+    if (n === 'spatial') return ACTIONS.open_spatial({})
     if (opener[n]) { opener[n](); return `opened ${n}` }
-    return `no such screen: ${n}`
+    return fail(`no such screen: ${n}`)
   },
 
   switch_camera: ({ name }) => {
     const cam = findCam(S(name))
-    if (!cam) return `camera not found: ${S(name)}`
-    stage.set('live'); mode.set('pov')
-    activeCam.set(cam.id)
-    if (!SIM) sendCommand(`connect:${cam.name}`)
+    if (!cam || !S(name).trim()) return fail(`camera not found: ${S(name)}; there are: ${get(cameras).map((c) => c.name).join(', ')}`)
+    goCam(cam)
     sfx('glitch'); flashBanner(`> ${cam.name}`, false, 900)
     return `switched to ${cam.name}`
   },
 
-  // Multi-camera live wall (montage). Optional `cameras` selects which feeds to prioritise.
-  side_by_side: ({ cameras: names }) => {
+  // Multi-camera live wall (montage). It always shows every feed.
+  side_by_side: () => {
     stage.set('live'); mode.set('montage'); triggerGlitch(180)
-    const list = Array.isArray(names) ? names.map((n) => S(n)) : []
-    if (list.length) return `live wall: ${list.join(', ')}`
     return 'live wall (all cameras)'
   },
 
   forensic_search: ({ query, time }) => {
     const q = S(query)
-    if (!q) return 'nothing to search'
+    if (!q) return fail('nothing to search')
     forensicSeed.set(time ? `${q} @${S(time)}` : q)
     stage.set('live'); mode.set('forensic')
     return `searching: ${q}`
@@ -164,10 +205,10 @@ export const ACTIONS: Record<string, Action> = {
       color: color != null ? S(color).toLowerCase() : undefined,
       subtype: subtype != null ? S(subtype).toLowerCase() : undefined,
       height: height != null ? S(height).toLowerCase() : undefined,
-      bolo: watched != null ? watched !== false : undefined,
+      bolo: watched != null ? isOn(watched) : undefined,
       query: query != null ? S(query) : undefined,
     })
-    const bits = [cls, color, subtype, height, watched ? 'watched' : ''].map((x) => S(x)).filter(Boolean)
+    const bits = [cls, color, subtype, height, watched != null && isOn(watched) ? 'watched' : ''].map((x) => S(x)).filter(Boolean)
     return `roster filtered${bits.length ? ': ' + bits.join(' ') : ''}`
   },
 
@@ -175,31 +216,33 @@ export const ACTIONS: Record<string, Action> = {
   search_forensic: ({ kind, color, height, subtype, make, query, time }) => {
     const terms = [kind, color, height, subtype, make, query].map((x) => S(x)).filter(Boolean)
     const seed = terms.join(' ').trim()
-    if (!seed && !time) return 'nothing to search'
+    if (!seed && !time) return fail('nothing to search')
     forensicSeed.set(time ? `${seed} @${S(time)}` : seed)
     stage.set('live'); mode.set('forensic')
     return `forensic search: ${seed || S(time)}`
   },
 
   describe_scene: async ({ camera }) => {
-    const id = findCam(S(camera))?.id ?? get(activeCam)
-    if (!id) return 'no active camera to describe'
-    const r = await api.aiDescribe(String(id)).catch(() => null)
-    return r?.description || (r?.disabled ? 'scene description needs a vision model' : 'could not describe the scene')
+    const { cam, err } = camFor(camera)
+    if (!cam) return err
+    if (cam.id === get(activeCam) && !(await livePicture())) return fail(`no picture from ${cam.name} yet`)
+    const r = await api.aiDescribe(cam.id).catch(() => null)
+    return r?.description || fail(r?.disabled ? 'scene description needs a vision model' : 'could not describe the scene')
   },
   // Look at the live frame and answer a visual question (colour, object, what someone holds…) —
   // sends a snapshot to the vision model, for anything not in our structured data.
   ask_vision: async ({ question, camera }) => {
-    const id = findCam(S(camera))?.id ?? get(activeCam)
-    if (!id) return 'no camera to look at'
-    const q = S(question); if (!q) return 'what should I look for in the frame?'
-    const r = await api.aiVqa(String(id), q).catch(() => null)
-    return r?.answer || (r?.disabled ? 'this needs a vision model configured (settings ⚙)' : 'could not read the frame')
+    const { cam, err } = camFor(camera)
+    if (!cam) return err
+    const q = S(question); if (!q) return fail('what should I look for in the frame?')
+    if (cam.id === get(activeCam) && !(await livePicture())) return fail(`no picture from ${cam.name} yet`)
+    const r = await api.aiVqa(cam.id, q).catch(() => null)
+    return r?.answer || fail(r?.disabled ? 'this needs a vision model configured (settings ⚙)' : 'could not read the frame')
   },
 
   create_case: async ({ name }) => {
     const c = await api.addCase(S(name, 'CASE')).catch(() => null)
-    if (!c) return 'could not create the case'
+    if (!c) return fail('could not create the case')
     investigateCase.set(c.id); stage.set('live'); mode.set('case')
     return `case created: ${S(name, 'CASE')}`
   },
@@ -209,6 +252,7 @@ export const ACTIONS: Record<string, Action> = {
   // "alarm on weapons" turns weapon detection on, which then auto-alerts on sight.
   set_module: ({ key, on }) => {
     const q = S(key).toLowerCase().trim()
+    if (!q) return fail('which module?')
     const mods = get(modules)
     const m = mods.find((x) => x.key === q)
       || mods.find((x) => x.label.toLowerCase() === q)
@@ -216,28 +260,28 @@ export const ACTIONS: Record<string, Action> = {
       || (/track/.test(q) ? mods.find((x) => x.key === 'track') : undefined)
       || (/(day.?night|night)/.test(q) ? mods.find((x) => x.key === 'daynight') : undefined)
       || mods.find((x) => x.key.includes(q) || x.label.toLowerCase().includes(q))
-    if (!m) return `no such module: ${q}`
-    const want = on !== false
+    if (!m) return fail(`no such module: ${q}; there are: ${mods.map((x) => x.key).join(', ')}`)
+    const want = isOn(on)
     if (m.on !== want) toggleModule(m.key)
     return `${m.label.toLowerCase()} ${want ? 'on' : 'off'}`
   },
   watch_plate: async ({ plate }) => {
     const p = S(plate).toUpperCase().replace(/\s+/g, '')
-    if (!p) return 'no plate given'
-    await api.watchPlate(p, true).catch(() => {})
-    return `watching plate ${p} — a re-read on any camera will alert`
+    if (!p) return fail('no plate given')
+    if (!(await api.watchPlate(p, true).catch(() => null))) return fail(`could not add ${p} to the watchlist`)
+    return `watching plate ${p}: a re-read on any camera will alert`
   },
 
   // Standing rule (e.g. "alarm if you see a weapon") — NOT an immediate alarm.
   create_alert_rule: async ({ text }) => {
     const r = await api.aiRule(S(text), true).catch(() => null)
     if (r?.created) return `alert rule created: ${r.rule?.name ?? S(text)}`
-    if (r?.disabled) return 'rule creation needs the AI configured'
-    return 'could not create the rule'
+    return fail(r?.disabled ? 'rule creation needs the AI configured' : 'could not create the rule')
   },
 
   // ---- queries: answer questions from live data (the app's core purpose) -------------------
-  count: ({ cls }) => {
+  count: async ({ cls }) => {
+    if (!(await livePicture())) return fail('the camera has not sent a picture yet, so there is nothing to count')
     const want = S(cls, 'person').toLowerCase()
     const live = get(detections).filter((d) => !d.coasting)
     const n = want === 'any'
@@ -262,7 +306,8 @@ export const ACTIONS: Record<string, Action> = {
   // Find the most recent roster subject matching cls (+ optional camera / colour). Returns the
   // subject as `value` so later steps can consume it via `as` + "$ref".
   find_subject: async ({ cls, camera, color }) => {
-    const rows = await api.roster().catch(() => [] as any[])
+    const rows = await api.roster().catch(() => null)
+    if (!rows) return fail('the roster is unavailable')
     const want = S(cls).toLowerCase()
     const cam = S(camera).toLowerCase()
     const col = S(color).toLowerCase()
@@ -274,35 +319,35 @@ export const ACTIONS: Record<string, Action> = {
     })
     cand.sort((a, b) => (b.last_ts ?? 0) - (a.last_ts ?? 0))
     const hit = cand[0]
-    if (!hit) return `no ${want || 'subject'}${cam ? ' on ' + camera : ''} found`
+    if (!hit) return fail(`no ${want || 'subject'}${cam ? ' on ' + camera : ''} found`)
     const label = `${hit.cls}${hit.plate ? ' ' + hit.plate : ''}`
     return { say: `found a ${label}`, value: { id: hit.id, cls: hit.cls, plate: hit.plate, subject_uid: hit.subject_uid ?? null, last_ts: hit.last_ts, name: '' } }
   },
   // Add a found subject to the watchlist and optionally name it.
   watch_subject: async ({ subject, name }) => {
-    const s = subject as { id?: string; name?: string } | undefined
-    if (!s?.id) return 'no subject to add to the watchlist'
-    await api.watchRoster(s.id, true).catch(() => {})
+    const s = await subjectOf(subject)
+    if (!s?.id) return fail('no subject to add to the watchlist')
+    if (!(await api.watchRoster(s.id, true).catch(() => null))) return fail('could not add the subject to the watchlist')
     const nm = S(name)
     if (nm) { annotate(s.id, { alias: nm }); s.name = nm }
     return `added ${nm || 'the subject'} to the watchlist`
   },
   // Super-resolution "clarify" of a subject's photo (uses the persistent subject if available).
   super_fuse: async ({ subject }) => {
-    const s = subject as { id?: string; subject_uid?: number | null; name?: string } | undefined
-    if (!s?.id) return 'no subject to enhance'
+    const s = await subjectOf(subject)
+    if (!s?.id) return fail('no subject to enhance')
     const who = s.name || 'the subject'
     if (s.subject_uid != null) {
       const r = await api.subjectReconstruct(s.subject_uid).catch(() => null)
       if (r) return `enhanced ${who}'s photo (super-fuse)`
     }
     const r = await api.supercut(s.id).catch(() => null)
-    return r?.url ? `built an enhanced supercut for ${who}` : `could not enhance ${who}'s photo`
+    return r?.url ? `built an enhanced supercut for ${who}` : fail(`could not enhance ${who}'s photo`)
   },
   // When was this subject last seen.
-  last_seen: ({ subject }) => {
-    const s = subject as { last_ts?: number; name?: string } | undefined
-    if (!s?.last_ts) return 'no sighting on record for that subject'
+  last_seen: async ({ subject }) => {
+    const s = await subjectOf(subject)
+    if (!s?.last_ts) return fail('no sighting on record for that subject')
     const when = new Date(s.last_ts).toLocaleString()
     return `${s.name || 'the subject'} was last seen ${when}`
   },
@@ -315,29 +360,33 @@ export const ACTIONS: Record<string, Action> = {
   },
   reset_view: () => { povZoom.set({ zoom: 1, x: 0, y: 0 }); return 'view reset' },
   next_camera: ({ dir }) => {
-    const list = get(cameras); if (!list.length) return 'no cameras'
+    const list = get(cameras); if (!list.length) return fail('no cameras')
     const i = Math.max(0, list.findIndex((c) => c.id === get(activeCam)))
     const cam = list[(i + (Number(dir) || 1) + list.length) % list.length]
-    stage.set('live'); mode.set('pov'); activeCam.set(cam.id)
-    if (!SIM) sendCommand(`connect:${cam.name}`)
+    goCam(cam)
     return `switched to ${cam.name}`
   },
   go_home: () => { stage.set('select'); return 'back to the map' },
-  fullscreen: ({ on }) => {
-    const want = on !== false
-    try { if (want && !document.fullscreenElement) document.documentElement.requestFullscreen?.(); else if (!want) document.exitFullscreen?.() } catch { /* noop */ }
+  fullscreen: async ({ on }) => {
+    const want = isOn(on)
+    try {
+      if (want && !document.fullscreenElement) await document.documentElement.requestFullscreen()
+      else if (!want && document.fullscreenElement) await document.exitFullscreen()
+    } catch { return fail('the window refused; press F11') }   // browsers want a recent key or click
     return want ? 'fullscreen on' : 'fullscreen off'
   },
   mute: ({ on }) => {
-    const want = on !== false
+    const want = isOn(on)
     if (get(muted) !== want) toggleMute()
     return want ? 'muted' : 'unmuted'
   },
 
   // ---- alerts / analysis --------------------------------------------------------------------
-  acknowledge_alerts: () => {
+  // `before` keeps an alert that arrived while the operator was being asked out of it.
+  acknowledge_alerts: ({ before }) => {
     let n = 0
-    alerts.update((l) => l.map((a) => { if (!a.ack) n++; return { ...a, ack: true } }))
+    const until = Number(before) || Infinity
+    alerts.update((l) => l.map((a) => { if (a.ack || a.ts > until) return a; n++; return { ...a, ack: true } }))
     return `acknowledged ${n} alert${n === 1 ? '' : 's'}`
   },
   summarize: async () => {
@@ -347,20 +396,25 @@ export const ACTIONS: Record<string, Action> = {
     ]
     if (!ev.length) return 'nothing to summarise yet'
     const r = await api.aiSummarize(ev).catch(() => null)
-    return r?.summary || (r?.disabled ? 'summaries need the AI configured' : 'could not summarise')
+    return r?.summary || fail(r?.disabled ? 'summaries need the AI configured' : 'could not summarise')
   },
   correlate_alerts: async () => {
     const al = get(alerts).slice(0, 20).map((a) => ({ ts: new Date(a.ts).toLocaleTimeString(), severity: a.severity, type: a.type, cam: a.cam, summary: a.summary }))
     if (!al.length) return 'no alerts to correlate'
     const r = await api.aiCorrelate(al).catch(() => null)
-    if (r?.disabled) return 'correlation needs the AI configured'
-    if (r?.result?.incident) return `${r.result.title || 'incident'}: ${r.result.assessment || ''}${r.result.action ? ` — ${r.result.action}` : ''}`
-    return r?.result?.assessment || 'the alerts look independent'
+    if (!r || r.disabled) return fail(r ? 'correlation needs the AI configured' : 'could not check the alerts')
+    if (r?.result?.incident) return `${r.result.title || 'incident'}: ${r.result.assessment || ''}${r.result.action ? ` ${r.result.action}` : ''}`
+    return r?.result?.assessment || (r.result ? 'the alerts look independent' : fail('could not check the alerts'))
   },
 
   // ---- status queries -----------------------------------------------------------------------
-  camera_status: ({ camera }) => {
-    const camName = findCam(S(camera))?.name ?? get(cameras).find((c) => c.id === get(activeCam))?.name ?? 'the camera'
+  camera_status: async ({ camera }) => {
+    const { cam, err } = camFor(camera)
+    if (!cam) return err
+    const camName = cam.name
+    // the live numbers only exist for the camera on screen
+    if (cam.id !== get(activeCam)) return `${camName} is ${cam.health ?? 'not on screen'}; switch to it for live numbers`
+    if (!(await livePicture())) return fail(`no picture from ${camName} yet`)
     const f = get(frame)
     const live = get(detections).filter((d) => !d.coasting)
     const ppl = live.filter((d) => d.cls === 'person').length
@@ -368,10 +422,12 @@ export const ACTIONS: Record<string, Action> = {
     return `${camName}: ${f.fps.toFixed(0)} fps, brightness ${Math.round(f.brightness)}, ${ppl} people, ${veh} vehicles right now`
   },
   camera_dna: async ({ camera }) => {
-    const camName = findCam(S(camera))?.name ?? get(cameras).find((c) => c.id === get(activeCam))?.name
+    const { cam, err } = camFor(camera)
+    if (!cam) return err
+    const camName = cam.name
     const r = await api.cameraDna().catch(() => null)
     const c = r?.cameras?.find((x) => x.name === camName)
-    if (!c) return `no profile yet for ${camName ?? 'that camera'}`
+    if (!c) return fail(`no profile yet for ${camName}`)
     const tags = (c.dna ?? []).join(', ') || 'still learning'
     return `${camName}: ${tags} (reputation ${Math.round((c.reputation ?? 0) * 100)}%)`
   },
@@ -381,7 +437,7 @@ export const ACTIONS: Record<string, Action> = {
   },
   storage_status: async () => {
     const r = await api.storage().catch(() => null)
-    return r ? `${r.recordings} recordings, ${r.sizeGB.toFixed(2)} GB used` : 'storage info unavailable'
+    return r ? `${r.recordings} recordings, ${r.sizeGB.toFixed(2)} GB used` : fail('storage info unavailable')
   },
   list_cameras: () => {
     const names = get(cameras).map((c) => c.name)
@@ -394,11 +450,11 @@ export const ACTIONS: Record<string, Action> = {
   busiest_camera: async ({ go }) => {
     const r = await api.cameraDna().catch(() => null)
     const cams = (r?.cameras ?? []) as Array<{ name?: string; person?: number; vehicle?: number }>
-    if (!cams.length) return 'no activity data yet'
+    if (!cams.length) return fail('no activity data yet')
     const top = [...cams].sort((a, b) => ((b.person ?? 0) + (b.vehicle ?? 0)) - ((a.person ?? 0) + (a.vehicle ?? 0)))[0]
-    if (go === true) {
+    if (go != null && isOn(go)) {
       const c = get(cameras).find((x) => x.name === top.name)
-      if (c) { stage.set('live'); mode.set('pov'); activeCam.set(c.id); if (!SIM) sendCommand(`connect:${c.name}`) }
+      if (c) goCam(c)
     }
     return `busiest is ${top.name} (${(top.person ?? 0) + (top.vehicle ?? 0)} seen)`
   },
@@ -414,36 +470,37 @@ export const ACTIONS: Record<string, Action> = {
   // ---- alerts: top / explain / advise / open a case -----------------------------------------
   latest_alert: () => {
     const a = get(alerts)[0]
-    return a ? `latest: ${a.severity} ${a.type} at ${a.cam} — ${a.summary}` : 'no alerts'
+    return a ? `latest: ${a.severity} ${a.type} at ${a.cam}: ${a.summary}` : 'no alerts'
   },
   explain_alert: async () => {
-    const a = get(alerts)[0]; if (!a) return 'no alert to explain'
+    const a = get(alerts)[0]; if (!a) return fail('no alert to explain')
     const r = await api.aiExplain({ type: a.type, summary: a.summary, cam: a.cam }).catch(() => null)
-    return r?.explanation || (r?.disabled ? 'explanations need the AI configured' : 'could not explain that alert')
+    return r?.explanation || fail(r?.disabled ? 'explanations need the AI configured' : 'could not explain that alert')
   },
   advise_alert: async () => {
-    const a = get(alerts)[0]; if (!a) return 'no alert to advise on'
+    const a = get(alerts)[0]; if (!a) return fail('no alert to advise on')
     const r = await api.aiAdvise({ type: a.type, summary: a.summary, cam: a.cam }).catch(() => null)
-    return r?.action || (r?.disabled ? 'advice needs the AI configured' : 'no advice')
+    return r?.action || fail(r?.disabled ? 'advice needs the AI configured' : 'no advice')
   },
   case_from_alert: async () => {
-    const a = get(alerts)[0]; if (!a) return 'no alert to open a case from'
+    const a = get(alerts)[0]; if (!a) return fail('no alert to open a case from')
     const c = await api.caseFromAlert({ ts: String(a.ts), severity: a.severity, type: a.type, cam: a.cam, summary: a.summary }).catch(() => null)
-    if (c?.id == null) return 'could not open a case'
+    if (c?.id == null) return fail('could not open a case')
     investigateCase.set(c.id); stage.set('live'); mode.set('case')
     return `opened a case for ${a.type}`
   },
   search_events: async ({ query }) => {
-    const q = S(query); if (!q) return 'ask a question about recent events'
+    const q = S(query); if (!q) return fail('ask a question about recent events')
     const ev = get(timeline).slice(0, 60).map((e) => ({ ts: new Date(e.ts).toLocaleTimeString(), type: e.type, cam: e.cam, label: e.label }))
     if (!ev.length) return 'no events on the timeline yet'
     const r = await api.aiSearchEvents(q, ev).catch(() => null)
-    return r?.result?.answer || (r?.disabled ? 'semantic search needs the AI configured' : 'no matching events')
+    return r?.result?.answer || fail(r?.disabled ? 'semantic search needs the AI configured' : 'could not search the events')
   },
 
   // ---- roster stats ---------------------------------------------------------
   count_subjects: async ({ cls, color, subtype }) => {
-    const rows = await api.roster().catch(() => [] as any[])
+    const rows = await api.roster().catch(() => null)
+    if (!rows) return fail('the roster is unavailable')
     const c = S(cls).toLowerCase(), col = S(color).toLowerCase(), st = S(subtype).toLowerCase()
     const n = rows.filter((r) =>
       (!c || r.cls === c) &&
@@ -453,7 +510,8 @@ export const ACTIONS: Record<string, Action> = {
     return `${n} ${desc} seen this session`
   },
   list_watched: async () => {
-    const rows = await api.roster().catch(() => [] as any[])
+    const rows = await api.roster().catch(() => null)
+    if (!rows) return fail('the roster is unavailable')
     const w = rows.filter((r) => r.watched)
     return w.length
       ? `${w.length} watched: ${w.slice(0, 6).map((r) => (r.attrs?.upper_color ? r.attrs.upper_color + ' ' : '') + r.cls).join(', ')}`
@@ -470,7 +528,7 @@ export const ACTIONS: Record<string, Action> = {
   // ---- forensic plate + stats + help ----------------------------------------
   find_plate: ({ plate }) => {
     const p = S(plate).toUpperCase().replace(/\s+/g, '')
-    if (!p) return 'give a plate to search for'
+    if (!p) return fail('give a plate to search for')
     forensicSeed.set(p); stage.set('live'); mode.set('forensic')
     return `searching for plate ${p}`
   },
@@ -478,7 +536,7 @@ export const ACTIONS: Record<string, Action> = {
     const nowMs = Date.now()
     const win = /week|hafta|7/.test(S(period)) ? 7 : 1
     const r = await api.stats((nowMs - win * 86400000) / 1000, nowMs / 1000).catch(() => null)
-    if (!r) return 'stats unavailable'
+    if (!r) return fail('stats unavailable')
     const top = Object.entries(r).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, v]) => `${v} ${k.toLowerCase()}`)
     return top.length ? `last ${win}d: ${top.join(', ')}` : 'no events in that window'
   },
@@ -488,63 +546,76 @@ export const ACTIONS: Record<string, Action> = {
     + 'brief you, and chain all of it together. Just say what you want.',
 
   // ---- more alert / subject / panel control ----------------------------------
-  mark_false: () => {
-    const a = get(alerts)[0]; if (!a) return 'no alert to mark'
+  // The alert the operator was asked about, when it is named; else the newest.
+  mark_false: ({ uid, ts, type, cam }) => {
+    const list = get(alerts)
+    const a = uid ? list.find((x) => x.uid === uid)
+      : type ? list.find((x) => x.type === type && x.cam === cam && x.ts >= (Number(ts) || 0))
+      : list[0]
+    if (!a) return fail('no alert to mark')
     recordFeedback(a.type, a.cam, 'false')
     alerts.update((l) => l.map((x) => (x === a ? { ...x, ack: true } : x)))
     return `marked "${a.type}" at ${a.cam} as a false alarm`
   },
   unwatch_subject: async ({ subject }) => {
-    const s = subject as { id?: string; name?: string } | undefined
-    if (!s?.id) return 'no subject to remove'
-    await api.watchRoster(s.id, false).catch(() => {})
+    const s = await subjectOf(subject)
+    if (!s?.id) return fail('no subject to remove')
+    if (!(await api.watchRoster(s.id, false).catch(() => null))) return fail('could not take the subject off the watchlist')
     return `removed ${s.name || 'the subject'} from the watchlist`
   },
   relationships: async ({ subject }) => {
-    const s = subject as { id?: string } | undefined
-    if (!s?.id) return 'no subject given'
+    const s = await subjectOf(subject)
+    if (!s?.id) return fail('no subject given')
     const r = await api.entityRelationships(s.id).catch(() => null)
-    const a = r?.associates ?? []
+    if (!r) return fail('relationships are unavailable')
+    const a = r.associates ?? []
     return a.length
       ? `${a.length} associates; most often with a ${a[0].cls}${a[0].plate ? ' ' + a[0].plate : ''} (${a[0].count}×)`
       : 'no associates found for that subject'
   },
   alerts_here: ({ camera }) => {
-    const camName = findCam(S(camera))?.name ?? get(cameras).find((c) => c.id === get(activeCam))?.name
+    const { cam, err } = camFor(camera)
+    if (!cam) return err
+    const camName = cam.name
     const n = get(alerts).filter((x) => x.cam === camName && !x.ack).length
-    return `${n} active alert${n === 1 ? '' : 's'} on ${camName ?? 'this camera'}`
+    return `${n} active alert${n === 1 ? '' : 's'} on ${camName}`
   },
   close_panels: () => {
     zoneEditor.set(false); alertRules.set(false); objectRegister.set(false); storageScreen.set(false)
     watchlistOpen.set(false); suggestionsOpen.set(false); alertsScreen.set(false); spatialOpen.set(null)
+    aiCenterOpen.set(false); petRegistry.set(false); commandOpen.set(false); timelineOpen.set(false)
+    dreamConsole.set(null); coverageScreen.set(false); grainScreen.set(false); eardrumDrawer.set(false)
     return 'closed the open panels'
   },
   reconnect: () => {
     const c = get(cameras).find((x) => x.id === get(activeCam))
-    if (!c) return 'no active camera'
+    if (!c) return fail('no active camera')
     if (!SIM) sendCommand(`connect:${c.name}`)
     return `reconnecting ${c.name}`
   },
 
   // ---- cases / objects / pets / spatial / timeline / plates ------------------
   open_case: async ({ id, name }) => {
-    if (id != null && !isNaN(Number(id))) { investigateCase.set(Number(id)); stage.set('live'); mode.set('case'); return `opened case ${id}` }
-    if (name) {
-      const list = await api.cases().catch(() => [])
-      const c = list.find((x) => x.name.toLowerCase().includes(S(name).toLowerCase()))
-      if (c) { investigateCase.set(c.id); stage.set('live'); mode.set('case'); return `opened case ${c.name}` }
+    if (id != null || name) {
+      const list = await api.cases().catch(() => null)
+      if (!list) return fail('the cases are unavailable')
+      const c = id != null ? list.find((x) => x.id === Number(id)) : list.find((x) => x.name.toLowerCase().includes(S(name).toLowerCase()))
+      if (!c) return fail(`no case ${id != null ? 'with id ' + S(id) : 'called ' + S(name)}`)
+      investigateCase.set(c.id); stage.set('live'); mode.set('case')
+      return `opened case ${c.name}`
     }
     stage.set('live'); mode.set('case'); return 'opened cases'
   },
   list_cases: async () => {
-    const list = await api.cases().catch(() => [])
+    const list = await api.cases().catch(() => null)
+    if (!list) return fail('the cases are unavailable')
     return list.length ? `${list.length} case${list.length === 1 ? '' : 's'}: ${list.slice(0, 6).map((c) => c.name).join(', ')}` : 'no cases yet'
   },
   summarize_case: async ({ id }) => {
     const cid = id != null && !isNaN(Number(id)) ? Number(id) : get(investigateCase)
-    if (cid == null) return 'open a case first, or tell me which one'
+    if (cid == null) return fail('open a case first, or tell me which one')
     const d = await api.caseDetail(Number(cid)).catch(() => null)
-    if (!d) return 'could not load that case'
+    if (!d) return fail('could not load that case')
     if (d.aiSummary) return d.aiSummary
     const ev = (d.events ?? []).slice(0, 30).map((e) => ({ type: (e as { type?: string }).type ?? '?', cam: (e as { cam?: string }).cam ?? '', label: (e as { label?: string }).label }))
     const r = ev.length ? await api.aiSummarize(ev).catch(() => null) : null
@@ -558,21 +629,22 @@ export const ACTIONS: Record<string, Action> = {
   track_object: () => { stage.set('live'); mode.set('pov'); objectRegister.set(true); return 'draw a box around the object to track' },
   find_pet: () => { stage.set('live'); mode.set('pov'); petRegistry.set(true); return 'pet finder opened' },
   open_spatial: ({ camera }) => {
-    const id = findCam(S(camera))?.id ?? get(activeCam)
-    if (!id) return 'no camera for the 3D scene'
-    stage.set('live'); mode.set('pov'); spatialOpen.set(String(id))
-    return '3D scene'
+    const { cam, err } = camFor(camera)
+    if (!cam) return err
+    stage.set('live'); mode.set('pov'); spatialOpen.set(cam.id)
+    return `3D scene of ${cam.name} opened`
   },
-  timeline: ({ on }) => { timelineOpen.set(on !== false); return on === false ? 'timeline hidden' : 'timeline open' },
+  timeline: ({ on }) => { timelineOpen.set(isOn(on)); return !isOn(on) ? 'timeline hidden' : 'timeline open' },
   list_plates: async () => {
     const r = await api.watchedPlates().catch(() => null)
-    const p = r?.plates ?? []
+    if (!r) return fail('the plate list is unavailable')
+    const p = r.plates ?? []
     return p.length ? `watching ${p.length} plate${p.length === 1 ? '' : 's'}: ${p.join(', ')}` : 'no plates on the watchlist'
   },
   unwatch_plate: async ({ plate }) => {
     const p = S(plate).toUpperCase().replace(/\s+/g, '')
-    if (!p) return 'which plate?'
-    await api.watchPlate(p, false).catch(() => {})
+    if (!p) return fail('which plate?')
+    if (!(await api.watchPlate(p, false).catch(() => null))) return fail(`could not take ${p} off the watchlist`)
     return `stopped watching ${p}`
   },
 
@@ -584,36 +656,38 @@ export const ACTIONS: Record<string, Action> = {
   quietest_camera: async () => {
     const r = await api.cameraDna().catch(() => null)
     const cams = (r?.cameras ?? []).filter((c) => (c.frames ?? 0) > 20)
-    if (!cams.length) return 'not enough data yet'
+    if (!cams.length) return fail('not enough data yet')
     const q = [...cams].sort((a, b) => ((a.person ?? 0) + (a.vehicle ?? 0)) - ((b.person ?? 0) + (b.vehicle ?? 0)))[0]
     return `quietest is ${q.name} (${(q.person ?? 0) + (q.vehicle ?? 0)} seen)`
   },
   night_cameras: async () => {
     const r = await api.cameraDna().catch(() => null)
-    const n = (r?.cameras ?? []).filter((c) => (c.dna ?? []).some((t) => /night/.test(t))).map((c) => c.name)
+    if (!r) return fail('camera profiles are unavailable')
+    const n = (r.cameras ?? []).filter((c) => (c.dna ?? []).some((t) => /night/.test(t))).map((c) => c.name)
     return n.length ? `night-dominant: ${n.join(', ')}` : 'no night-dominant cameras'
   },
   flagged_cameras: async () => {
     const r = await api.cameraDna().catch(() => null)
-    const f = (r?.cameras ?? []).filter((c) => (c.reputation ?? 1) < 0.4 && (c.frames ?? 0) > 30).map((c) => c.name)
+    if (!r) return fail('camera profiles are unavailable')
+    const f = (r.cameras ?? []).filter((c) => (c.reputation ?? 1) < 0.4 && (c.frames ?? 0) > 30).map((c) => c.name)
     return f.length ? `low detection quality: ${f.join(', ')}` : 'all cameras look healthy'
   },
   where_seen: async ({ subject }) => {
-    const s = subject as { id?: string } | undefined
-    if (!s?.id) return 'no subject given'
+    const s = await subjectOf(subject)
+    if (!s?.id) return fail('no subject given')
     const e = await api.rosterGet(s.id).catch(() => null)
     const trailCams = (e?.trail ?? []).map((t) => (t as { cam?: string }).cam).filter(Boolean)
     const uniq = [...new Set([e?.first_cam, ...trailCams, e?.cam].filter(Boolean))]
     return uniq.length ? `seen on: ${uniq.join(' → ')}` : 'no camera trail recorded'
   },
   locate: async ({ subject }) => {
-    const s = subject as { id?: string; name?: string } | undefined
-    if (!s?.id) return 'no subject to locate'
+    const s = await subjectOf(subject)
+    if (!s?.id) return fail('no subject to locate')
     const r = await api.findAcross(s.id).catch(() => null)
     const top = (r?.matches ?? []).slice().sort((a, b) => b.score - a.score)[0]
-    if (!top) return `couldn't locate ${s.name || 'the subject'} right now`
+    if (!top) return fail(`couldn't locate ${s.name || 'the subject'} right now`)
     const cam = get(cameras).find((c) => c.id === top.camId || c.name === top.cam)
-    if (cam) { stage.set('live'); mode.set('pov'); activeCam.set(cam.id); if (!SIM) sendCommand(`connect:${cam.name}`) }
+    if (cam) goCam(cam)
     return `${s.name || 'the subject'} is on ${top.cam} (${Math.round(top.score * 100)}% match)`
   },
   repeat_last: () => {
@@ -623,25 +697,25 @@ export const ACTIONS: Record<string, Action> = {
 
   // ---- experiential: narrate / follow-cam / occlusion x-ray ------------------
   narrate: ({ on }) => {
-    const want = on !== false
+    const want = isOn(on)
     if (want) { stage.set('live'); mode.set('pov') }
     narrateOn.set(want)
     return want ? 'live narration on — I will describe the scene aloud' : 'narration off'
   },
   follow: ({ on }) => {
-    const want = on !== false
-    if (want && !get(selectedDetection)) return 'lock onto a target first, then I can follow it'
+    const want = isOn(on)
+    if (want && !get(selectedDetection)) return fail('lock onto a target first, then I can follow it')
     followOn.set(want)
     return want ? 'follow-cam on' : 'follow-cam off'
   },
   xray: ({ on }) => {
-    const want = on !== false
+    const want = isOn(on)
     xrayOn.set(want)
     return `occlusion x-ray ${want ? 'on — subjects behind cover stay tracked' : 'off'}`
   },
   // Social X-ray: draw each person's attention direction + who is interacting with whom.
   social_xray: ({ on }) => {
-    const want = on !== false
+    const want = isOn(on)
     if (want) { stage.set('live'); mode.set('pov') }
     const m = get(modules).find((x) => x.key === 'social')
     if (m && m.on !== want) toggleModule('social')
@@ -649,10 +723,10 @@ export const ACTIONS: Record<string, Action> = {
   },
   // Walkthrough: open the 3D view in live mode so you can move through the scene as it rebuilds.
   walkthrough: ({ camera }) => {
-    const id = camera ? (findCam(S(camera))?.id ?? get(activeCam)) : get(activeCam)
-    if (!id) return 'no camera selected for the 3D walkthrough'
-    stage.set('live'); mode.set('pov'); walkthroughAuto.set(true); spatialOpen.set(String(id))
-    return 'opening the 3D walkthrough — the scene keeps rebuilding; drag to move through it in 3D'
+    const { cam, err } = camFor(camera)
+    if (!cam) return err
+    stage.set('live'); mode.set('pov'); walkthroughAuto.set(true); spatialOpen.set(cam.id)
+    return 'opening the 3D walkthrough: the scene keeps rebuilding; drag to move through it in 3D'
   },
   enhance: () => {
     stage.set('live'); mode.set('pov'); enhanceMode.set(true)
@@ -661,7 +735,7 @@ export const ACTIONS: Record<string, Action> = {
 
   // ── FOG OF WAR ────────────────────────────────────────────────────────────────────────────
   fog_of_war: ({ on }) => {
-    const want = on !== false
+    const want = isOn(on)
     if (want) { stage.set('live'); mode.set('pov') }
     const m = get(modules).find((x) => x.key === 'unseen')
     if (m && m.on !== want) toggleModule('unseen')
@@ -680,7 +754,7 @@ export const ACTIONS: Record<string, Action> = {
   coverage_task: ({ task }) => {
     const t = S(task).toLowerCase()
     const valid = ['detect', 'observe', 'recognise', 'recognize', 'identify']
-    if (!valid.includes(t)) return `pick one of: detect, observe, recognise, identify`
+    if (!valid.includes(t)) return fail('pick one of: detect, observe, recognise, identify')
     setFogTask((t === 'recognize' ? 'recognise' : t) as DoriTask)
     return `coverage is now measured against the ${t} standard`
   },
@@ -695,7 +769,7 @@ export const ACTIONS: Record<string, Action> = {
 
   // ── GRAIN ─────────────────────────────────────────────────────────────────────────────────
   grain: ({ on }) => {
-    const want = on !== false
+    const want = isOn(on)
     if (want) { stage.set('live'); mode.set('pov') }
     const m = get(modules).find((x) => x.key === 'grain')
     if (m && m.on !== want) toggleModule('grain')
@@ -703,7 +777,8 @@ export const ACTIONS: Record<string, Action> = {
       ? 'grain on — showing the learned current of this place, and how ordinary each subject is'
       : 'grain off'
   },
-  who_is_odd: () => {
+  who_is_odd: async () => {
+    if (!(await livePicture())) return fail('the camera has not sent a picture yet')
     const odd = get(detections).filter((d) => d.conformity?.state === 'unusual')
     if (!odd.length) {
       const st = get(grainStatus)
@@ -729,7 +804,7 @@ export const ACTIONS: Record<string, Action> = {
 
   // ── DREAMSTATE ────────────────────────────────────────────────────────────────────────────
   dreamstate: ({ on }) => {
-    const want = on !== false
+    const want = isOn(on)
     if (want) { stage.set('live'); mode.set('pov') }
     const m = get(modules).find((x) => x.key === 'dream')
     if (m && m.on !== want) toggleModule('dream')
@@ -755,7 +830,8 @@ export const ACTIONS: Record<string, Action> = {
   dream_sensitivity: async ({ sigma }) => {
     const v = Math.max(3, Math.min(8, Number(sigma) || 5))
     const cam = get(activeCam)
-    if (cam && !SIM) await api.dreamThreshold(cam, v).catch(() => undefined)
+    if (!cam) return fail('no camera is active')
+    if (!SIM && !(await api.dreamThreshold(cam, v).catch(() => null))) return fail('could not change the threshold')
     return `divergence threshold set to ${v.toFixed(1)} sigma`
   },
 
@@ -767,15 +843,16 @@ export const ACTIONS: Record<string, Action> = {
     if (SIM) return `asking bedrock: ${question}`
     try {
       const r = await api.aiBedrock(question)
-      if (!r.query) return r.say ?? 'I could not turn that into a query I can run'
+      if (!r.query) return fail(r.say ?? 'I could not turn that into a query I can run')
       bedrockQuery.set(r.query)
       await runBedrock(r.query)
       const res = get(bedrockResult)
       return {
-        say: res ? `${res.entities.length} match${res.entities.length === 1 ? '' : 'es'} in the record` : 'query ran',
+        ok: !!res,
+        say: res ? `${res.entities.length} match${res.entities.length === 1 ? '' : 'es'} in the record` : 'the query did not run',
         value: res?.entities.length ?? 0,
       }
-    } catch { return 'bedrock is unreachable' }
+    } catch { return fail('bedrock is unreachable') }
   },
   bedrock_asof: async ({ when }) => {
     // belief-time travel: "what did we know last Tuesday"
@@ -790,7 +867,7 @@ export const ACTIONS: Record<string, Action> = {
 
   // ── EARDRUM ───────────────────────────────────────────────────────────────────────────────
   listen: ({ on }) => {
-    const want = on !== false
+    const want = isOn(on)
     if (want) { stage.set('live'); mode.set('pov'); listenPlacing.set(true) }
     else listenPlacing.set(false)
     const m = get(modules).find((x) => x.key === 'listen')
@@ -818,8 +895,12 @@ export const ACTIONS: Record<string, Action> = {
   },
   set_baseline: async () => {
     const list = get(probes).filter((p) => p.kind !== 'ref')
-    if (!list.length) return 'place a probe first'
-    if (!SIM) for (const p of list) await api.probeBaseline(p.id).catch(() => undefined)
+    if (!list.length) return fail('place a probe first')
+    if (!SIM) {
+      const saved = await Promise.all(list.map((p) => api.probeBaseline(p.id).then((x) => x.ok !== false).catch(() => false)))
+      const n = saved.filter(Boolean).length
+      if (n < list.length) return fail(`baseline frozen for ${n} of ${list.length} probes`)
+    }
     return `baseline frozen for ${list.length} probe${list.length === 1 ? '' : 's'}`
   },
 
@@ -1006,94 +1087,205 @@ const ANSWER_ACTIONS = new Set(['count', 'count_people', 'count_vehicles', 'coun
   'list_cases', 'list_plates', 'list_zones', 'quietest_camera', 'night_cameras', 'flagged_cameras',
   'where_seen', 'repeat_last', 'summarize_case', 'alerts_with_clips', 'say'])
 
+// Light the border while it drives. It lingers a beat so a fast chain still registers visually.
+let borderTimer: ReturnType<typeof setTimeout> | undefined
+function border(kind: BorderKind | null) {
+  clearTimeout(borderTimer)
+  if (kind) operatorActive.set(kind)
+  else borderTimer = setTimeout(() => operatorActive.set(null), 900)
+}
+
+type Outcome = { ok: boolean; text: string; value?: unknown }
+async function runAction(action: string, args: Record<string, unknown>): Promise<Outcome> {
+  if (!Object.hasOwn(ACTIONS, action)) return { ok: false, text: `unknown action: ${action}` }
+  try {
+    const r = await ACTIONS[action](args)
+    if (!r || typeof r === 'string') return { ok: true, text: r || 'done' }
+    return { ok: r.ok !== false, text: r.say ?? '', value: r.value }
+  } catch (e) {
+    return { ok: false, text: `${action} failed: ${e instanceof Error ? e.message : String(e)}` }
+  }
+}
+
 export async function runPlan(plan: Plan): Promise<void> {
   if (plan.ask) { olog(plan.ask, 'ask'); return }
   const steps = plan.steps ?? []
   if (!steps.length && plan.say) { olog(plan.say, 'say'); return }
   operatorBusy.set(true)
-  operatorActive.set(plan.border ?? 'nav')
+  border(plan.border ?? 'nav')
   let lastAnswer = ''
   const bag: Record<string, unknown> = {}   // results of prior steps, for "$ref" data passing
   try {
     for (const step of steps) {
-      const fn = ACTIONS[step.action]
-      if (!fn) { olog(`unknown action: ${step.action}`, 'error'); continue }
-      try {
-        const r = await fn(resolveArgs(step.args, bag))
-        const summary = typeof r === 'string' ? r : (r?.say ?? '')
-        const value = typeof r === 'string' || !r ? undefined : r.value
-        if (step.as && value !== undefined) bag[step.as] = value
-        const isAnswer = ANSWER_ACTIONS.has(step.action)
-        if (summary) { olog(summary, isAnswer ? 'say' : 'step'); if (isAnswer) lastAnswer = summary }
-      } catch (e) {
-        olog(`${step.action} failed: ${e instanceof Error ? e.message : String(e)}`, 'error')
-      }
+      if (stopping) { olog('stopped'); return }
+      const r = await runAction(step.action, resolveArgs(step.args, bag))
+      if (step.as && r.value !== undefined) bag[step.as] = r.value
+      const isAnswer = ANSWER_ACTIONS.has(step.action)
+      if (r.text) { olog(r.text, isAnswer ? 'say' : r.ok ? 'step' : 'error'); if (isAnswer || !r.ok) lastAnswer = r.text }
     }
     // The ACTUAL outcome (an answer/verify action's result) wins over the LLM's optimistic "Done"
     // confirmation, so we never say "added to the watchlist" when the subject wasn't found.
     if (lastAnswer) plan.say = lastAnswer            // already logged in the loop
     else if (plan.say) olog(plan.say, 'say')
   } finally {
-    // let the border linger a beat so a fast chain still registers visually
-    setTimeout(() => operatorActive.set(null), 900)
+    stopping = false
+    border(null)
     operatorBusy.set(false)
   }
 }
 
-// ---- top-level entry: route locally, else ask the server planner ---------------------------
-// A request with a sequence marker ("then", "and then", "sonra", "ardından", ";") or several
-// clauses is multi-step: the single-shot deterministic router would grab only the first part and
-// stop, so we send the WHOLE thing to the LLM planner, which builds the full chain.
-function isCompound(cmd: string): boolean {
-  const low = cmd.toLowerCase()
-  if (/(;|\bsonra\b|\bsonrasında\b|\bardından\b|daha sonra|then\b|after that|and then|ve sonra|bir de)/.test(low)) return true
-  // several imperative verbs -> likely a chain
-  const verbs = (low.match(/\b(geç|git|aç|bul|ara|ekle|yap|getir|göster|oluştur|netleştir|izle|say|switch|go|open|find|search|add|make|get|show|create|enhance|watch|count)\b/g) || []).length
-  return verbs >= 2
+// ---- the agent loop --------------------------------------------------------------------------
+// A question that waits for the operator's yes. `local` is set when it came from the local router.
+export type Confirm = { id: string; question: string; local?: Plan }
+export const operatorConfirm = writable<Confirm | null>(null)
+
+const newSession = () => `op_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+let session = newSession()      // one conversation per app load, until NEW
+let stopping = false
+let inFlight: AbortController | null = null
+
+/** End the running command after its current step. */
+export function stopOperator() {
+  if (!get(operatorBusy) || stopping) return
+  stopping = true
+  agentStop(session)
+  inFlight?.abort()
 }
 
-export async function operate(command: string): Promise<Plan> {
-  const cmd = command.trim()
-  if (!cmd) return { say: '' }
-  olog(cmd, 'you')
-  // When a provider is configured, the LLM interprets EVERYTHING — no local keyword guessing, so a
-  // stray word never fires the wrong command. The deterministic router is only a fallback for when
-  // there is no LLM at all.
-  const aiUp = get(aiStatus).enabled
-  const local = aiUp ? null : routeCommand(cmd)
-  if (local) { await runPlan(local); return local }
-  // LLM fallback: give the planner live context so it can resolve references.
-  const context = {
-    cameras: get(cameras).map((c) => c.name),
+/** Forget the conversation and clear the transcript. */
+export function newConversation() {
+  stopOperator()
+  session = newSession()
+  operatorConfirm.set(null)
+  operatorLog.set([])
+}
+
+// What is on screen right now. Sent with every post, so the server's tools know it too.
+function liveContext() {
+  const list = get(alerts)
+  const brief = (a: (typeof list)[number]) =>
+    ({ uid: a.uid, ts: a.ts, severity: a.severity, type: a.type, cam: a.cam, summary: a.summary, ack: a.ack })
+  const target = get(selectedDetection)
+  return {
     active_camera: get(cameras).find((c) => c.id === get(activeCam))?.name ?? null,
-    mode: get(mode),
-    actions: Object.keys(ACTIONS),
+    mode: get(stage) === 'select' ? 'camera map' : get(mode),
+    modules: get(modules).filter((m) => m.on).map((m) => m.key),
+    zones: get(zones).slice(0, 30).map((z) => ({ name: z.name, kind: z.kind, camera: get(cameras).find((c) => c.id === z.cam)?.name ?? z.cam })),
+    alerts: list.slice(0, 60).map(brief),
+    latest_alert: list[0] ? brief(list[0]) : null,
+    selected: target ? { id: target.id, cls: target.cls } : null,
   }
+}
+
+const smallValue = (v: unknown) => {
+  try { return v !== undefined && JSON.stringify(v).length <= 1500 ? v : undefined } catch { return undefined }
+}
+
+// Run one command to its end: post, run the actions that come back, post their results, repeat.
+async function drive(first: Pick<AgentPost, 'command' | 'results'>, onNavigate?: () => void): Promise<Plan> {
+  const steps: Step[] = []
+  const mine = session
+  const log = (text: string, kind: LogKind = 'step') => { if (mine === session) olog(text, kind) }
+  let body = first
+  stopping = false
+  operatorBusy.set(true)
   try {
-    const plan = (await api.aiOperate(cmd, context)) as Plan
-    if (plan?.disabled) { olog('the AI Operator needs a provider configured (settings ⚙)', 'error'); return plan }
-    // A question the planner didn't turn into actions or an answer -> answer it.
-    if (!plan?.steps?.length && !plan?.say && !plan?.ask) {
-      // If it is about the scene (not a how-to), LOOK at the active camera and answer from the frame
-      // — so "what is the boat at the dock?" gets a visual answer instead of a dead-end chat reply.
-      const howTo = /\bhow (do|to|can) i\b|how to|nas[ıi]l|nereden|where.*(button|setting|menu|option|tab)|hangi (men[üu]|ekran|sekme)/i.test(cmd)
-      const camId = get(activeCam)
-      if (camId && !howTo) {
-        const r = await api.aiVqa(String(camId), cmd).catch(() => null)
-        if (r?.answer) { olog(r.answer, 'say'); return { say: r.answer } }
+    for (let round = 0; round < 40; round++) {
+      inFlight = new AbortController()
+      const r = await agentTurn({ session: mine, guide: APP_GUIDE, context: liveContext(), ...body }, inFlight.signal)
+      if (stopping || r?.stopped) { log('stopped'); return { steps } }
+      if (r?.disabled || !r || (r.failed && !r.say)) {
+        if (first.command && !steps.length) return await driveLocally(first.command, !!r?.disabled)
+        const say = 'the AI did not answer'
+        log(say, 'error')
+        return { steps, say }
       }
-      const { reply, disabled } = await api.aiChat(
-        cmd, `${APP_GUIDE}\n\nAnswer the operator concisely. For "how do I…" or "what does X do" give the
-quick steps from the guide above; for anything else answer in 1-2 sentences.`)
-      const say = disabled ? 'chat needs a provider configured (settings ⚙)' : (reply || 'no answer')
-      olog(say, 'say')
-      return { say }
+      for (const t of r.trace ?? []) log(t)
+      if (r.calls?.length) {
+        const results: AgentResult[] = []
+        for (const call of r.calls) {
+          results.push(await runCall(call, steps, log, onNavigate))
+          if (stopping) { log('stopped'); return { steps } }
+        }
+        body = { results }
+        continue
+      }
+      if (r.confirm) {
+        if (mine !== session) return { steps }
+        operatorConfirm.set({ id: r.confirm.id, question: r.confirm.question })
+        log(r.confirm.question, 'ask')
+        return { steps, ask: r.confirm.question }
+      }
+      if (r.ask) log(r.ask, 'ask')
+      else if (r.say) log(r.say, r.failed ? 'error' : 'say')
+      return { steps, say: r.say, ask: r.ask }
     }
-    await runPlan(plan)
-    return plan
-  } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e)
-    olog(`could not plan that: ${msg}`, 'error')
-    return { say: msg }
+    return { steps }
+  } finally {
+    inFlight = null
+    stopping = false
+    border(null)
+    operatorBusy.set(false)
   }
+}
+
+async function runCall(call: AgentCall, steps: Step[], log: (t: string, k?: LogKind) => void, onNavigate?: () => void): Promise<AgentResult> {
+  const step: Step = { action: call.action, args: call.args ?? {} }
+  border(call.action === 'create_alert_rule' || (call.action === 'set_module' && /weapon/i.test(S(step.args?.key))) ? 'alert' : 'nav')
+  if (planNavigates({ steps: [step] })) onNavigate?.()
+  const r = await runAction(step.action, step.args ?? {})
+  steps.push(step)
+  log(r.text || call.action.replace(/_/g, ' '), r.ok ? 'step' : 'error')
+  return { id: call.id, ok: r.ok, text: r.text, value: smallValue(r.value) }
+}
+
+// The provider is configured but gave nothing: use the local router. It guesses from keywords, so
+// here too nothing is deleted or silenced before the operator says yes.
+const ASK_FIRST = new Set(['clear_zones', 'acknowledge_alerts', 'mark_false'])
+async function driveLocally(cmd: string, disabled: boolean): Promise<Plan> {
+  const plan = routeCommand(cmd)
+  if (!plan) {
+    olog(disabled ? 'the AI Operator is switched off in the settings ⚙' : 'the AI did not answer, and this is not a command I know without it', 'error')
+    return { disabled: true }
+  }
+  const risky = disabled ? undefined : plan.steps?.find((s) => ASK_FIRST.has(s.action))
+  if (risky) {
+    const question = `The AI is not answering. Run "${risky.action.replace(/_/g, ' ')}"?`
+    operatorConfirm.set({ id: 'local', question, local: plan })
+    olog(question, 'ask')
+    return { ask: question }
+  }
+  await runPlan(plan)
+  return plan
+}
+
+/** The operator's answer to the pending question. */
+export async function answerConfirm(yes: boolean, onNavigate?: () => void): Promise<Plan> {
+  const c = get(operatorConfirm)
+  if (!c || get(operatorBusy)) return {}
+  operatorConfirm.set(null)
+  olog(yes ? 'yes' : 'no', 'you')
+  if (!c.local) return drive({ results: [{ id: c.id, ok: yes, text: yes ? 'yes' : 'no' }] }, onNavigate)
+  if (!yes) { olog('left as it was', 'say'); return { say: 'left as it was' } }
+  await runPlan(c.local)
+  return c.local
+}
+
+// ---- top-level entry ---------------------------------------------------------------------------
+/** Carry out a command. `onNavigate` is called just before the screen changes. */
+export async function operate(command: string, onNavigate?: () => void): Promise<Plan> {
+  const cmd = command.trim()
+  if (!cmd || get(operatorBusy)) return { say: '' }
+  stopping = false
+  const pending = get(operatorConfirm)
+  if (pending?.local && /^\W*(yes|ok|okay|evet|tamam|no|hayır|hayir)\W*$/i.test(cmd)) return answerConfirm(!/no|hay/i.test(cmd), onNavigate)
+  operatorConfirm.set(null)     // the server reads a typed yes or no itself
+  olog(cmd, 'you')
+  // With a provider the agent interprets EVERYTHING, so a stray keyword never fires the wrong
+  // command. The deterministic router is only for when there is none, or it does not answer.
+  if (get(aiStatus).enabled) return drive({ command: cmd }, onNavigate)
+  const local = routeCommand(cmd)
+  if (local) { await runPlan(local); return local }
+  olog('the AI Operator needs a provider configured (settings ⚙)', 'error')
+  return { disabled: true }
 }

@@ -134,9 +134,6 @@ export const api = {
   aiAdvise: (alert: { type: string; summary: string; cam: string }) => post<{ action: string | null; disabled?: boolean }>(`/api/ai/advise`, { alert }),
   aiSearchEvents: (text: string, events: { ts: string; type: string; cam: string; label?: string }[]) =>
     post<{ result: { answer?: string; matches?: number[] } | null; disabled?: boolean }>(`/api/ai/searchevents`, { text, events }),
-  // AI Operator: plan a natural-language command into a chain of system actions.
-  aiOperate: (command: string, context: unknown) =>
-    post<{ steps?: { action: string; args?: Record<string, unknown>; as?: string }[]; say?: string; ask?: string; border?: 'nav' | 'alert'; disabled?: boolean }>(`/api/ai/operate`, { command, context }),
   // Offline speech-to-text: POST recorded audio bytes, get back the transcript.
   stt: async (audio: Blob, lang?: string): Promise<{ text: string | null; disabled?: boolean }> => {
     const r = await fetch(`${API_BASE}/api/stt${lang ? `?lang=${lang}` : ''}`, { method: 'POST', body: audio })

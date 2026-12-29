@@ -22,6 +22,7 @@ import cv2
 import numpy as np
 
 from alerts.engine import AlertEngine
+from alerts.model import Alert
 from alerts.summary import EventSummarizer
 from alerts.threat import ThreatScorer, escalate
 from camera.file_reader import FileLoopReader
@@ -330,6 +331,7 @@ class Backend:
         from .ai_brain import AiBrain
         from .ai_sentinel import Sentinel
         self.brain = AiBrain(self.ai, self._emit)
+        self._case_summaries: dict[int, tuple[list, str]] = {}   # case id -> (events, summary)
         self.agent = OperatorAgent(self)
         self.sentinel = Sentinel(self)
         self.analyst = Analyst(self)
@@ -355,12 +357,14 @@ class Backend:
             d = msg["d"]
             d.setdefault("uid", uuid.uuid4().hex[:12])   # so a later AI verdict can find this alert
             if not d.get("snapshot") and not d.get("clip"):
-                snap = self._alert_snapshot()
+                snap = self._camera_still(d.get("cam"))
                 if snap:
                     d["snapshot"] = snap
-                clip = self._save_clip()
+                clip = self._save_clip() if self._is_active_camera(d.get("cam")) else None
                 if clip:
                     d["clip"] = clip
+            if not d.pop("stored", False):
+                self._store_alert(d)
             # BEDROCK: every alert becomes a fact with its provenance, so an alert is queryable
             # alongside everything else rather than living only in its own list. Point events go
             # straight in; the debouncer is only for values that persist.
@@ -384,6 +388,22 @@ class Backend:
             self._loop.call_soon_threadsafe(lambda: self._loop.create_task(self._broadcast(msg)))
         except RuntimeError:
             pass
+
+    def _store_alert(self, d: dict[str, Any]) -> None:
+        """Keep an alert that no rule raised (weapon, watchlist, patrol, ...), so history, stats and
+        briefings know about it too."""
+        try:
+            cam = d.get("cam")
+            sid = (self._source_id if self._is_active_camera(cam) else
+                   next((s.id for s in self.db.list_sources() if s.name == cam), None))
+            kind = str(d.get("type") or "ALERT")
+            self.db.add_alert(Alert(
+                rule_id=0, rule_name=kind, event_type=kind, source_id=sid,
+                severity=str(d.get("severity") or "info"), summary=str(d.get("summary") or kind),
+                timestamp=float(d.get("ts") or time.time() * 1000) / 1000,
+                snapshot_path=d.get("snapshot"), clip_path=d.get("clip")))
+        except Exception:
+            log.warning("could not store an alert", exc_info=True)
 
     @staticmethod
     def _ai_hook(fn: Any, d: dict[str, Any]) -> None:
@@ -951,7 +971,7 @@ class Backend:
         self._emit({"t": "alert", "d": {
             "ts": now * 1000, "severity": "critical", "type": "PLATE WATCHLIST HIT",
             "summary": f"Plate {p} read on {cam or '—'}", "cam": cam or "", "ack": False,
-            "snapshot": self._alert_snapshot(), "reason": f"Watched plate {p} detected",
+            "snapshot": self._camera_still(cam), "reason": f"Watched plate {p} detected",
         }})
 
     def _roster_plate_hit(self, plate: str, cam: str | None) -> None:
@@ -1044,7 +1064,14 @@ class Backend:
         try:
             evs = [{"type": t["type"], "cam": t["cam"], "label": t.get("summary", "")}
                    for t in timeline if t["type"]][:40]
-            ai_summary = self.ai.summarize(evs) if evs else None
+            # the same events give the same summary, so reopening a case costs nothing
+            seen = self._case_summaries.get(case_id)
+            if seen and seen[0] == evs:
+                ai_summary = seen[1]
+            elif evs and self.ai.feature("summarize"):
+                ai_summary = self.ai.summarize(evs)
+                if ai_summary:
+                    self._case_summaries[case_id] = (evs, ai_summary)
         except Exception:  # noqa: BLE001
             ai_summary = None
         cams = sorted({t["cam"] for t in timeline if t["cam"]})
@@ -1773,6 +1800,19 @@ class Backend:
             return f"/snapshots/{rel}"
         except Exception:  # noqa: BLE001
             return None
+
+    def _is_active_camera(self, cam: str | None) -> bool:
+        """Whether an alert's camera name is the one on screen. No name means the active one."""
+        return cam in (None, "", "—") or cam == self._source_name(self._source_id)
+
+    def _camera_still(self, cam: str | None) -> str | None:
+        """An alert still from the camera the alert names. Roster and plate hits come from any
+        camera, and a picture of a different place is worse than none."""
+        if self._is_active_camera(cam):
+            return self._alert_snapshot()
+        src = next((s for s in self.db.list_sources() if s.name == cam), None)
+        frame = self._source_frame(src) if src is not None else None
+        return self._alert_snapshot(frame) if frame is not None else None
 
     def _frame_dims(self) -> tuple[int, int]:
         """(w, h) of the latest analysed frame, or a sane default."""
@@ -2759,7 +2799,7 @@ class Backend:
                 "ts": alert.timestamp * 1000, "severity": severity,
                 "type": type_en, "summary": f"{type_en} · {self._source_name(alert.source_id)}",
                 "cam": self._source_name(alert.source_id), "ack": False,
-                "snapshot": snap_url, "clip": clip_url, "mark": mark,
+                "snapshot": snap_url, "clip": clip_url, "mark": mark, "stored": True,
                 **({"reason": reason} if reason else {}),
             }})
         elif threat.combo and threat.level in ("high", "critical"):

@@ -13,6 +13,9 @@
   import { sfx } from '../../lib/audio'
   import { SIM } from '../../lib/sim'
   import type { BlindKind, BlindSpot, DoriTask } from '../../lib/types'
+  import { aiOn, aiStatus } from '../../lib/ai'
+  import { explainer } from '../../lib/aiAnalyst'
+  import { explainBlock } from '../AiCenter.svelte'
   import LiveThumb from '../LiveThumb.svelte'
   import Explain from '../Explain.svelte'
   import ScreenIntro from '../ScreenIntro.svelte'
@@ -54,6 +57,10 @@
   const transient = $derived(open.filter((s) => !s.persistent))
   const flat = $derived([...persistent, ...transient, ...dismissed])
   const sel = $derived(flat.find((s) => s.id === selId) ?? flat[0] ?? null)
+
+  // the answer depends on the standard and target height it was asked for, so they are part of it
+  const explain = explainer('coverage')
+  $effect(() => explain.follow(cov ? `${cov.sid}:${cov.task}:${cov.target_height_m}` : null))
 
   const pct = (n: number) => `${Math.round(n * 100)}%`
   const ago = (ts: number) => {
@@ -205,6 +212,7 @@
     </div>
   {:else}
     <div class="body">
+      <div class="left">
       <aside class="queue">
         {#if persistent.length}
           <div class="qgrp caps">
@@ -247,6 +255,10 @@
           {/each}
         {/if}
       </aside>
+      {#if aiOn($aiStatus, 'insights')}
+        <div class="xdock">{@render explainBlock($explain, explain.run, 'THIS CAMERA')}</div>
+      {/if}
+      </div>
 
       <main class="stage">
         {#if sel}
@@ -401,6 +413,10 @@
   @keyframes pulse { 50% { opacity: 0.4; } }
 
   .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px 1fr; }
+  .left { display: flex; flex-direction: column; min-height: 0; }
+  .left .queue { flex: 1; min-height: 0; }
+  .xdock { max-height: 50%; overflow-y: auto; padding: 8px; border-top: 1px solid var(--hairline);
+    border-right: 1px solid var(--hairline); }
   .queue { border-right: 1px solid var(--hairline); overflow-y: auto; padding: 12px 10px 40px;
     background: rgba(4,7,10,0.4); }
   .qgrp { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--ink-dim);

@@ -227,6 +227,12 @@ def strict_schema(schema: dict) -> dict:
     """The schema in the form strict structured output wants: every object closed, every property
     required. Say "may be absent" with a null type, not by leaving a property out of `required`."""
     out = dict(schema)
+    if "enum" in out and isinstance(out.get("type"), list):
+        # an enum beside several types is refused, so a nullable choice becomes "choice or null"
+        rest = [t for t in out["type"] if t != "null"]
+        values = [v for v in out["enum"] if v is not None]
+        out = {k: v for k, v in out.items() if k not in ("type", "enum")}
+        out["anyOf"] = [{"type": rest[0], "enum": values}, {"type": "null"}]
     if "properties" in out:
         out["properties"] = {k: strict_schema(v) for k, v in out["properties"].items()}
         out["required"] = list(out["properties"])
@@ -242,7 +248,10 @@ _JSON_TYPES: dict[str, Any] = {
 
 def schema_error(value: Any, schema: dict, path: str = "reply") -> str | None:
     """Why `value` does not fit `schema`, or None. Covers what our own schemas use: type, enum,
-    properties and items. Missing properties count as errors."""
+    anyOf, properties and items. Missing properties count as errors."""
+    if "anyOf" in schema:
+        errors = [schema_error(value, s, path) for s in schema["anyOf"]]
+        return None if None in errors else errors[0]
     types = schema.get("type")
     if types:
         types = [types] if isinstance(types, str) else types
@@ -720,88 +729,6 @@ class LLMClient:
         out.setdefault("select", "entity")
         out.setdefault("limit", 200)
         return out
-
-    def plan_command(self, command: str, context: dict | None = None) -> dict | None:
-        """AI Operator: turn a natural-language command into an ordered plan of system actions.
-        Returns {steps:[{action,args}], say, ask, border}. `context` carries live grounding
-        (camera names, active camera, current screen) so references like 'the store camera'
-        resolve. Returns None when the model can't produce a plan (caller degrades gracefully)."""
-        ctx = context or {}
-        cams = ", ".join(str(c) for c in (ctx.get("cameras") or [])) or "none"
-        active = ctx.get("active_camera") or "none"
-        screen = ctx.get("mode") or "?"
-        prompt = (
-            "You are the planning brain of the AI Operator for a video-surveillance app. YOU decide "
-            "how to fulfil the operator's request by decomposing it into an ordered CHAIN of actions "
-            "from the list below. Do the WHOLE request, not just the first part — if it asks for "
-            "several things, output a step for each, in the right order.\n\n"
-            "ACTIONS (use only these):\n" + _OPERATOR_ACTIONS + "\n\n"
-            'Reply with ONLY this JSON (no prose): {"steps":[{"action":"...","args":{...},"as":"name?"}], '
-            '"say":"one short spoken confirmation or the answer", "border":"nav"|"alert"}.\n\n'
-            "RULES:\n"
-            "- Decompose fully. A request with 'and' / 'then' / 'after that' / commas / multiple verbs "
-            "becomes multiple steps.\n"
-            '- DATA PASSING: name a step\'s result with "as", then reference it later in args as "$name" '
-            "(e.g. find something, then act on it).\n"
-            "- CONDITIONALS ('if there is a car…'): just chain find_subject then the action on its "
-            "result — if nothing is found the later steps simply report that. Do not invent a branch.\n"
-            "- QUESTIONS about another camera: chain switch_camera first, then the query action.\n"
-            "- VISUAL questions about what is on screen — what something IS, its colour/brand/price, "
-            "what someone is holding, what is happening, ANY object even ones we don't detect (a "
-            "boat, a sign, a bag, a building): the plan is ONE step, ask_vision{question:<the FULL "
-            "question>}. NEVER use find_subject / super_fuse / describe_scene / enhance for these. "
-            "Example: 'what is the price and brand of the boat at the dock?' => {\"steps\":[{\"action\""
-            ":\"ask_vision\",\"args\":{\"question\":\"Estimate the brand and price of the boat at the "
-            "dock.\"}}],\"border\":\"nav\"}. For another camera, chain switch_camera first.\n"
-            "- Resolve names against the live context; NEVER invent a camera name. If a needed camera/"
-            "target is truly unspecified and unguessable, return {\"ask\":\"...\",\"steps\":[]}.\n"
-            "- border is \"alert\" only when creating an alarm/critical rule, else \"nav\".\n"
-            "- If the operator asks HOW to do something, WHAT a feature is, or for help (not a command "
-            'to run), return {"steps":[]} with no say — it is answered separately by the app guide.\n\n'
-            "EXAMPLES:\n"
-            'Req: "go to the street cam, if there is a car add it to the watchlist as \'car\', enhance '
-            'its photo, and tell me when it was last seen"\n'
-            '=> {"steps":[{"action":"switch_camera","args":{"name":"Street Cam"}},'
-            '{"action":"find_subject","args":{"cls":"vehicle","camera":"Street Cam"},"as":"car"},'
-            '{"action":"watch_subject","args":{"subject":"$car","name":"car"}},'
-            '{"action":"super_fuse","args":{"subject":"$car"}},'
-            '{"action":"last_seen","args":{"subject":"$car"}}],"say":"On it.","border":"nav"}\n'
-            'Req: "switch to the hotel camera, turn on the heatmap and tell me how busy it is"\n'
-            '=> {"steps":[{"action":"switch_camera","args":{"name":"Hotel"}},'
-            '{"action":"set_module","args":{"key":"heatmap","on":true}},'
-            '{"action":"camera_status","args":{}}],"say":"Here you go.","border":"nav"}\n'
-            'Req: "show me the watched red trucks and how many there are"\n'
-            '=> {"steps":[{"action":"filter_roster","args":{"cls":"vehicle","color":"red","subtype":'
-            '"truck","watched":true}},{"action":"count_subjects","args":{"cls":"vehicle","color":"red",'
-            '"subtype":"truck"}}],"say":"Filtered.","border":"nav"}\n'
-            'Req: "how many people are on the plaza camera?"\n'
-            '=> {"steps":[{"action":"switch_camera","args":{"name":"Plaza"}},'
-            '{"action":"count","args":{"cls":"person"}}],"border":"nav"}\n\n'
-            f"LIVE CONTEXT: cameras=[{cams}]; active_camera={active}; current_screen={screen}.\n"
-            "REQUEST: " + command)
-        plan = self._json(self.chat(
-            prompt, system=("You are a planner that outputs ONLY strict JSON action-chain plans for a "
-                            "surveillance UI. You break complex requests into many ordered steps and "
-                            "pass data between them."),
-            max_tokens=1400, temperature=0.15))
-        if not isinstance(plan, dict):
-            return None
-        steps: list[dict] = []
-        raw = plan.get("steps")
-        if isinstance(raw, list):
-            for s in raw:
-                if isinstance(s, dict) and s.get("action"):
-                    args = s.get("args")
-                    step = {"action": str(s["action"]),
-                            "args": args if isinstance(args, dict) else {}}
-                    if s.get("as"):
-                        step["as"] = str(s["as"])   # named result for data passing
-                    steps.append(step)
-        border = plan.get("border")
-        ask = str(plan.get("ask") or "").strip() or None
-        say = str(plan.get("say") or "").strip() or None
-        return {"steps": steps, "say": say, "ask": ask,
-                "border": border if border in ("nav", "alert") else "nav"}
 
     def correlate(self, alerts: list[dict]) -> dict | None:
         """Reason over recent alerts: are several one unfolding incident? (idea 5)."""

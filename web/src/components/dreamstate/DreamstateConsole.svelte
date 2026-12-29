@@ -16,6 +16,9 @@
   import { sfx } from '../../lib/audio'
   import { SIM } from '../../lib/sim'
   import type { DreamPulse, Divergence } from '../../lib/types'
+  import { aiOn, aiStatus } from '../../lib/ai'
+  import { explainer } from '../../lib/aiAnalyst'
+  import { explainBlock } from '../AiCenter.svelte'
   import LiveThumb from '../LiveThumb.svelte'
   import Explain from '../Explain.svelte'
   import ScreenIntro from '../ScreenIntro.svelte'
@@ -43,6 +46,10 @@
   const flat = $derived([...unjudged, ...flagged, ...expected])
   let selId = $state<number | null>(null)
   const sel = $derived(flat.find((d) => d.id === selId) ?? (open === 'live' ? flat[0] ?? null : flat.find((d) => d.id === open) ?? flat[0] ?? null))
+
+  const explain = explainer('dreamstate')
+  $effect(() => explain.follow(sel?.id))
+  onMount(() => explain.listen())
 
   const when = (ts: number) => new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   const dur = (d: Divergence) => Math.max(1, Math.round(d.area_sigma_s / Math.max(1, d.peak_sigma * d.cells.length)))
@@ -167,6 +174,7 @@
     </div>
   {:else}
     <div class="body">
+      <div class="left">
       <aside class="queue">
         {#if unjudged.length}
           <div class="qgrp caps"><span class="qd u"></span>NEEDS YOUR CALL<span class="qgn">{unjudged.length}</span></div>
@@ -208,6 +216,10 @@
           </div>
         {/if}
       </aside>
+      {#if sel && aiOn($aiStatus, 'insights')}
+        <div class="xdock">{@render explainBlock($explain, explain.run, 'THIS MOMENT')}</div>
+      {/if}
+      </div>
 
       <main class="stage">
         <!-- THE WIPE: memory on the left, the world on the right -->
@@ -348,6 +360,10 @@
   .pulse { animation: pl 1.2s ease-in-out infinite; } @keyframes pl { 50% { opacity: 0.4; } }
 
   .body { flex: 1; min-height: 0; display: grid; grid-template-columns: 320px 1fr; }
+  .left { display: flex; flex-direction: column; min-height: 0; }
+  .left .queue { flex: 1; min-height: 0; }
+  .xdock { max-height: 50%; overflow-y: auto; padding: 8px; border-top: 1px solid var(--hairline);
+    border-right: 1px solid var(--hairline); }
   .queue { border-right: 1px solid var(--hairline); overflow-y: auto; padding: 12px 10px 40px;
     background: rgba(4,7,10,0.4); }
   .qgrp { display: flex; align-items: center; gap: 7px; font-size: 11px; color: var(--ink-dim);

@@ -12,6 +12,7 @@
   import { api } from '../../lib/api'
   import { aiStatus, aiOn } from '../../lib/ai'
   import { recordFeedback } from '../../lib/feedback'
+  import { aiView, likelyFalse, severityNote, verdictLabel } from '../../lib/aiSentinel'
   import type { Alert } from '../../lib/types'
 
   const camIdFor = (a: Alert) => ($cameras.find((c) => c.name === a.cam) ?? $cameras.find((c) => c.id === a.cam))?.id
@@ -38,7 +39,7 @@
     } catch { flashBanner('ADVISE FAILED', true, 1200) }
     advising = false
   }
-  function markFalse(a: Alert) { sfx('click'); recordFeedback(a.type, a.cam, 'false'); flashBanner('MARKED FALSE · LEARNING', false, 1300); dismiss(a) }
+  function markFalse(a: Alert) { sfx('click'); recordFeedback(a.type, a.cam, 'false', a.uid); flashBanner('MARKED FALSE · LEARNING', false, 1300); dismiss(a) }
 
   const SNAP = (import.meta.env.VITE_API_BASE as string | undefined) ?? 'http://127.0.0.1:8787'
   const hhmmss = (ts: number) => {
@@ -50,7 +51,9 @@
   // un-acked alert, most-recent breaking ties — a critical never waits behind a newer
   // info alert. The pending counts give the operator the depth of the queue at a glance.
   const SEV_RANK: Record<string, number> = { critical: 3, warning: 2, info: 1 }
-  let pending = $derived($alerts.filter((a) => !a.ack))
+  // Verdicts and the severities they changed show only while alert verification is on.
+  let shown = $derived(aiView($alerts, aiOn($aiStatus, 'triage')))
+  let pending = $derived(shown.filter((a) => !a.ack))
   let active = $derived(
     [...pending].sort((a, b) => (SEV_RANK[b.severity] ?? 0) - (SEV_RANK[a.severity] ?? 0) || b.ts - a.ts)[0] ?? null,
   ) // the incident to feature
@@ -59,7 +62,7 @@
     warning: pending.filter((a) => a.severity === 'warning').length,
     info: pending.filter((a) => a.severity === 'info').length,
   })
-  let history = $derived($alerts.filter((a) => a.ack).slice(0, 8))
+  let history = $derived(shown.filter((a) => a.ack).slice(0, 8))
   let showHist = $state(false) // recent list collapsed by default
   let replay = $state<string | null>(null) // incident clip being played
   let replayThreat = $state<string | null>(null) // threat id behind the clip
@@ -107,7 +110,7 @@
 <div class="dom">
   {#if active}
     {#key active.threat}
-      <div class="incident sev-{active.severity}">
+      <div class="incident sev-{active.severity}" class:lfalse={likelyFalse(active)}>
         <div class="ihdr caps"><span class="hot">◤ ALERT{#if (active.hits ?? 1) > 1}<span class="rep"> ×{active.hits}</span>{/if}</span><span class="tno">{active.threat}</span></div>
         {#if pending.length > 1}
           <div class="queue caps" title="PENDING ALERTS BY PRIORITY">
@@ -124,6 +127,14 @@
           {#if cid}<div class="snap snapthumb"><LiveThumb id={cid} fps={3} /></div>{/if}
         {/if}
         <div class="event caps">{active.type}</div>
+        {#if active.ai}
+          <div class="aiv caps {active.ai.verdict}">
+            <span class="avc">{verdictLabel(active.ai)}</span>
+            {#if severityNote(active)}<span class="avs">{severityNote(active)}</span>{/if}
+            <div class="avr">{active.ai.reason}</div>
+            {#if active.ai.action && !active.action}<div class="avr ava">▸ {active.ai.action}</div>{/if}
+          </div>
+        {/if}
         <div class="row caps"><span class="k">WHERE</span><span class="v">{active.cam || '—'}</span></div>
         <div class="row caps"><span class="k">WHEN</span><span class="v">{hhmmss(active.ts)}</span></div>
         <div class="row caps"><span class="k">THREAT</span><span class="v">{active.threat}</span></div>
@@ -154,7 +165,7 @@
       </button>
       {#if showHist}
         {#each history as a (a.threat)}
-          <div class="hrow caps sev-{a.severity}">
+          <div class="hrow caps sev-{a.severity}" class:lfalse={likelyFalse(a)}>
             <span class="htx"><span class="ht">[{hhmmss(a.ts)}]</span> {a.type} · {a.cam}</span>
             {#if a.clip}<button class="hrp" title="REPLAY CLIP" onclick={() => openReplay(a)}>▶</button>{/if}
           </div>
@@ -217,6 +228,15 @@
   .qc.qw { color: var(--ink); }
   .aireason { font-size: var(--fs-micro); color: var(--cyan); line-height: 1.4; border-left: 2px solid var(--cyan); padding: 3px 0 3px 6px; }
   .aiaction { font-size: var(--fs-micro); color: var(--ink); line-height: 1.4; border-left: 2px solid var(--ink-dim); padding: 3px 0 3px 6px; }
+  .aiv { font-size: var(--fs-micro); line-height: 1.4; color: var(--ink-dim); }
+  .aiv .avc { display: inline-block; border: 1px solid currentColor; padding: 1px 5px; letter-spacing: var(--tracking); }
+  .aiv.real .avc { color: var(--ink); } .aiv.doubtful .avc { color: var(--amber); }
+  .aiv .avs { margin-left: 6px; color: var(--amber); }
+  .aiv .avr { margin-top: 3px; } .aiv .ava { color: var(--ink); }
+  /* likely false: quieter, never hidden, and the controls stay at full strength */
+  .incident.lfalse { box-shadow: none; border-color: var(--ink-dim); }
+  .incident.lfalse > :not(.btns, .btns2, .aiv) { opacity: 0.5; }
+  .hrow.lfalse { opacity: 0.45; }
   .btns { display: flex; gap: 6px; margin-top: 4px; }
   .btns2 { display: flex; gap: 6px; }
   .an { flex: 1; padding: 5px; border: 1px solid var(--cyan); color: var(--cyan); font-size: var(--fs-micro); letter-spacing: var(--tracking); background: none; }

@@ -8,6 +8,8 @@
   import { sendCommand } from '../../lib/ws'
   import { SIM } from '../../lib/sim'
   import { sfx } from '../../lib/audio'
+  import { aiOn, aiStatus } from '../../lib/ai'
+  import { analyst, dayTime, failText, reportText, type CaseReport } from '../../lib/aiAnalyst'
 
   let { caseId, onclose }: { caseId: number; onclose: () => void } = $props()
   const API = (import.meta.env.VITE_API_BASE as string | undefined) ?? 'http://127.0.0.1:8787'
@@ -27,6 +29,36 @@
     loading = false
   }
   $effect(() => { void caseId; load() })
+
+  // the written report: stored with the case, made only on request
+  let report = $state<CaseReport | null>(null)
+  let reporting = $state(false)
+  let reportNote = $state('')
+  let copied = $state(false)
+  $effect(() => {
+    const id = caseId
+    report = null; reportNote = ''; reporting = false
+    if (!aiOn($aiStatus, 'casework')) return
+    analyst.storedReport(id).then((r) => { if (id === caseId && r.ts) report = r })
+  })
+  async function writeReport() {
+    const id = caseId
+    reporting = true; reportNote = ''; sfx('sonar')
+    const r = await analyst.report(id)
+    if (id !== caseId) return
+    if (r.ts) report = r; else reportNote = failText(r)
+    reporting = false
+  }
+  async function copyReport() {
+    if (!report) return
+    try { await navigator.clipboard.writeText(reportText(report)); copied = true; setTimeout(() => (copied = false), 1600) }
+    catch { flashBanner('COULD NOT COPY', true, 1200) }
+  }
+  // a report entry carries the time of a real event: show that event
+  function pickAt(t: CaseReport['timeline'][number]) {
+    const e = d?.events.find((x) => x.ts === t.ts && x.type === t.type && x.cam === t.cam)
+    if (e) pick(e)
+  }
   onMount(() => { sfx('sonar'); window.addEventListener('keydown', onkey, true) })
   onDestroy(() => { window.removeEventListener('keydown', onkey, true); if (notesTimer) clearTimeout(notesTimer) })
   function onkey(e: KeyboardEvent) { if (e.key === 'Escape') { e.stopPropagation(); onclose() } }
@@ -108,6 +140,52 @@
             <p class="narr off">Enable the AI assistant to get a natural-language reconstruction of this incident — what happened, who was involved and why it matters. The timeline on the right is the raw sequence.</p>
           {/if}
         </div>
+
+        {#if aiOn($aiStatus, 'casework')}
+          <div class="panel report">
+            <div class="ph caps">
+              <span>◇ CASE REPORT</span>
+              <span class="racts">
+                {#if report}<button class="caps" onclick={copyReport}>{copied ? '✓ COPIED' : 'COPY'}</button>{/if}
+                <button class="caps" onclick={writeReport} disabled={reporting}>{report ? '↻ REWRITE' : 'WRITE REPORT'}</button>
+              </span>
+            </div>
+            {#if reporting}<p class="rnote caps">READING THE CASE_</p>{/if}
+            {#if reportNote}<p class="rnote warn caps">{reportNote}</p>{/if}
+            {#if report}
+              <div class="rbody">
+                <h3>{report.title}</h3>
+                <p>{report.summary}</p>
+                {#if report.timeline.length}
+                  <h4 class="caps">TIMELINE</h4>
+                  {#each report.timeline as t}
+                    <button class="rt" onclick={() => pickAt(t)}><span class="rtime">{clock(t.ts)}</span><span>{t.text}</span></button>
+                  {/each}
+                {/if}
+                {#if report.hypotheses.length}
+                  <h4 class="caps">HYPOTHESES · CONFIDENCE IN THE FIRST: {report.confidence}</h4>
+                  {#each report.hypotheses as h}
+                    <div class="hyp"><p>{h.text}</p><p class="sub"><b class="caps">FOR</b>{h.support}</p><p class="sub"><b class="caps">AGAINST</b>{h.against}</p></div>
+                  {/each}
+                {/if}
+                {#if report.open_questions.length}
+                  <h4 class="caps">OPEN QUESTIONS</h4>
+                  <ul>{#each report.open_questions as q}<li>{q}</li>{/each}</ul>
+                {/if}
+                {#if report.next_steps.length}
+                  <h4 class="caps">NEXT STEPS</h4>
+                  <ul>{#each report.next_steps as q}<li>{q}</li>{/each}</ul>
+                {/if}
+                <p class="rfoot caps">
+                  WRITTEN BY AI {dayTime(report.ts)} FROM {report.eventsRead} OF {report.eventCount} EVENTS
+                  {#if report.eventCount !== d.events.length}· THE CASE NOW HAS {d.events.length}, REWRITE TO INCLUDE THEM{/if}
+                </p>
+              </div>
+            {:else if !reporting}
+              <p class="narr off">A written report with timeline, hypotheses and next steps, built from the events of this case.</p>
+            {/if}
+          </div>
+        {/if}
 
         {#if evImg.length}
           <div class="panel">
@@ -227,6 +305,26 @@
 
   .ai .narr { margin: 0; padding: 12px 14px; font-size: 12px; line-height: 1.6; color: var(--ink); letter-spacing: 0.01em; }
   .ai .narr.off { color: var(--ink-dim); font-size: 11px; }
+
+  .report .narr { margin: 0; padding: 12px 14px; font-size: 11px; line-height: 1.6; color: var(--ink-dim); }
+  .racts { display: flex; gap: 6px; }
+  .racts button { padding: 3px 9px; border: 1px solid var(--ink-dim); color: var(--ink-dim); font-size: 9px; letter-spacing: 0.1em; }
+  .racts button:hover:not(:disabled) { border-color: var(--cyan); color: var(--cyan); }
+  .racts button:disabled { opacity: 0.4; }
+  .rnote { margin: 0; padding: 10px 14px 0; font-size: 10px; line-height: 1.6; color: var(--ink-dim); }
+  .rnote.warn { color: var(--amber); }
+  .rbody { padding: 12px 14px 14px; font-size: 12px; line-height: 1.6; }
+  .rbody p { margin: 0 0 8px; max-width: 80ch; }
+  .rbody h3 { margin: 0 0 6px; font-size: 15px; font-weight: 500; }
+  .rbody h4 { margin: 14px 0 6px; font-size: 10px; font-weight: 500; letter-spacing: 0.14em; color: var(--ink-dim); }
+  .rbody ul { margin: 0; padding-left: 16px; list-style: square; }
+  .rt { display: flex; gap: 12px; width: 100%; padding: 4px 6px; text-align: left; border-left: 1px solid var(--hairline); }
+  .rt:hover { background: rgba(56,208,227,0.06); border-left-color: var(--cyan); }
+  .rtime { flex: 0 0 auto; color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+  .hyp { padding-left: 10px; margin-bottom: 8px; border-left: 1px solid var(--hairline); }
+  .rbody .hyp p { margin: 0 0 3px; } .rbody .hyp .sub { color: var(--ink-dim); }
+  .hyp b { margin-right: 8px; font-size: 10px; font-weight: 500; }
+  .rbody .rfoot { margin: 14px 0 0; font-size: 10px; letter-spacing: 0.08em; color: var(--ink-dim); }
 
   .evidence { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; padding: 10px; }
   .ev { position: relative; aspect-ratio: 4/3; background: #05070a; border: 1px solid var(--hairline); overflow: hidden; cursor: pointer; padding: 0; }

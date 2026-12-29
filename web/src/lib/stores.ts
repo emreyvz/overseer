@@ -8,6 +8,8 @@ import type {
 import { MODULES } from './lexicon'
 import { fpRate } from './feedback'
 import { api } from './api'
+import { onAi } from './aiFeed'
+import { fetchIncidents, fetchVerdicts, historyVerdict, mergeVerdict, withVerdict, type Incident, type VerdictRow } from './aiSentinel'
 
 export type Mode = 'pov' | 'montage' | 'topology' | 'forensic' | 'archive' | 'case' | 'roster' | 'bedrock'
 
@@ -281,8 +283,29 @@ export function pushAlert(a: Alert) {
     return
   }
   _alertSeen.set(key, a.ts)
+  const early = a.uid ? _earlyVerdicts.get(a.uid) : undefined
   const withId: Alert = { ...a, threat: a.threat ?? `THR-${_threatSeq++}`, hits: 1 }
-  alerts.update((list) => [withId, ...list].slice(0, 200))
+  alerts.update((list) => [early ? withVerdict(withId, early) : withId, ...list].slice(0, 200))
+}
+
+// AI verdicts and incidents. A verdict reused for a repeat can arrive just before its alert, so
+// one that finds no alert is held for pushAlert to pick up.
+export const incidents = writable<Incident[]>([])   // newest first
+const _earlyVerdicts = new Map<string, VerdictRow>()
+onAi('alert_verdict', (m) => {
+  const v = { ...m, ts: m.alertTs } as unknown as VerdictRow
+  const merged = mergeVerdict(get(alerts), v, ALERT_DEDUP_MS)
+  if (merged) { alerts.set(merged); return }
+  _earlyVerdicts.set(v.uid, v)
+  if (_earlyVerdicts.size > 50) _earlyVerdicts.delete(_earlyVerdicts.keys().next().value!)
+})
+onAi('incident', (m) => {
+  const inc = m as unknown as Incident
+  incidents.update((l) => [inc, ...l.filter((x) => x.id !== inc.id)].slice(0, 50))
+})
+export async function hydrateIncidents() {
+  const list = await fetchIncidents()
+  if (list.length) incidents.set(list)
 }
 export function pushEvent(e: TimelineEvent) {
   timeline.update((list) => [e, ...list].slice(0, 500))
@@ -291,8 +314,9 @@ export function pushEvent(e: TimelineEvent) {
 /** Load persisted alert history from the backend and merge it into the live list (newest first),
  * so past alerts — with their snapshot + replayable clip — are visible after a restart / on load. */
 export async function hydrateAlerts() {
+  hydrateIncidents()
   try {
-    const rows = await api.alerts()
+    const [rows, verdicts] = await Promise.all([api.alerts(), fetchVerdicts()])
     alerts.update((live) => {
       const seen = new Set(live.map((a) => `${a.ts}|${a.type}|${a.cam}`))
       const hist = rows
@@ -302,6 +326,7 @@ export async function hydrateAlerts() {
           cam: r.cam, ack: true, snapshot: r.snapshot ?? undefined, clip: r.clip ?? undefined,
           threat: `THR-${Math.round(r.ts) % 100000}`, hits: 1,
         }))   // history is acknowledged (goes to RECENT, never re-features as an active incident)
+        .map((a) => historyVerdict(a, verdicts, ALERT_DEDUP_MS))
       return [...live, ...hist].sort((a, b) => b.ts - a.ts).slice(0, 200)
     })
   } catch { /* offline — keep whatever the WS delivered */ }

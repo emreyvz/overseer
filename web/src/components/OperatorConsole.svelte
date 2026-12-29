@@ -1,16 +1,17 @@
 <script lang="ts">
-  // The AI Operator — the single AI surface (the old assistant is folded in here: chat, provider
-  // settings and feature toggles all live in this one place). Speak or type a command or a
-  // question in English or Turkish; it is planned into a chain of system actions and executed,
-  // or answered. A status light shows exactly what it is doing (listening / thinking / acting /
+  // The AI Operator: the single AI surface (chat, provider settings, feature toggles and the AI's
+  // authority all live in this one place). Speak or type a command or a question in English or
+  // Turkish; it is carried out step by step, or answered, and the conversation is remembered. A status light shows exactly what it is doing (listening / thinking / acting /
   // answered / error). When it runs actions, the panel steps aside into a COMPANION dock on the
   // right so you can watch the screen it is driving, and you can expand it back any time.
   import { onMount, onDestroy, tick } from 'svelte'
   import { get } from 'svelte/store'
   import { operatorOpen, flashBanner } from '../lib/stores'
-  import { operate, planNavigates, operatorLog, operatorBusy, type LogEntry } from '../lib/operator'
+  import {
+    operate, answerConfirm, stopOperator, newConversation, operatorLog, operatorBusy, operatorConfirm, type Plan,
+  } from '../lib/operator'
   import { aiStatus, refreshAiStatus, AI_FEATURES } from '../lib/ai'
-  import { api } from '../lib/api'
+  import { api, type AiLimits, type AiStatus } from '../lib/api'
   import {
     startRecording, stopRecording, toWav16k, recordingSupported, speak, stopSpeaking, loadPrefs, savePrefs,
     listAudioDevices, type Lang, type AudioDev,
@@ -32,22 +33,37 @@
 
   const log = $derived($operatorLog)
   const busy = $derived($operatorBusy)
+  const confirm = $derived($operatorConfirm)
 
   // ---- AI provider settings (folded in from the old assistant) --------------------------------
   const PRESETS: Record<string, { base: string; model: string; vision: string }> = {
     GLM: { base: 'https://api.z.ai/api/coding/paas/v4', model: 'glm-4.6', vision: 'glm-4.6v' },
     OPENAI: { base: 'https://api.openai.com/v1', model: 'gpt-4o-mini', vision: 'gpt-4o-mini' },
+    CLAUDE: { base: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-6', vision: 'claude-sonnet-5-6' },
     CUSTOM: { base: '', model: '', vision: '' },
   }
+  const AUTONOMY: { key: AiLimits['autonomy']; label: string; desc: string }[] = [
+    { key: 'observe', label: 'OBSERVE', desc: 'Only annotates: verdicts and explanations.' },
+    { key: 'assist', label: 'ASSIST', desc: 'Also re-ranks and groups alerts.' },
+    { key: 'act', label: 'ACT', desc: 'Also takes reversible steps such as opening a case.' },
+  ]
+  let limits = $state<AiLimits>({ autonomy: 'act', calls_per_hour: 120, images_per_hour: 60, patrol_minutes: 0, language: 'en' })
   let cfg = $state({ provider: 'GLM', base_url: '', api_key: '', model: '', vision_model: '' })
   let featForm = $state<Record<string, boolean>>({})
   let saving = $state(false)
   let testMsg = $state<{ ok: boolean; detail: string } | null>(null)
 
+  // Claude may have been set up as a custom provider before it had a preset.
+  function presetOf(s: AiStatus): string {
+    if (/api\.anthropic\.com/i.test(s.base ?? '')) return 'CLAUDE'
+    const p = (s.provider || 'glm').toUpperCase()
+    return p in PRESETS ? p : 'CUSTOM'
+  }
   function loadCfg() {
     const s = get(aiStatus)
+    if (s.limits) limits = { ...s.limits }
     cfg = {
-      provider: (s.provider || 'glm').toUpperCase() in PRESETS ? (s.provider || 'glm').toUpperCase() : 'CUSTOM',
+      provider: presetOf(s),
       base_url: s.base ?? '', api_key: '', model: s.model ?? '', vision_model: s.vision_model ?? '',
     }
     featForm = Object.fromEntries(AI_FEATURES.map((f) => [f.key, s.features?.[f.key] !== false]))
@@ -67,8 +83,8 @@
     saving = true
     try {
       const s = await api.aiConfig({ provider: cfg.provider.toLowerCase(), base_url: cfg.base_url, api_key: cfg.api_key,
-        model: cfg.model, vision_model: cfg.vision_model, features: { ...featForm } })
-      aiStatus.set(s); sfx('ping')
+        model: cfg.model, vision_model: cfg.vision_model, features: { ...featForm }, limits: { ...limits } })
+      aiStatus.set(s); loadCfg(); sfx('ping')
       flashBanner(s.enabled ? `OPERATOR ONLINE · ${s.model}` : 'SAVED · KEY REQUIRED', !s.enabled, 1600)
     } catch { flashBanner('SAVE FAILED', true, 1400); sfx('error') }
     saving = false
@@ -78,7 +94,7 @@
   $effect(() => { void log.length; scroll() })
 
   onMount(async () => { field?.focus(); await refreshAiStatus(); loadCfg() })
-  onDestroy(() => { stopRecording(); stopSpeaking(); clearTimeout(statusTimer) })
+  onDestroy(() => { stopOperator(); stopRecording(); stopSpeaking(); clearTimeout(statusTimer) })
 
   function flash(s: typeof status, ms = 1600) {
     status = s
@@ -86,22 +102,30 @@
     statusTimer = setTimeout(() => { if (status === s) status = 'idle' }, ms)
   }
 
+  // step aside into the companion dock so the operator can watch the screen being driven
+  function dock() { status = 'acting'; view = 'companion' }
+
   async function run(text: string) {
     const cmd = text.trim()
     if (!cmd || busy) return
     input = ''; interim = ''; panel = 'none'
+    await settle(operate(cmd, dock))
+  }
+  async function settle(work: Promise<Plan>) {
+    clearTimeout(statusTimer)
     status = 'thinking'
-    const plan = await operate(cmd)
-    if (plan && planNavigates(plan)) {
-      status = 'acting'
-      // step aside into the companion dock so the operator can watch the screen it drove
-      setTimeout(() => { view = 'companion'; flash('ok', 1400) }, 350)
-    } else {
-      flash(plan?.disabled ? 'error' : 'ok')   // answers/questions keep the full panel
-    }
-    if (plan?.say) speakIf(plan.say)
-    else if (plan?.ask) speakIf(plan.ask)
+    const plan = await work
+    flash(plan.disabled ? 'error' : 'ok')
+    const reply = plan.say || plan.ask
+    if (reply) speakIf(reply)
     await scroll()
+  }
+  function stop() { stopOperator(); stopSpeaking(); sfx('click', { volume: 0.3 }) }
+  function startNew() { newConversation(); stopSpeaking(); status = 'idle'; panel = 'none'; sfx('click', { volume: 0.3 }); field?.focus() }
+  // While a command runs, ESC stops it instead of closing the console.
+  function onEsc(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || !busy) return
+    e.stopPropagation(); e.preventDefault(); stop()
   }
 
   function speakIf(t: string) { if (prefs.tts) speak(t, prefs.lang) }
@@ -147,6 +171,8 @@
   }
 </script>
 
+<svelte:window onkeydowncapture={onEsc} />
+
 {#if view === 'full'}
   <div class="scrim" onclick={() => (view = 'companion')} role="presentation"></div>
 {/if}
@@ -162,10 +188,12 @@
         <button class:on={prefs.lang === 'en'} onclick={() => setLang('en')}>EN</button>
         <button class:on={prefs.lang === 'tr'} onclick={() => setLang('tr')}>TR</button>
       </div>
+      <button class="gear caps" onclick={startNew} title="Start a new conversation">NEW</button>
       <button class="gear" class:on={panel === 'settings'} onclick={openSettings} aria-label="Settings" title="Settings">⚙</button>
       <button class="x caps" onclick={close}>ESC</button>
     {:else}
-      <button class="grow" onclick={expand} title="Expand" aria-label="Expand">⤢</button>
+      <button class="gear caps push" onclick={startNew} title="Start a new conversation">NEW</button>
+      <button class="gear" onclick={expand} title="Expand" aria-label="Expand">⤢</button>
       <button class="x caps" onclick={close}>✕</button>
     {/if}
   </header>
@@ -200,6 +228,25 @@
           <label class="chk sm" title={f.desc}><input type="checkbox" bind:checked={featForm[f.key]} /> {f.label}</label>
         {/each}
       </div>
+
+      <div class="sgrp caps">AI AUTHORITY</div>
+      <div class="presets caps">
+        {#each AUTONOMY as a}<button class:on={limits.autonomy === a.key} onclick={() => (limits.autonomy = a.key)}>{a.label}</button>{/each}
+      </div>
+      {#each AUTONOMY as a}<div class="why" class:on={limits.autonomy === a.key}><b>{a.label}</b> {a.desc}</div>{/each}
+      <div class="why">It never deletes, silences or acknowledges anything on its own.</div>
+      <div class="nums">
+        <label class="row">CALLS PER HOUR <input type="number" min="0" max="2000" bind:value={limits.calls_per_hour} /></label>
+        <label class="row">IMAGES PER HOUR <input type="number" min="0" max="1000" bind:value={limits.images_per_hour} /></label>
+        <label class="row">PATROL EVERY (MIN) <input type="number" min="0" max="1440" bind:value={limits.patrol_minutes} /></label>
+      </div>
+      <div class="why">Patrol looks at the active camera every so many minutes; 0 = off. Camera pictures are sent to the AI provider.</div>
+      <div class="row">REPLY LANGUAGE
+        <div class="presets caps">
+          <button class:on={limits.language === 'en'} onclick={() => (limits.language = 'en')}>EN</button>
+          <button class:on={limits.language === 'tr'} onclick={() => (limits.language = 'tr')}>TR</button>
+        </div>
+      </div>
       {#if testMsg}<div class="test caps {testMsg.ok ? 'ok' : 'bad'}">{testMsg.ok ? '✓' : '✕'} {testMsg.detail}</div>{/if}
       <div class="sbtns">
         <button class="sbtn" disabled={saving} onclick={testCfg}>{saving ? '…' : 'TEST'}</button>
@@ -229,12 +276,22 @@
       {/if}
     </div>
 
+    {#if confirm && !busy}
+      <div class="confirm caps">
+        <button class="go" onclick={() => settle(answerConfirm(true, dock))}>YES</button>
+        <button class="go no" onclick={() => settle(answerConfirm(false))}>NO</button>
+      </div>
+    {/if}
     <div class="prompt {listening ? 'live' : ''}">
       <button class="mic {listening ? 'on' : ''}" onclick={toggleMic} title="Voice command" aria-label="Microphone"><span class="orb"></span></button>
       <input bind:this={field} bind:value={input} onkeydown={(e) => e.key === 'Enter' && run(input)}
              placeholder={listening ? (interim || 'listening…') : (view === 'companion' ? 'command…' : 'command or question…')}
              class:interim={listening && interim} spellcheck="false" />
-      <button class="go caps" onclick={() => run(input)} disabled={busy || !input.trim()}>RUN</button>
+      {#if busy}
+        <button class="go caps" onclick={stop} title="Stop after the current step (ESC)">STOP</button>
+      {:else}
+        <button class="go caps" onclick={() => run(input)} disabled={!input.trim()}>RUN</button>
+      {/if}
     </div>
   {/if}
 </section>
@@ -271,10 +328,10 @@
   .lang { margin-left: auto; display: flex; gap: 4px; }
   .lang button { background: none; border: 1px solid rgba(255,255,255,0.14); color: var(--ink-dim); font: inherit; font-size: 10px; letter-spacing: 0.12em; padding: 3px 8px; cursor: pointer; }
   .lang button.on { color: var(--ink); border-color: var(--ink); }
-  .gear, .x, .grow { background: none; border: 1px solid rgba(255,255,255,0.14); color: var(--ink-dim); font: inherit; font-size: 11px; padding: 3px 8px; cursor: pointer; letter-spacing: 0.1em; }
-  .grow { margin-left: auto; }
+  .gear, .x { background: none; border: 1px solid rgba(255,255,255,0.14); color: var(--ink-dim); font: inherit; font-size: 11px; padding: 3px 8px; cursor: pointer; letter-spacing: 0.1em; }
+  .push { margin-left: auto; }
   .gear.on { color: var(--ink); border-color: var(--ink); }
-  .gear:hover, .grow:hover { color: var(--ink); } .x:hover { color: var(--scarlet); border-color: var(--scarlet); }
+  .gear:hover { color: var(--ink); } .x:hover { color: var(--scarlet); border-color: var(--scarlet); }
 
   /* settings: everything stacked full-width so nothing overflows */
   .settings { padding: 12px 14px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 9px; font-size: 11px; color: var(--ink-dim); letter-spacing: 0.06em; }
@@ -288,6 +345,8 @@
   .presets button { flex: 1; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.16); color: var(--ink-dim); font: inherit; font-size: 10px; letter-spacing: 0.12em; padding: 5px; cursor: pointer; }
   .presets button.on { color: var(--ink); border-color: var(--ink); }
   .feats { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; margin-top: 4px; }
+  .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; align-items: end; }
+  .why { font-size: 10px; line-height: 1.4; opacity: 0.75; } .why.on { color: var(--ink); opacity: 1; }
   .test { font-size: 10px; letter-spacing: 0.08em; } .test.ok { color: #2fa971; } .test.bad { color: var(--scarlet); }
   .sbtns { display: flex; gap: 8px; margin-top: 4px; }
   .sbtn { flex: 1; background: none; border: 1px solid var(--ink-dim); color: var(--ink-dim); font: inherit; font-size: 11px; letter-spacing: 0.14em; padding: 8px; cursor: pointer; }
@@ -307,6 +366,8 @@
   .entry.step .tx { color: var(--ink-dim); }
   .entry.ask { color: #e0a02e; } .entry.error { color: var(--scarlet); }
 
+  .confirm { display: flex; gap: 8px; padding: 0 14px 11px; }
+  .go.no { border-color: var(--ink-dim); color: var(--ink-dim); }
   .prompt { display: flex; align-items: center; gap: 9px; padding: 11px 14px; border-top: 1px solid rgba(255,255,255,0.08); }
   .prompt.live { box-shadow: inset 0 2px 0 -1px var(--scarlet); }
   .mic { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; cursor: pointer; flex: 0 0 auto; }
