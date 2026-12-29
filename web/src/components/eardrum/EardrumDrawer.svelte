@@ -109,8 +109,9 @@
     if (!p || busy) return
     busy = true
     sfx('sonar')
-    if (!SIM) await api.probeBaseline(p.id).catch(() => undefined)
-    probes.update((l) => l.map((x) => (x.id === p.id ? { ...x, baseline: true } : x)))
+    // the server refuses a baseline it has too little signal for: do not claim one was saved
+    const ok = SIM || !!(await api.probeBaseline(p.id).catch(() => null))?.ok
+    if (ok) probes.update((l) => l.map((x) => (x.id === p.id ? { ...x, baseline: true } : x)))
     spec = await spectrumFor(p.id)
     busy = false
   }

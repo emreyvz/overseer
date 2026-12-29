@@ -571,3 +571,39 @@ def test_the_drawn_floor_follows_the_noise(scene: np.ndarray) -> None:
     assert len(curve) == len(spec["psd"])
     assert min(curve) >= spec["floor"] - 0.01
     assert np.mean(curve[14:60]) > spec["floor"] + 6.0        # louder at the low end
+
+
+def test_a_saved_baseline_is_announced_after_a_reopen(scene: np.ndarray) -> None:
+    """The button read SET BASELINE after a reload, and SET overwrites on one click while
+    REPLACE asks for a hold. One stray click cost the operator the healthy reading."""
+    bank = _bank()
+    bank.open(1)
+    bank.add(1, [0.3, 0.3, 0.25, 0.25], "REF", "ref", _frame(scene))
+    p = list(bank.probes.values())[0]
+    assert p.public()["baseline"] is False
+    assert bank.set_baseline(p.id)["ok"] is False           # nothing heard yet
+    assert p.public()["baseline"] is False
+    for i in range(400):
+        p.ts.append(i / 30.0); p.dy.append(0.0)
+        p.dx.append(float(np.sin(2 * np.pi * 5 * i / 30.0) * 0.1))
+    assert bank.set_baseline(p.id)["ok"]
+    assert p.public()["baseline"] is True
+    bank.close()
+    again = ProbeBank(bank.db, bank.config)
+    again.open(1)
+    assert [q.public()["baseline"] for q in again.probes.values()] == [True]
+    again.close()
+
+
+def test_a_new_probe_does_not_inherit_a_deleted_probes_baseline(scene: np.ndarray) -> None:
+    bank = _bank()
+    bank.open(1)
+    bank.add(1, [0.3, 0.3, 0.25, 0.25], "REF", "ref", _frame(scene))
+    p = list(bank.probes.values())[0]
+    for i in range(400):
+        p.ts.append(i / 30.0); p.dy.append(0.0); p.dx.append(float(np.sin(i) * 0.1))
+    assert bank.set_baseline(p.id)["ok"]
+    bank.remove(p.id)
+    new = bank.add(1, [0.3, 0.3, 0.25, 0.25], "NEW", "ref", _frame(scene))["probe"]
+    assert bank._baseline(new["id"]) is None
+    bank.close()
