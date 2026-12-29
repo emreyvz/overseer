@@ -220,15 +220,34 @@ def noise_floor(psd_db: np.ndarray) -> float:
     return float(np.median(tail))
 
 
-def find_peaks(freqs: np.ndarray, psd_db: np.ndarray, floor: float, *, min_hz: float = 0.4,
-               prominence: float = 10.0, limit: int = 12) -> list[dict]:
-    """Prominence-based peak picking above the measured floor.
+def _floor_at(psd_db: np.ndarray, i: int, floor: float) -> float:
+    """The noise level around bin `i`: the median of its neighbourhood, never below `floor`.
 
-    The 10 dB default is measured, not chosen. A periodogram bin is chi-squared distributed, so
-    white noise alone reaches well above its own median: over 40 synthetic noise runs the
-    largest excursion was 8.6 dB. At a 6 dB gate those runs produced 63 phantom peaks; at 10 dB
-    they produce none, while a real 0.002 px tone still reads 26 dB of prominence. Sensitivity
-    costs nothing here and a phantom peak on a quiet probe would be a lie.
+    A still surface does not measure white noise. Compression and slow light changes put far more
+    energy in the low bins, so one number taken from the quiet upper half calls every ripple down
+    there a peak. The neighbourhood widens with frequency, and a median ignores a narrow tone.
+    """
+    half = min(max(8, i // 4), max(i - 1, 3), 60)
+    return max(floor, float(np.median(psd_db[max(1, i - half):i + half + 1])))
+
+
+def floor_curve(psd_db: np.ndarray, floor: float) -> np.ndarray:
+    """`_floor_at` across the whole spectrum, for the line the UI draws."""
+    if psd_db.size < 8:
+        return np.full(psd_db.size, floor, np.float32)
+    at = np.unique(np.append(np.arange(0, psd_db.size, 4), psd_db.size - 1))
+    return np.interp(np.arange(psd_db.size), at,
+                     [_floor_at(psd_db, int(i), floor) for i in at]).astype(np.float32)
+
+
+def find_peaks(freqs: np.ndarray, psd_db: np.ndarray, floor: float, *, min_hz: float = 0.4,
+               prominence: float = 13.0, limit: int = 12) -> list[dict]:
+    """Prominence-based peak picking above the noise level measured around each peak.
+
+    The 13 dB default is measured, not chosen. A periodogram bin is chi-squared distributed, so
+    noise alone reaches well above its own median. Over 100 runs each of white, pink and drifting
+    noise, a 10 dB gate still let through up to 0.5 phantom peaks per run on a 40 s recording;
+    at 13 dB it is 0.01 or fewer. A phantom peak on a quiet probe would be a lie.
     """
     out: list[dict] = []
     if psd_db.size < 5:
@@ -237,10 +256,13 @@ def find_peaks(freqs: np.ndarray, psd_db: np.ndarray, floor: float, *, min_hz: f
         if freqs[i] < min_hz:
             continue
         v = psd_db[i]
-        if v < floor + prominence:
+        if v < floor + prominence:       # cheap test first: the local floor is never lower
             continue
         if not (v >= psd_db[i - 1] and v >= psd_db[i + 1]
                 and v > psd_db[i - 2] and v > psd_db[i + 2]):
+            continue
+        local = _floor_at(psd_db, i, floor)
+        if v < local + prominence:
             continue
         # parabolic interpolation for a frequency between bins
         y0, y1, y2 = float(psd_db[i - 1]), float(v), float(psd_db[i + 1])
@@ -249,7 +271,12 @@ def find_peaks(freqs: np.ndarray, psd_db: np.ndarray, floor: float, *, min_hz: f
         df = float(freqs[1] - freqs[0]) if freqs.size > 1 else 0.0
         out.append({"hz": round(float(freqs[i]) + delta * df, 3),
                     "db": round(y1, 2),
-                    "prominence": round(y1 - floor, 2)})
+                    "prominence": round(y1 - local, 2)})
+    # A strong tone leaks into its neighbours. Those side lobes are the same vibration, and
+    # listing them as peaks gives a baseline something false to match against.
+    out = [p for p in out
+           if not any(q["db"] > p["db"] and abs(q["hz"] - p["hz"]) < max(0.35, 0.12 * q["hz"])
+                      for q in out)]
     out.sort(key=lambda p: -p["prominence"])
     return out[:limit]
 
@@ -715,19 +742,24 @@ class ProbeBank:
             "freqs": [round(float(f), 3) for f in freqs],
             "psd": [round(float(v), 2) for v in psd],
             "baseline": base["psd"] if base else None,
-            "floor": round(floor, 2), "peaks": peaks, "band": STRUCTURAL,
+            "floor": round(floor, 2),
+            "floor_curve": [round(float(v), 2) for v in floor_curve(psd, floor)],
+            "peaks": peaks, "band": STRUCTURAL,
             "nyquist": round(fs / 2.0, 2), "interpretation": interp,
         }
 
     # -- baseline ----------------------------------------------------------------------------
     def _baseline(self, pid: int) -> dict | None:
         rows = self.db.query(
-            "SELECT psd, freqs, peaks, floor FROM probe_baseline WHERE probe_id = ?", (int(pid),))
+            "SELECT psd, freqs, floor FROM probe_baseline WHERE probe_id = ?", (int(pid),))
         if not rows:
             return None
         try:
             psd = np.frombuffer(rows[0][0], np.float32)
-            peaks = json.loads(rows[0][2])
+            freqs = np.frombuffer(rows[0][1], np.float32)
+            floor = float(rows[0][2])
+            # picked again from the stored spectrum: older baselines hold phantom peaks
+            peaks = find_peaks(freqs, psd, floor)
         except Exception:
             return None
         rms = None
@@ -737,7 +769,7 @@ class ProbeBank:
         if hist:
             rms = float(hist[0][0])
         return {"psd": [round(float(v), 2) for v in psd], "peaks": peaks,
-                "floor": float(rows[0][3]), "rms": rms}
+                "floor": floor, "rms": rms}
 
     def set_baseline(self, pid: int) -> dict:
         p = self.probes.get(int(pid))

@@ -178,9 +178,11 @@
     const rng = Math.max(1, top - lo)
     return vals.map((v, i) => `${(i / (vals.length - 1)) * 100},${100 - ((v - lo) / rng) * 100}`).join(' ')
   }
-  const floorY = (s: ProbeSpectrum) => {
+  // the floor follows the noise, which is louder at low frequencies, on the live trace's scale
+  const floorPath = (s: ProbeSpectrum) => {
     const top = Math.max(...s.psd), lo = Math.min(s.floor - 6, ...s.psd)
-    return 100 - ((s.floor - lo) / Math.max(1, top - lo)) * 100
+    const c = s.floor_curve?.length ? s.floor_curve : [s.floor, s.floor]
+    return c.map((v, i) => `${(i / (c.length - 1)) * 100},${100 - ((v - lo) / Math.max(1, top - lo)) * 100}`).join(' ')
   }
   const peakX = (s: ProbeSpectrum, hz: number) => (hz / Math.max(1e-6, s.nyquist)) * 100
 </script>
@@ -306,7 +308,7 @@
                 <polyline class="base" points={path(spec.baseline, spec.floor)} />
               {/if}
               <polyline class="live" points={path(spec.psd, spec.floor)} />
-              <line class="floor" x1="0" x2="100" y1={floorY(spec)} y2={floorY(spec)} />
+              <polyline class="floor" points={floorPath(spec)} />
               {#each spec.peaks as pk}
                 <line class="pk" class:new={pk.is_new} x1={peakX(spec, pk.hz)} x2={peakX(spec, pk.hz)} y1="0" y2="100" />
               {/each}
@@ -462,7 +464,7 @@
   .live { fill: none; stroke: var(--cyan); stroke-width: 1; vector-effect: non-scaling-stroke; }
   .base { fill: none; stroke: var(--jade); stroke-width: 1; stroke-dasharray: 3 2;
     vector-effect: non-scaling-stroke; opacity: 0.75; }
-  .floor { stroke: var(--ink-ghost); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+  .floor { fill: none; stroke: var(--ink-ghost); stroke-width: 1; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
   .pk { stroke: var(--ink-dim); stroke-width: 1; opacity: 0.35; vector-effect: non-scaling-stroke; }
   .pk.new { stroke: var(--scarlet); opacity: 0.8; }
   .floorlbl { font-size: 10px; color: var(--ink-ghost); letter-spacing: 0.1em; }

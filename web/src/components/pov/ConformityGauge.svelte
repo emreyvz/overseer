@@ -11,7 +11,7 @@
   import { onDestroy, onMount } from 'svelte'
   import { detections, grainTracks } from '../../lib/stores'
   import { api } from '../../lib/api'
-  import { FACTOR_LABEL } from '../../lib/grain'
+  import { FACTOR_LABEL, thumbPoints } from '../../lib/grain'
   import { sfx } from '../../lib/audio'
   import { SIM } from '../../lib/sim'
   import type { Detection, GrainTrackRow } from '../../lib/types'
@@ -108,7 +108,7 @@
     {#each trailList as t (t.id)}
       <polyline class="trail t-{t.tone}" points={polyline(t.pts)} />
     {/each}
-    {#if hoverPrec}
+    {#if hoverPrec?.placed}
       <polyline class="ghost" points={polyline(hoverPrec.path as [number, number][])} />
     {/if}
   </svg>
@@ -179,9 +179,9 @@
           <div class="pstrip">
             {#each precedents as p (p.id)}
               <button class="pcell" onmouseenter={() => (hoverPrec = p)} onmouseleave={() => (hoverPrec = null)}
-                title="Hover to trace this path over the frame">
+                title={p.placed ? 'Hover to trace this path over the frame' : 'Older record: where it happened was not saved'}>
                 <svg viewBox="0 0 40 26" preserveAspectRatio="none">
-                  <polyline points={p.path.map((q) => `${q[0] * 40},${q[1] * 26}`).join(' ')} />
+                  <polyline points={thumbPoints(p.path)} />
                 </svg>
                 <span class="pdate caps">{when(p.start_ts)}</span>
                 <span class="pv caps v-{p.verdict ?? 'none'}">

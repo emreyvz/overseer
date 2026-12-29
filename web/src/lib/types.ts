@@ -72,7 +72,8 @@ export interface GrainTrackRow {
   percentile: number; state: GrainState; factors: GrainFactors
   why?: string; snapshot?: string | null
   verdict?: 'ordinary' | 'noteworthy' | null
-  path: [number, number][]     // normalized frame points, for the ledger thumbnail + replay
+  path: [number, number][]     // normalized frame points when placed, otherwise only a shape
+  placed?: boolean             // false for old records: where it happened was never saved
 }
 
 // ── FOG OF WAR ──────────────────────────────────────────────────────────────────────────────
@@ -190,6 +191,7 @@ export interface ProbeSpectrum {
   freqs: number[]; psd: number[]
   baseline?: number[] | null
   floor: number                // measured noise floor in dB — peaks below are NOT real
+  floor_curve?: number[]       // the same floor per bin: noise is louder at low frequencies
   peaks: ProbePeak[]
   band: 'structural' | 'acoustic'
   nyquist: number
