@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tr, locale } from '../../lib/i18n'
+  import { trUpper } from '../../lib/lexicon'
+  import { trServer } from '../../lib/serverText'
   // BEDROCK — the past as a database.
   //
   // Three panes: the question on the left (chips, never text), the answer in the middle as a
@@ -8,7 +10,7 @@
   import { onDestroy, onMount } from 'svelte'
   import { bedrockAsOf, bedrockQuery, bedrockResult, mode, triggerGlitch } from '../../lib/stores'
   import {
-    beliefDelta, defaultQuery, loadVocab, queryError, runQuery, running, stats,
+    beliefDelta, defaultQuery, factSource, factText, loadVocab, predLabel, queryError, running, runQuery, stats, vocab,
   } from '../../lib/bedrock'
   import { api } from '../../lib/api'
   import { sfx } from '../../lib/audio'
@@ -109,7 +111,7 @@
     {#if res}<span class="cnt">{tr('{entities} MATCHED IN {took_ms} MS', { entities: res.entities.length, took_ms: res.took_ms })}</span>{/if}
     <span class="spacer"></span>
     <div class="seg caps">
-      {#each [['timeline', '▤ TIMELINE', '1'], ['graph', '◈ GRAPH', '2'], ['table', '▦ TABLE', '3']] as [k, label, key]}
+      {#each [['timeline', tr('▤ TIMELINE'), '1'], ['graph', tr('◈ GRAPH'), '2'], ['table', tr('▦ TABLE'), '3']] as [k, label, key]}
         <button class="sb" class:on={view === k} onclick={() => (view = k as View)}>{label}<span class="k">{key}</span></button>
       {/each}
     </div>
@@ -117,7 +119,7 @@
   </header>
 
   <ScreenIntro
-    what="Ask the past a question, and see what the system believed at the time rather than only what it believes now."
+    what={tr('Ask the past a question, and see what the system believed at the time rather than only what it believes now.')}
     hint={tr('Build the question on the left. The two sliders at the bottom set when it happened and when we knew.')} />
 
   <div class="body">
@@ -133,16 +135,16 @@
             {tr('NOTHING HAS BEEN PROJECTED YET. THE EVENTS, ALERTS, SIGHTINGS AND SUBJECTS ALREADY IN THE DATABASE CAN BE TURNED INTO FACTS WITHOUT TOUCHING THEM.')}
           </div>
           <button class="go caps" onclick={backfill} disabled={backfilling}>
-            {backfilling ? `${st?.backfill.phase ?? tr('WORKING')}_` : tr('▶ BUILD THE RECORD')}
+            {backfilling ? `${st?.backfill.phase ? trUpper(st.backfill.phase) : tr('WORKING')}_` : tr('▶ BUILD THE RECORD')}
           </button>
           {#if backfilling && st}
             <div class="bar"><span class="fill" style={`width:${(st.backfill.done / Math.max(1, st.backfill.total)) * 100}%`}></span></div>
-            <div class="sub">{tr('{phase} · {facts} FACTS', { phase: st.backfill.phase, facts: (st.backfill as { facts?: number }).facts ?? 0 })}</div>
+            <div class="sub">{tr('{phase} · {facts} FACTS', { phase: trUpper(st.backfill.phase), facts: (st.backfill as { facts?: number }).facts ?? 0 })}</div>
           {/if}
         </div>
       {:else if $queryError}
         <div class="mid caps col">
-          <div class="warn">{$queryError.message}</div>
+          <div class="warn">{trUpper($queryError.message)}</div>
           <div class="sub">{tr('NARROW THE QUESTION AND RUN IT AGAIN.')}</div>
         </div>
       {:else if empty}
@@ -170,7 +172,7 @@
                 {/each}
                 <circle class="node" cx={x} cy={y} r="3.2" role="button" tabindex="0"
                   onclick={() => pickEntity(e)} onkeydown={(ev) => { if (ev.key === 'Enter') pickEntity(e) }} />
-                <text class="nlabel" x={x} y={y + 7}>{(e.label || e.ref).slice(0, 16)}</text>
+                <text class="nlabel" x={x} y={y + 7}>{trServer(e.label || e.ref).slice(0, 16)}</text>
               {/each}
             </svg>
             <div class="ghint caps">{tr('NODES ARE ENTITIES · EDGES ARE FACTS THAT POINT AT ANOTHER ENTITY')}</div>
@@ -181,11 +183,11 @@
             {#each res.facts as f (f.id)}
               <button class="trow" class:on={selFact?.id === f.id} onclick={() => pickFact(f)}>
                 <span>{stamp(f.valid_from)}</span>
-                <span>{res.entities.find((e) => e.uid === f.subj)?.label ?? f.subj}</span>
-                <span class="tp">{f.pred}</span>
-                <span>{f.val ?? (f.obj != null ? `#${f.obj}` : '—')}</span>
+                <span>{res.entities.find((e) => e.uid === f.subj)?.label ?? `#${f.subj}`}</span>
+                <span class="tp">{predLabel($vocab, f.pred)}</span>
+                <span>{f.val != null ? trServer(f.val) : (f.obj != null ? `#${f.obj}` : '—')}</span>
                 <span>{(f.conf * 100).toFixed(0)}%</span>
-                <span class="tdim">{f.src_kind}{f.model_id ? ` · ${f.model_id}` : ''}</span>
+                <span class="tdim">{factSource(f)}</span>
               </button>
             {/each}
           </div>
@@ -194,8 +196,8 @@
 
       {#if hoverFact && !selFact}
         <div class="hovercard panel">
-          <span class="hp caps">{hoverFact.pred}{hoverFact.val ? ` · ${hoverFact.val}` : ''}</span>
-          <span class="hm caps">{hoverFact.src_kind}{hoverFact.model_id ? ` · ${hoverFact.model_id}` : ''} · {(hoverFact.conf * 100).toFixed(0)}%</span>
+          <span class="hp caps">{factText($vocab, hoverFact)}</span>
+          <span class="hm caps">{factSource(hoverFact)} · {(hoverFact.conf * 100).toFixed(0)}%</span>
           <span class="hm caps">{stamp(hoverFact.valid_from)}</span>
         </div>
       {/if}

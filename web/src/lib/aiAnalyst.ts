@@ -1,6 +1,8 @@
 // Client for the AI analysis (server/ai_analyst.py): explanations of what the engines found, case
 // reports, the shift briefing and questions over the record.
 import { tr, locale } from './i18n'
+import { trUpper } from './lexicon'
+import { trServer } from './serverText'
 import { writable, type Readable } from 'svelte/store'
 import { onAi } from './aiFeed'
 import type { Severity } from './types'
@@ -23,7 +25,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T 
 /** Why there is no result. Every route answers 200 with one of these instead of failing. */
 export interface Fail { disabled?: boolean; none?: boolean; notEnough?: string; error?: string }
 export const failText = (f: Fail): string =>
-  f.disabled ? tr('THIS AI FEATURE IS SWITCHED OFF.') : (f.notEnough ?? f.error ?? '')
+  f.disabled ? tr('THIS AI FEATURE IS SWITCHED OFF.') : trServer(f.notEnough ?? f.error)
 
 type Level = 'low' | 'medium' | 'high'
 export type InsightKind = 'dreamstate' | 'grain' | 'eardrum' | 'coverage' | 'camera'
@@ -145,7 +147,7 @@ export function insightView(d: Insight) {
       tag: '', lead: d.summary ?? '', title: tr('WHAT TO CHANGE'), check: '',
       items: (d.steps ?? []).map((s) => ({
         text: s.text, level: '',
-        sub: [s.spot, s.gain_m2 ? `RECOVERS ~${s.gain_m2.toFixed(0)} M2` : ''].filter(Boolean).join(' · '),
+        sub: [trServer(s.spot), s.gain_m2 ? tr('RECOVERS ~{area} M2', { area: s.gain_m2.toFixed(0) }) : ''].filter(Boolean).join(' · '),
       })),
     }
   }
@@ -160,12 +162,12 @@ export function insightView(d: Insight) {
 export function reportText(r: CaseReport): string {
   const list = (title: string, rows: string[]) => (rows.length ? ['', title, ...rows] : [])
   return [
-    r.title, `Written by AI, ${new Date(r.ts).toLocaleString(locale)}. Check it against the evidence.`,
+    r.title, tr('Written by AI, {time}. Check it against the evidence.', { time: new Date(r.ts).toLocaleString(locale) }),
     '', r.summary,
-    ...list('TIMELINE', r.timeline.map((t) => `${new Date(t.ts).toLocaleString(locale)}  ${t.cam}  ${t.text}`)),
-    ...list(`HYPOTHESES (confidence in the first: ${r.confidence})`,
-      r.hypotheses.flatMap((h, i) => [`${i + 1}. ${h.text}`, `   For: ${h.support}`, `   Against: ${h.against}`])),
-    ...list('OPEN QUESTIONS', r.open_questions.map((q) => `- ${q}`)),
-    ...list('NEXT STEPS', r.next_steps.map((q) => `- ${q}`)),
+    ...list(tr('TIMELINE'), r.timeline.map((t) => `${new Date(t.ts).toLocaleString(locale)}  ${t.cam}  ${t.text}`)),
+    ...list(tr('HYPOTHESES · CONFIDENCE IN THE FIRST: {confidence}', { confidence: trUpper(r.confidence) }),
+      r.hypotheses.flatMap((h, i) => [`${i + 1}. ${h.text}`, `   ${tr('For: {reason}', { reason: h.support })}`, `   ${tr('Against: {reason}', { reason: h.against })}`])),
+    ...list(tr('OPEN QUESTIONS'), r.open_questions.map((q) => `- ${q}`)),
+    ...list(tr('NEXT STEPS'), r.next_steps.map((q) => `- ${q}`)),
   ].join('\n')
 }

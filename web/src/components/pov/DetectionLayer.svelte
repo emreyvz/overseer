@@ -38,7 +38,7 @@
   // people: colour + estimated stature (band, with rough cm when known); vehicles carry body-type in the TYPE row, not here
   const attrLine = (d: Detection) => {
     const h = d.cls === 'person' && d.attrs?.height
-      ? (d.attrs?.height_cm ? tr('{height} · ~{height_cm} cm', { height: d.attrs.height, height_cm: d.attrs.height_cm }) : d.attrs.height)
+      ? (d.attrs?.height_cm ? tr('{height} · ~{height_cm} cm', { height: trUpper(d.attrs.height), height_cm: d.attrs.height_cm }) : d.attrs.height)
       : undefined
     return [d.attrs?.upper_color, h].filter(Boolean).map((s) => trUpper(String(s))).join(' · ')
   }
@@ -222,7 +222,7 @@
         {#if t.d.speed !== undefined}<div class="trow caps"><span class="kk">{tr('SPEED')}</span><span class="vv">{t.d.speed === 0 ? tr('STOPPED') : tr('{speed} KM/H', { speed: t.d.speed })}{#if t.d.speed !== 0}<span class="est"> {tr('~est')}</span>{/if}</span></div>{/if}
         {#if t.d.plate}<div class="trow caps"><span class="kk">{tr('PLATE')}</span><span class="vv plate">{t.d.plate}<span class="est"> {tr('~est')}</span></span></div>{/if}
         {#if attrLine(t.d)}<div class="trow caps"><span class="kk">{tr('ATTR')}</span><span class="vv">{attrLine(t.d)}</span></div>{/if}
-        {#if t.d.intent}<div class="trow caps" title={t.d.intent.why}><span class="kk">{tr('INTENT')}</span><span class="vv intent">{trUpper(t.d.intent.intent)}<span class="est"> {Math.round(t.d.intent.confidence * 100)}%</span></span></div>{/if}
+        {#if t.d.intent}<div class="trow caps" title={trServer(t.d.intent.why)}><span class="kk">{tr('INTENT')}</span><span class="vv intent">{trUpper(t.d.intent.intent)}<span class="est"> {Math.round(t.d.intent.confidence * 100)}%</span></span></div>{/if}
         {#if a.owner}<div class="trow caps"><span class="kk">{tr('OWNER')}</span><span class="vv">{trUpper(a.owner)}</span></div>{/if}
         {#if a.notes}<div class="tnote caps">“{a.notes}”</div>{/if}
         <div class="asep"></div>

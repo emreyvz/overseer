@@ -38,9 +38,9 @@
   // Portrait focuses on the FACE (backend YuNet crop); falls back to the full photo when no
   // face is detected. faceFailed resets naturally per subject ({#key selected.id} remounts).
   let faceFailed = $state(false)
-  const faceSrc = $derived(entry.snapshot ? tr('{API}/api/roster/{id}/face?t={last_ts}', { API, id: entry.id, last_ts: entry.last_ts }) : '')
+  const faceSrc = $derived(entry.snapshot ? `${API}/api/roster/${entry.id}/face?t=${entry.last_ts}` : '')
   const heroSrc = $derived(
-    cutout ? tr('{API}/api/roster/{id}/cutout?t={last_ts}', { API, id: entry.id, last_ts: entry.last_ts }) : ((faceSrc && !faceFailed) ? faceSrc : photo))
+    cutout ? `${API}/api/roster/${entry.id}/cutout?t=${entry.last_ts}` : ((faceSrc && !faceFailed) ? faceSrc : photo))
   function onHeroError() { if (!cutout && !faceFailed) faceFailed = true }
   const clipUrl = $derived(entry.clip ? `${API}${entry.clip}` : '')
   const lastCamId = $derived(camByName(entry.cam)?.id)
@@ -155,7 +155,7 @@
   }
   function duration(ms: number): string {
     const m = Math.round(ms / 60000)
-    if (m < 1) return '<1M'
+    if (m < 1) return tr('<{m}M', { m: 1 })
     return m < 60 ? `${m}M` : `${Math.floor(m / 60)}H ${m % 60}M`
   }
 
@@ -252,7 +252,7 @@
         <div class="eyebrow caps"><span class="dotmark" class:on={live}></span>{kind}</div>
         <h1 class="name">{designation}</h1>
         <div class="sub caps">
-          {#each [trUpper(entry.cls), entry.attrs?.subtype && trUpper(entry.attrs.subtype), entry.attrs?.make && `${trUpper(entry.attrs.make)} ~EST`, entry.attrs?.upper_color && trUpper(entry.attrs.upper_color)].filter(Boolean) as chip}
+          {#each [trUpper(entry.cls), entry.attrs?.subtype && trUpper(entry.attrs.subtype), entry.attrs?.make && `${trUpper(entry.attrs.make)} ${tr('~est').toLocaleUpperCase(locale)}`, entry.attrs?.upper_color && trUpper(entry.attrs.upper_color)].filter(Boolean) as chip}
             <span class="tag">{chip}</span>
           {/each}
           {#if entry.plate}<span class="tag plate">▤ {entry.plate}</span>{/if}
@@ -377,7 +377,7 @@
       <div class="dossier">
         <div class="dhead caps">
           <span class="dt">{tr('◇ LONG-TERM IDENTITY')}</span>
-          {#each entry.subject_flags ?? [] as f}<span class="dflag">{f.replace('_', ' ')}</span>{/each}
+          {#each entry.subject_flags ?? [] as f}<span class="dflag">{trUpper(f)}</span>{/each}
         </div>
         {#if entry.subject_uid == null}
           <div class="dempty caps">{tr('BUILDING LONG-TERM PROFILE…')}</div>
@@ -393,7 +393,7 @@
               <button class="rbtn caps" onclick={reconstruct} disabled={reconBusy}>
                 {reconBusy ? tr('CLARIFYING…') : recon?.image ? tr('↻ RE-CLARIFY') : tr('✧ CLARIFY PHOTO')}
               </button>
-              {#if recon}<span class="rmsg caps">{recon.image ? (recon.method === 'sr' ? tr('AI SUPER-RES · {frames_used} FRAME{s}', { frames_used: recon.frames_used, s: recon.frames_used === 1 ? '' : 'S' }) : recon.method === 'multiframe' ? tr('FUSED {frames_used} FRAMES', { frames_used: recon.frames_used }) : tr('ENHANCED')) : (recon.reason === 'not_enough_frames' ? tr('NEED MORE CROPS ({frames_offered})', { frames_offered: recon.frames_offered ?? 0 }) : recon.reason)}</span>{/if}
+              {#if recon}<span class="rmsg caps">{recon.image ? (recon.method === 'sr' ? tr('AI SUPER-RES · {frames_used} FRAME{s}', { frames_used: recon.frames_used, s: recon.frames_used === 1 ? '' : 'S' }) : recon.method === 'multiframe' ? tr('FUSED {frames_used} FRAMES', { frames_used: recon.frames_used }) : tr('ENHANCED')) : (recon.reason === 'not_enough_frames' ? tr('NEED MORE CROPS ({frames_offered})', { frames_offered: recon.frames_offered ?? 0 }) : tr('COULD NOT CLARIFY'))}</span>{/if}
             </div>
             <div class="dinfo">
               {#if dossier}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import LanguagePicker from '../LanguagePicker.svelte'
   import { tr } from '../../lib/i18n'
+  import { trUpper } from '../../lib/lexicon'
   // Overseer world-map topology (items 3,7,8,9,12,15).
   // Vector world map (crisp on zoom), cameras placed by lat/lng, camera cards +
   // live thumbnails, zoom-to-cursor pan/zoom, coordinate entry. Doubles as landing.
@@ -214,7 +215,7 @@
         <div class="dna">
           <div class="dl">{tr('CAMERA DNA')}</div>
           <div class="r"><span class="k">{tr('REPUTATION')}</span><span class="rep rep-{repClass(dd.reputation)}">{Math.round(dd.reputation * 100)}%<span class="repbar"><span class="repfill rep-{repClass(dd.reputation)}" style={`width:${Math.round(dd.reputation * 100)}%`}></span></span></span></div>
-          {#if dd.dna.length}<div class="tags">{#each dd.dna as t}<span class="dtag">{t}</span>{/each}</div>{:else}<div class="dnone">{tr('PROFILING…')}</div>{/if}
+          {#if dd.dna.length}<div class="tags">{#each dd.dna as t}<span class="dtag">{trUpper(t)}</span>{/each}</div>{:else}<div class="dnone">{tr('PROFILING…')}</div>{/if}
         </div>
       {/if}
       <div class="coord">

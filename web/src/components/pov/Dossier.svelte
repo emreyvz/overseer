@@ -34,7 +34,7 @@
 {#if d && $dossierOpen}
   <aside class="dossier panel">
     <header class="tab caps" class:alarm={d.severity !== 'info' || threat === 'high'}>
-      <span>{tr('/// {alias} · FILE', { alias: alias || d.klass })}</span>
+      <span>{tr('/// {alias} · FILE', { alias: alias || trServer(d.klass) })}</span>
       <button class="x" onclick={close} aria-label={tr('close')}>×</button>
     </header>
 

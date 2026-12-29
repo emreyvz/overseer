@@ -30,7 +30,7 @@
   const LNK = new Map<string, L>()    // link strengths (hysteresis), key = "idA|idB"
 
   let cones = $state<Array<{ x: number; y: number; p1x: number; p1y: number; p2x: number; p2y: number; op: number; alarm: boolean }>>([])
-  let links = $state<Array<{ ax: number; ay: number; bx: number; by: number; mx: number; my: number; op: number; kind: string; label: string; lab: boolean }>>([])
+  let links = $state<Array<{ id: string; ax: number; ay: number; bx: number; by: number; mx: number; my: number; op: number; kind: string; label: string; lab: boolean }>>([])
 
   // Eye level: a little below the top of the head, so the attention cone reads as a line of sight.
   const headPix = (t: FTrack) => ({ x: t.cx * W, y: (t.cy - t.h * 0.42) * H })
@@ -130,7 +130,7 @@
       if (focus && ia !== focus && ib !== focus) continue   // focused: only this person's links
       const pa = P.get(ia), pb = P.get(ib)
       if (!pa || !pb) continue
-      ls.push({ ax: pa.hx, ay: pa.hy, bx: pb.hx, by: pb.hy, mx: (pa.hx + pb.hx) / 2, my: (pa.hy + pb.hy) / 2, op: Math.min(1, l.s), kind: l.kind, label: l.label, lab: false })
+      ls.push({ id: k, ax: pa.hx, ay: pa.hy, bx: pb.hx, by: pb.hy, mx: (pa.hx + pb.hx) / 2, my: (pa.hy + pb.hy) / 2, op: Math.min(1, l.s), kind: l.kind, label: l.label, lab: false })
     }
     ls.sort((p, q) => q.op - p.op)
     // Label every visible link, but never stack two labels on the same spot (greedy spacing).
@@ -152,7 +152,7 @@
     {#each cones as c}
       <path class="cone" class:alarm={c.alarm} style="opacity:{c.op}" d="M{c.x} {c.y} L{c.p1x} {c.p1y} L{c.p2x} {c.p2y} Z" />
     {/each}
-    {#each links as l (l.label + l.ax)}
+    {#each links as l (l.id)}
       <line class="link {l.kind}" style="opacity:{l.op}" x1={l.ax} y1={l.ay} x2={l.bx} y2={l.by} />
       <circle class="node {l.kind}" style="opacity:{l.op}" cx={l.ax} cy={l.ay} r="3" />
       <circle class="node {l.kind}" style="opacity:{l.op}" cx={l.bx} cy={l.by} r="3" />

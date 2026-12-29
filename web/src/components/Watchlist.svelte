@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr } from '../lib/i18n'
+  import { trUpper } from '../lib/lexicon'
   // Watchlist browser — find enrolled entities later. Filter by kind / threat,
   // jump to a forensic search for one, re-classify its threat, or remove it.
   import { watchlist, removeEntity, setThreat, type EntityKind, type ThreatLevel } from '../lib/watchlist'
@@ -57,6 +58,7 @@
     scanning = ''
   }
   let scanEntity = $derived($watchlist.find((x) => x.id === scanning) ?? null)
+  const THREAT_NAME: Record<ThreatLevel, string> = { safe: tr('SAFE'), watch: tr('WATCHED'), threat: tr('THREAT') }
   function close() { sfx('click'); watchlistOpen.set(false) }
 </script>
 
@@ -68,14 +70,14 @@
       <span class="gl caps">{tr('KIND')}</span>
       <button class="chip caps" class:on={kindF === ''} onclick={() => (kindF = '')}>{tr('ALL')}</button>
       {#each ['person', 'vehicle', 'pet', 'object'] as k}
-        <button class="chip caps" class:on={kindF === k} onclick={() => (kindF = k as EntityKind)}>{KIND_ICON[k as EntityKind]} {k}</button>
+        <button class="chip caps" class:on={kindF === k} onclick={() => (kindF = k as EntityKind)}>{KIND_ICON[k as EntityKind]} {trUpper(k)}</button>
       {/each}
     </div>
     <div class="grp">
       <span class="gl caps">{tr('THREAT')}</span>
       <button class="chip caps" class:on={threatF === ''} onclick={() => (threatF = '')}>{tr('ALL')}</button>
       {#each ['safe', 'watch', 'threat'] as t}
-        <button class="chip caps thr-{t}" class:on={threatF === t} onclick={() => (threatF = t as ThreatLevel)}>{t}</button>
+        <button class="chip caps thr-{t}" class:on={threatF === t} onclick={() => (threatF = t as ThreatLevel)}>{THREAT_NAME[t as ThreatLevel]}</button>
       {/each}
     </div>
   </div>
@@ -88,7 +90,7 @@
         <div class="card thr-{e.threat}">
           <div class="thumb">{#if e.image}<img src={e.image} alt="" />{:else}<div class="noimg caps">{tr('NO IMG')}</div>{/if}
             <span class="kb caps">{KIND_ICON[e.kind]}</span>
-            <button class="tb caps thr-{e.threat}" onclick={() => { setThreat(e.id, THREAT_NEXT[e.threat]); sfx('click', { volume: 0.2 }) }} title={tr('re-classify')}>{e.threat}</button>
+            <button class="tb caps thr-{e.threat}" onclick={() => { setThreat(e.id, THREAT_NEXT[e.threat]); sfx('click', { volume: 0.2 }) }} title={tr('re-classify')}>{THREAT_NAME[e.threat]}</button>
           </div>
           <div class="meta caps"><span class="nm">{e.name}</span><span class="sub">{e.cam ?? '—'} · {hhmm(e.ts)}</span></div>
           <div class="acts">

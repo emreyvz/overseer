@@ -77,7 +77,7 @@
         </button>
         <div class="sub caps">{tr('ENTER · BEGIN')}</div>
       {/if}
-      <div class="repo">{tr('github.com/emreyvz/overseer')}</div>
+      <div class="repo">github.com/emreyvz/overseer</div>
     </div>
   {/if}
 </div>

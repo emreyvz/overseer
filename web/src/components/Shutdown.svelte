@@ -8,7 +8,7 @@
 
   let phase = $state(0) // 0 terminating · 1 glitch/offline · 2 collapse
   let line = $state(0)
-  const LINES = ['TERMINATING PRIMARY OPERATIONS_', 'REVOKING FEED ACCESS_', 'PURGING SESSION DATA_']
+  const LINES = [tr('TERMINATING PRIMARY OPERATIONS_'), tr('REVOKING FEED ACCESS_'), tr('PURGING SESSION DATA_')]
   const timers: ReturnType<typeof setTimeout>[] = []
   const at = (ms: number, fn: () => void) => timers.push(setTimeout(fn, ms))
 

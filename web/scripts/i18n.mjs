@@ -54,6 +54,15 @@ function problem(key, text) {
   if ((key.match(/<b>/g) ?? []).length !== (text.match(/<b>.*?<\/b>/g) ?? []).length) return '<b> lost'
   return null
 }
+/** Feature names have a translation in every language. */
+const NAMES = /dreamstate|fog of war|\bgrain\b|eardrum|bedrock|holoreel|\bbolo\b/i
+/** Words that are the same everywhere: names, protocols, units, codes. */
+const SAME = /overseer|github|youtube|yolo|mjpeg|rtsp|rtmp|onvif|https?|url|api|fps|gpu|cpu|ram|esc|tab|suv|dori|rms|nyquist|glm|openai|claude|gpt|sys|ctl|sns|ctrl|input|\bdo\b|rec|pov|xray|k?m\/?h|k?hz|cm|live|db|[kmg]b|px|\bai\b|\b3d\b|\b\w\b/gi
+/** Text left in English: a feature name, or in another script a whole text without one letter of it. */
+function english(lang, key, text) {
+  if (NAMES.test(text)) return true
+  return /ru|zh|ja|ko|ar|hi/.test(lang) && text === key && /[a-z]{2}/i.test(key.replace(/\{\w+\}/g, '').replace(SAME, ''))
+}
 
 const [cmd = 'check', a, b] = process.argv.slice(2)
 const list = keys()
@@ -85,8 +94,10 @@ if (cmd === 'keys') {
   for (const l of langs) {
     const d = load(l)
     const wrong = list.filter((k) => problem(k, d[k])), old = Object.keys(d).filter((k) => !list.includes(k))
-    if (wrong.length || old.length) failed = true
+    const left = list.filter((k) => !wrong.includes(k) && english(l, k, d[k]))
+    if (wrong.length || old.length || left.length) failed = true
     console.log(`${l}: ${list.length - wrong.length}/${list.length}${old.length ? `, ${old.length} no longer used` : ''}`)
+    left.slice(0, 5).forEach((k) => console.log(`   still English: ${k} -> ${d[k]}`))
     wrong.slice(0, 5).forEach((k) => console.log(`   ${problem(k, d[k])}: ${k}`))
   }
   process.exit(failed ? 1 : 0)

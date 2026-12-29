@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fitWidth } from './lib/fit'
   import { tr } from './lib/i18n'
   import { onMount } from 'svelte'
   import { get } from 'svelte/store'
@@ -243,14 +244,14 @@
   {#if $watchlistOpen}<Watchlist />{/if}
   {#if $enrollOpen}<EnrollModal />{/if}
   {#if $pickerView === 'map' && !acquireTarget && !returningCam}
-    <nav class="selnav caps">
+    <nav class="selnav caps" use:fitWidth>
       <button class="mode on" onclick={() => pickerView.set('map')}>{tr('MAP')}<span class="key">G</span></button>
       <button class="mode" onclick={() => pickerView.set('grid')}>{tr('SOURCES')}<span class="key">C</span></button>
       <button class="mode" onclick={() => { triggerGlitch(160); stage.set('live'); mode.set('forensic') }}>{tr('FORENSIC')}<span class="key">A</span></button>
       <button class="mode" onclick={() => watchlistOpen.set(true)}>{tr('WATCHLIST')}<span class="key">W</span></button>
       <button class="mode" onclick={() => operatorOpen.set(true)}>{tr('OPERATOR')}<span class="key">I</span></button>
       <button class="mode" onclick={() => { triggerGlitch(160); stage.set('live'); mode.set('archive') }}>{tr('ARCHIVE')}<span class="key">R</span></button>
-      <button class="mode cmd" onclick={() => commandOpen.set(true)}>{tr('COMMAND')}<span class="key">SPACE</span></button>
+      <button class="mode cmd" onclick={() => commandOpen.set(true)}>{tr('COMMAND')}<span class="key">{tr('SPACE')}</span></button>
     </nav>
   {/if}
   <CommandBar />
@@ -292,7 +293,7 @@
 
 <style>
   /* bottom nav on the map/picker screen — mirrors the in-camera bar */
-  .selnav { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 105;
+  .selnav { position: fixed; left: 50%; width: max-content; bottom: 30px; transform: translateX(-50%); z-index: 105;
     display: flex; gap: 18px; font-size: 13px; color: var(--ink-dim); letter-spacing: var(--tracking); }
   .selnav .mode { display: inline-flex; white-space: nowrap; align-items: center; gap: 7px; background: rgba(0,0,0,0.5); border: none; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; padding: 4px 8px; }
   .selnav .mode .key { color: var(--ink); border: 1px solid var(--ink-dim); padding: 1px 6px; font-size: 11px; min-width: 18px; text-align: center; }

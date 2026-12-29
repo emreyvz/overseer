@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tr } from '../lib/i18n'
+  import { trUpper } from '../lib/lexicon'
+  import { trServer } from '../lib/serverText'
   // Pet registry + find-my-pet (feature 2). Appearance-based visual re-identification.
   import { petRegistry, mode, forensicSeed, selectedDetection } from '../lib/stores'
   import { sfx } from '../lib/audio'
@@ -47,7 +49,7 @@
       <div class="cl">{tr('REGISTERED · {pets}', { pets: $pets.length })}</div>
       {#each $pets as p}
         <div class="pet" class:lost={p.lost}>
-          <div class="pline"><span class="pn">{p.name}</span><span class="pmeta">{p.species}{p.color ? ` · ${p.color}` : ''}{p.owner ? ` · ${p.owner}` : ''}</span></div>
+          <div class="pline"><span class="pn">{p.name}</span><span class="pmeta">{p.species === 'animal' ? tr('OTHER') : trUpper(p.species)}{p.color ? ` · ${trServer(p.color)}` : ''}{p.owner ? ` · ${p.owner}` : ''}</span></div>
           <div class="pact">
             {#if p.lost}<span class="lostbadge">{tr('LOST')}</span>{/if}
             <button class="mini" onclick={() => find(p.id, p.species, p.color)}>{tr('FIND ▸')}</button>

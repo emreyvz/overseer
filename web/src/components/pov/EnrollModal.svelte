@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr } from '../../lib/i18n'
+  import { trUpper } from '../../lib/lexicon'
   // Enroll a detection straight from the live feed: capture its cropped image,
   // classify kind + threat with icons, name it → saved to the watchlist so it can
   // be found later. Appearance-based, session-local (OSINT-legal).
@@ -23,7 +24,7 @@
   ]
   const THREATS: { t: ThreatLevel; icon: string; label: string }[] = [
     { t: 'safe', icon: '◇', label: tr('SAFE') },
-    { t: 'watch', icon: '△', label: tr('WATCH') },
+    { t: 'watch', icon: '△', label: tr('WATCHED') },
     { t: 'threat', icon: '▲', label: tr('THREAT') },
   ]
 
@@ -81,7 +82,7 @@
     <div class="body">
       <div class="cap">
         {#if image}<img src={image} alt="" />{:else}<div class="cap-empty caps">{tr('CAPTURING…')}</div>{/if}
-        <div class="capmeta caps">{cam?.name ?? tr('CAM —')}{#if det?.attrs?.upper_color} · {det.attrs.upper_color.toUpperCase()}{/if}</div>
+        <div class="capmeta caps">{cam?.name ?? tr('CAM —')}{#if det?.attrs?.upper_color} · {trUpper(det.attrs.upper_color)}{/if}</div>
       </div>
       <div class="form">
         <div class="gl caps">{tr('KIND')}</div>

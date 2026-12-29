@@ -54,7 +54,7 @@
         <!-- Every card leads with what it IS and what it is FOR, because an operator who has just
              switched something on has no other way to find out. Two short lines, not a paragraph. -->
         <header class="hd">
-          <span class="nm">FOG OF WAR</span>
+          <span class="nm">{tr('FOG OF WAR')}</span>
           <span class="for">{tr('what this camera cannot really see')}</span>
         </header>
 
@@ -88,7 +88,7 @@
     {#if grainOn && grain}
       <section class="card">
         <header class="hd">
-          <span class="nm">GRAIN</span>
+          <span class="nm">{tr('GRAIN')}</span>
           <span class="for">{tr('how people normally move through here')}</span>
           <span class="state" class:ready={grain.mature}>{grain.mature ? tr('READY') : tr('LEARNING')}</span>
         </header>
@@ -116,7 +116,7 @@
     {#if listenOn && $probes.length}
       <section class="card">
         <header class="hd">
-          <span class="nm">EARDRUM</span>
+          <span class="nm">{tr('EARDRUM')}</span>
           <span class="for">{tr('vibration read off surfaces, too small to see')}</span>
         </header>
         <!-- Kept deliberately short. With all three engines on, a longer card pushed its own way

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr } from '../lib/i18n'
+  import { trUpper } from '../lib/lexicon'
   // Alert-rule creator (item 13). Simple, on-brand: "if >N in ZONE → CROWD, red on the right".
   import { alertRules } from '../lib/stores'
   import { sfx } from '../lib/audio'
@@ -50,7 +51,7 @@
       <label>{tr('SEVERITY')}
         <select bind:value={sev}><option value="info">{tr('INFO')}</option><option value="warning">{tr('WARNING')}</option><option value="critical">{tr('CRITICAL')}</option></select>
       </label>
-      {#if zoneOpts.length === 0}<div class="hintline">{tr('NO {kind} ZONES · DRAW ONE FIRST ( Z )', { kind: evDef.kind.toUpperCase() })}</div>{/if}
+      {#if zoneOpts.length === 0}<div class="hintline">{tr('NO {kind} ZONES · DRAW ONE FIRST ( Z )', { kind: trUpper(evDef.kind) })}</div>{/if}
       <button class="create" onclick={create}>{tr('+ CREATE RULE')}</button>
     </div>
 

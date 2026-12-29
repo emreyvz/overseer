@@ -53,7 +53,7 @@
   <div class="grid">
     {#each cases as c}
       <button class="file panel" onclick={() => open(c.id)}>
-        <header class="tab caps" class:hot={c.threat === 'high'}>/// {c.name}</header>
+        <header class="tab caps" class:hot={c.threat === 'high'}>/// {trServer(c.name)}</header>
         <!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
         <span class="del caps" role="button" tabindex="0" title={tr('Delete case')}
           onclick={(e) => del(e, c)} onkeydown={(e) => { if (e.key === 'Enter') del(e as unknown as MouseEvent, c) }}>✕</span>

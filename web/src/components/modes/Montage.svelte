@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr } from '../../lib/i18n'
+  import { trServer } from '../../lib/serverText'
   // Synchronized multi-camera live view (feature 9). Click a feed to observe it.
   import { cameras, activeCam, mode, alerts, triggerGlitch } from '../../lib/stores'
   import { sfx } from '../../lib/audio'
@@ -20,7 +21,7 @@
 <section class="montage">
   <div class="hdr caps"><span class="hot">▽ ///</span> {tr('LIVE WALL · {cameras} FEEDS', { cameras: $cameras.length })} <span class="hint">{tr('ALL FEEDS AT ONCE · CLICK · OBSERVE · ESC · POV')}</span></div>
 
-  {#if crit}<div class="banner caps">{tr('ACTIVE THREAT · {type}', { type: crit.type })}</div>{/if}
+  {#if crit}<div class="banner caps">{tr('ACTIVE THREAT · {type}', { type: trServer(crit.type) })}</div>{/if}
 
   <div class="grid">
     {#each $cameras as c (c.id)}

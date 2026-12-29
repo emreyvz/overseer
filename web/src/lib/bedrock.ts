@@ -4,6 +4,7 @@
 // the same chips. That is the trust mechanism: the operator watches their sentence become a
 // structured query and fixes a wrong reading by editing one chip instead of re-prompting.
 import { tr } from './i18n'
+import { trUpper } from './lexicon'
 import { get, writable } from 'svelte/store'
 import { bedrockAsOf, bedrockQuery, bedrockResult } from './stores'
 import { api } from './api'
@@ -18,7 +19,7 @@ export const stats = writable<{ facts: number; entities: number; backfill: { run
 
 export const DAY = 86_400_000
 export const WINDOWS: [string, number][] = [
-  ['1H', 3_600_000], ['24H', DAY], ['7D', 7 * DAY], ['30D', 30 * DAY], ['ALL', 3650 * DAY],
+  [tr('{n}H', { n: 1 }), 3_600_000], [tr('{n}H', { n: 24 }), DAY], [tr('{n}D', { n: 7 }), 7 * DAY], [tr('{n}D', { n: 30 }), 30 * DAY], [tr('ALL'), 3650 * DAY],
 ]
 
 /** Families in the order the timeline stacks them: presence at the bottom, behaviour on top. */
@@ -33,6 +34,12 @@ export const FAMILY_COLOUR: Record<string, string> = {
 export function predMeta(v: BedrockVocab | null, pred: string) {
   return v?.predicates.find((p) => p.pred === pred) ?? null
 }
+/** What a predicate is called on screen. */
+export const predLabel = (v: BedrockVocab | null, pred: string): string => trUpper(predMeta(v, pred)?.label ?? pred)
+/** 'WORE BLACK' */
+export const factText = (v: BedrockVocab | null, f: BedrockFact): string => `${predLabel(v, f.pred)}${f.val ? ` ${trUpper(f.val)}` : ''}`
+/** What asserted a fact: 'DETECTOR · yolo' */
+export const factSource = (f: BedrockFact): string => `${trUpper(f.src_kind)}${f.model_id ? ` · ${f.model_id}` : ''}`
 
 export function defaultQuery(): BedrockQuery {
   const now = Date.now()
@@ -81,18 +88,17 @@ export async function runQuery(q?: BedrockQuery): Promise<void> {
 
 /** A human sentence for one clause, used by the chip row and the read-back. */
 export function clauseText(v: BedrockVocab | null, c: BedrockClause, entities: BedrockEntity[] = []): string[] {
-  if (c.t === 'kind') return ['ANY', c.kind.toUpperCase(), '']
+  if (c.t === 'kind') return [tr('ANY'), trUpper(c.kind), '']
   if (c.t === 'pred') {
-    const m = predMeta(v, c.pred)
     const obj = c.obj != null ? (entities.find((e) => e.uid === c.obj)?.label ?? `#${c.obj}`) : null
-    const val = Array.isArray(c.val) ? tr('{val} TO {val2}', { val: c.val[0], val2: c.val[1] }) : c.val != null ? String(c.val) : tr('ANYTHING')
-    return ['', (m?.label ?? c.pred).toUpperCase(), String(obj ?? val).toUpperCase()]
+    const val = Array.isArray(c.val) ? tr('{val} TO {val2}', { val: c.val[0], val2: c.val[1] }) : c.val != null ? trUpper(String(c.val)) : tr('ANYTHING')
+    return ['', predLabel(v, c.pred), String(obj ?? val)]
   }
-  if (c.t === 'count') return ['HAPPENED', `${c.op} ${c.n}`, (predMeta(v, c.pred)?.label ?? c.pred).toUpperCase()]
-  if (c.t === 'allen') return [`CLAUSE ${c.a + 1}`, c.rel.toUpperCase(), `CLAUSE ${c.b + 1}`]
+  if (c.t === 'count') return [tr('HAPPENED'), `${c.op} ${c.n}`, predLabel(v, c.pred)]
+  if (c.t === 'allen') return [tr('CLAUSE {n}', { n: c.a + 1 }), trUpper(c.rel), tr('CLAUSE {n}', { n: c.b + 1 })]
   if (c.t === 'not') {
     const inner = clauseText(v, c.clause, entities)
-    return [inner[0], `NOT ${inner[1]}`, inner[2]]
+    return [inner[0], tr('NOT {what}', { what: inner[1] }), inner[2]]
   }
   return ['', '', '']
 }

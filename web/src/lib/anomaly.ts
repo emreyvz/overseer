@@ -21,7 +21,7 @@ export function startAnomalyEngine() {
     if (n > 40 && persons > baseline * 2.5 + 3 && now - lastActivity > 15000) {
       lastActivity = now
       pushAlert({
-        ts: now, severity: 'warning', type: 'ANOMALY · UNUSUAL ACTIVITY',
+        ts: now, severity: 'warning', type: 'ANOMALY',
         summary: tr('Crowd {persons} vs baseline {baseline}', { persons, baseline: baseline.toFixed(1) }),
         cam: get(activeCam) ?? '', ack: false,
       })

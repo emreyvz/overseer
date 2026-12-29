@@ -34,7 +34,7 @@ export interface Feature {
 export const FEATURES: Feature[] = [
   {
     key: 'unseen',
-    name: 'FOG OF WAR',
+    name: tr('FOG OF WAR'),
     what: tr('Shades the ground this camera cannot usefully watch: hidden behind something, too far away to identify anyone, too dark to use, or where it keeps losing people. The ring tells you how much of the view you are actually covering.'),
     next: tr('Press the coverage ring to see each blind spot and what would fix it.'),
     open: () => coverageScreen.set(true),
@@ -43,7 +43,7 @@ export const FEATURES: Feature[] = [
   },
   {
     key: 'dream',
-    name: 'DREAMSTATE',
+    name: tr('DREAMSTATE'),
     what: tr('Learns what this place normally looks like at this hour, then marks anything that does not match. It cannot tell you WHAT happened, only that something here is not usual.'),
     next: tr('Leave it on for a day. It stays blank until it has learned, and blank means calm.'),
     open: () => dreamConsole.set('live'),
@@ -52,7 +52,7 @@ export const FEATURES: Feature[] = [
   },
   {
     key: 'grain',
-    name: 'GRAIN',
+    name: tr('GRAIN'),
     what: tr('Learns which way people normally move through here and draws it as a slow current. Each person gets a ring that stays quiet unless their movement is rare for this place. It never looks at what anyone looks like.'),
     next: tr('Needs a couple of weeks of traffic before it will judge anyone.'),
     open: () => grainScreen.set(true),
@@ -61,7 +61,7 @@ export const FEATURES: Feature[] = [
   },
   {
     key: 'listen',
-    name: 'EARDRUM',
+    name: tr('EARDRUM'),
     what: tr('Reads vibration from movements too small to see in the picture, so a camera with no microphone can tell you a motor is running rough or something struck a surface, days before anyone would hear it.'),
     next: tr('Draw a box on a machine or a rail, then freeze a baseline while it is healthy.'),
     // With probes already placed there was NO route to the analysis except a shortcut you had to
@@ -73,7 +73,7 @@ export const FEATURES: Feature[] = [
   },
   {
     key: '',
-    name: 'BEDROCK',
+    name: tr('BEDROCK'),
     what: tr('Turns the past into something you can question. Ask what happened, who was near what, and what the system believed at the time rather than what it believes now.'),
     next: tr('Open it and press BUILD THE RECORD once to import the history you already have.'),
     open: () => { stage.set('live'); mode.set('bedrock') },

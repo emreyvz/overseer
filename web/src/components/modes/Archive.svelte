@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr, locale } from '../../lib/i18n'
+  import { trUpper } from '../../lib/lexicon'
   import { trServer } from '../../lib/serverText'
   // Archive: event history + period type counts (event search + statistics).
   import { onMount } from 'svelte'
@@ -54,7 +55,7 @@
       <div class="ph caps">{tr('PERIOD SUMMARY')}</div>
       {#each counts as [type, n]}
         <div class="bar-row caps">
-          <span class="bl">{type}</span>
+          <span class="bl">{trUpper(type)}</span>
           <span class="track"><span class="fill" style={`width:${(n / max) * 100}%`}></span></span>
           <span class="bn">{n}</span>
         </div>

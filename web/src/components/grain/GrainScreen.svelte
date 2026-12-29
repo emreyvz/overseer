@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr, locale } from '../../lib/i18n'
+  import { trUpper } from '../../lib/lexicon'
   import Rich from '../Rich.svelte'
   import { trServer } from '../../lib/serverText'
   // GRAIN — the model itself, browsable.
@@ -225,9 +226,9 @@
   </header>
 
   <ScreenIntro
-    what="How people normally move through here, and everyone today who did not."
+    what={tr('How people normally move through here, and everyone today who did not.')}
     hint={tr('It learns the usual paths from months of traffic, then flags journeys that do not fit.')}
-    look="The list on the right: today's rarest journeys. Click one to watch it replay." />
+    look={tr('The list on the right: today\'s rarest journeys. Click one to watch it replay.')} />
 
   {#if !st}
     <div class="empty caps"><span class="pulse">{tr('READING THE GRAIN_')}</span></div>
@@ -248,7 +249,7 @@
                 onkeydown={(e) => { if (e.key === 'Enter') setGrainBucket(i) }} />
             {/each}
             <circle class="hub" cx="60" cy="60" r="20" />
-            <text class="hubt" x="60" y="63">{st.buckets[grainBucket ?? st.bucket]}</text>
+            <text class="hubt" x="60" y="63">{trUpper(st.buckets[grainBucket ?? st.bucket])}</text>
           </svg>
         </div>
         <div class="hint caps">{tr('OR PRESS 1-6')}</div>
@@ -257,7 +258,7 @@
         <div class="chips">
           {#each ['person', 'vehicle'] as c}
             <button class="tog caps" class:on={grainClass === c}
-              onclick={() => setGrainClass(c as 'person' | 'vehicle')}>{c}</button>
+              onclick={() => setGrainClass(c as 'person' | 'vehicle')}>{trUpper(c)}</button>
           {/each}
         </div>
 
@@ -266,7 +267,7 @@
           <div class="chips wrap">
             {#each st.buckets as b, i}
               <button class="tog caps sm" class:on={compareBucket === i}
-                onclick={() => { compareBucket = i; toggleCompare(); toggleCompare() }}>{b}</button>
+                onclick={() => { compareBucket = i; toggleCompare(); toggleCompare() }}>{trUpper(b)}</button>
             {/each}
           </div>
           <div class="hint caps">{tr('RED STREAKS: PEOPLE WALK THAT WAY THEN, BUT NOT NOW')}</div>
@@ -398,7 +399,7 @@
                 </div>
               {/each}
             </div>
-            {#if aiOn($aiStatus, 'insights')}{@render explainBlock($explain, explain.run, 'THIS JOURNEY')}{/if}
+            {#if aiOn($aiStatus, 'insights')}{@render explainBlock($explain, explain.run, tr('THIS JOURNEY'))}{/if}
             <div class="sact">
               <button class="ok caps" onclick={() => verdict(sel, 'ordinary')}>{tr('✓ ORDINARY')}<span class="k">⏎</span></button>
               <button class="flag caps" onclick={() => verdict(sel, 'noteworthy')}>{tr('⚑ NOTEWORTHY')}<span class="k">N</span></button>

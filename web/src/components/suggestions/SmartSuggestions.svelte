@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr } from '../../lib/i18n'
+  import { trUpper } from '../../lib/lexicon'
   import { trServer } from '../../lib/serverText'
   // Smart suggestions advisor: a triage cockpit, not a list. A prioritised QUEUE on the left
   // (highest-impact coverage gaps first); the SELECTED suggestion fills the stage on the right
@@ -307,7 +308,7 @@
               {#if tags(selected.cam).length}
                 <div class="ev">
                   <div class="evk caps">{tr('WHAT HAPPENS HERE')}</div>
-                  <div class="chips">{#each tags(selected.cam) as t}<span class="chip caps">{t}</span>{/each}</div>
+                  <div class="chips">{#each tags(selected.cam) as t}<span class="chip caps">{trUpper(t)}</span>{/each}</div>
                 </div>
               {/if}
             </div>

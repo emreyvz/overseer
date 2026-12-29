@@ -72,4 +72,6 @@ button:focus-visible { outline: 1px solid var(--scarlet); outline-offset: 2px; }
 /* Joined scripts fall apart with letter spacing, and capital letters do not exist there. */
 :lang(ar) *, :lang(hi) *, html:lang(ar), html:lang(hi) { letter-spacing: 0 !important; }
 /* The layout stays left to right (it is laid over a picture); each Arabic text run reads its own way. */
+/* The mono font joins "///" into one sign, which lands on the first letter in right-to-left text. */
+:lang(ar) * { font-variant-ligatures: no-contextual; }
 html:lang(ar) :is(p, h1, h2, h3, li, label, button, span, div, input, textarea) { unicode-bidi: plaintext; }

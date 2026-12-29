@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tr } from '../../lib/i18n'
+  import { LANGUAGES, lang, tr } from '../../lib/i18n'
   import { commandOpen, mode, stage, pickerView, zoneEditor, alertRules, objectRegister, storageScreen, watchlistOpen, operatorOpen, suggestionsOpen, shuttingDown, flashBanner, triggerGlitch, type Mode } from '../../lib/stores'
   import { sfx, keyTick } from '../../lib/audio'
   import { sendCommand } from '../../lib/ws'
@@ -15,36 +15,40 @@
     forensic: 'forensic', archive: 'archive', pov: 'pov', roster: 'roster', case: 'case', cases: 'case',
   }
 
-  interface Sug { v: string; d: string }
+  // `v` is the command itself; `n` is what the operator sees and may type instead.
+  interface Sug { v: string; n: string; d: string }
   const BASE: Sug[] = [
-    { v: 'sources', d: tr('SOURCE PICKER') },
-    { v: 'map', d: tr('CAMERA MAP') },
-    { v: 'cases', d: tr('INVESTIGATION CASES') },
-    { v: 'forensic', d: tr('FORENSIC SEARCH') },
-    { v: 'watchlist', d: tr('WATCHLIST · TARGETS') },
-    { v: 'roster', d: tr('ROSTER · PEOPLE & VEHICLES') },
-    { v: 'operator', d: tr('AI OPERATOR · VOICE / COMMAND') },
-    { v: 'suggestions', d: tr('SMART SUGGESTIONS · RECOMMENDATIONS') },
-    { v: 'archive', d: tr('ARCHIVE') },
-    { v: 'zones', d: tr('DRAW ZONE / LINE') },
-    { v: 'object', d: tr('TRACK UNKNOWN OBJECT') },
-    { v: 'alerts', d: tr('ALERT RULES') },
-    { v: 'storage', d: tr('STORAGE / RECORDINGS') },
-    { v: 'shutdown', d: tr('SHUT DOWN SYSTEM') },
+    { v: 'sources', n: tr('SOURCES'), d: tr('SOURCE PICKER') },
+    { v: 'map', n: tr('MAP'), d: tr('CAMERA MAP') },
+    { v: 'cases', n: tr('CASES'), d: tr('INVESTIGATION CASES') },
+    { v: 'forensic', n: tr('FORENSIC'), d: tr('FORENSIC SEARCH') },
+    { v: 'watchlist', n: tr('WATCHLIST'), d: tr('WATCHLIST · TARGETS') },
+    { v: 'roster', n: tr('ROSTER'), d: tr('ROSTER · PEOPLE & VEHICLES') },
+    { v: 'operator', n: tr('OPERATOR'), d: tr('AI OPERATOR · VOICE / COMMAND') },
+    { v: 'suggestions', n: tr('SUGGEST'), d: tr('SMART SUGGESTIONS · RECOMMENDATIONS') },
+    { v: 'archive', n: tr('ARCHIVE'), d: tr('ARCHIVE') },
+    { v: 'zones', n: tr('ZONES'), d: tr('DRAW ZONE / LINE') },
+    { v: 'object', n: tr('OBJECT'), d: tr('TRACK UNKNOWN OBJECT') },
+    { v: 'alerts', n: tr('ALERTS'), d: tr('ALERT RULES') },
+    { v: 'storage', n: tr('STORAGE'), d: tr('STORAGE / RECORDINGS') },
+    { v: 'shutdown', n: tr('SHUT DOWN'), d: tr('SHUT DOWN SYSTEM') },
   ]
+
+  const low = (t: string) => t.toLocaleLowerCase(LANGUAGES[lang].bcp)
 
   let suggestions = $derived.by<Sug[]>(() => {
     const lc = value.toLowerCase().trim()
     if (lc === '') return BASE
-    return BASE.filter((s) => s.v.toLowerCase().startsWith(lc))
+    return BASE.filter((s) => s.v.startsWith(lc) || low(s.n).startsWith(low(value.trim())))
   })
   $effect(() => { if (sel >= suggestions.length) sel = 0 })
 
   function close() { commandOpen.set(false) }
-  function complete(s: Sug) { value = s.v; sel = 0; el?.focus() }
+  function complete(s: Sug) { value = s.n; sel = 0; el?.focus() }
 
   function run(override?: string) {
-    const raw = (override ?? value).trim()
+    const typed = (override ?? value).trim()
+    const raw = BASE.find((s) => low(s.n) === low(typed))?.v ?? typed
     if (!raw) { close(); return }
     const cmd = raw.toLowerCase()
     const head = cmd.split(/\s+/)[0]
@@ -84,7 +88,7 @@
         {#each suggestions as s, i}
           <li>
             <button class="sug" class:on={i === sel} onpointerdown={() => { complete(s); run() }} onmouseenter={() => (sel = i)}>
-              <span class="sv">{s.v.trim().toUpperCase()}</span><span class="sd">{s.d}</span>
+              <span class="sv">{s.n}</span><span class="sd">{s.d}</span>
             </button>
           </li>
         {/each}

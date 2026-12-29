@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fitWidth } from '../lib/fit'
   import { tr } from '../lib/i18n'
   import PovView from './pov/PovView.svelte'
   import HeatmapOverlay from './pov/HeatmapOverlay.svelte'
@@ -21,11 +22,11 @@
 
   // Bottom nav — clickable, active-highlighted. Kept lean; heavier tools live in ⌘.
   const NAV = [
-    { label: 'POV', key: '1-9', mode: 'pov', act: () => mode.set('pov') },
+    { label: tr('POV'), key: '1-9', mode: 'pov', act: () => mode.set('pov') },
     { label: tr('SOURCES'), key: 'C', mode: '', act: () => { pickerView.set('grid'); stage.set('select') } },
     { label: tr('FORENSIC'), key: 'A', mode: 'forensic', act: () => mode.set('forensic') },
     { label: tr('CASES'), key: 'K', mode: 'case', act: () => mode.set('case') },
-    { label: 'BEDROCK', key: 'B', mode: 'bedrock', act: () => mode.set('bedrock') },
+    { label: tr('BEDROCK'), key: 'B', mode: 'bedrock', act: () => mode.set('bedrock') },
     { label: tr('PERCEPTION'), key: 'P', mode: '', act: () => perceptionPanel.update((v) => !v) },
     { label: tr('WATCHLIST'), key: 'W', mode: '', act: () => watchlistOpen.set(true) },
     { label: tr('OPERATOR'), key: 'I', mode: '', act: () => operatorOpen.set(true) },
@@ -54,19 +55,19 @@
   <StatusBanner />
   <TimelineDrawer />
 
-  <nav class="modes caps">
+  <nav class="modes caps" use:fitWidth>
     {#each NAV as item}
       <button class="mode" class:on={item.mode && item.mode === $mode} onclick={() => go(item)}>
         {item.label}<span class="key">{item.key}</span>
       </button>
     {/each}
-    <button class="mode cmd" onclick={() => commandOpen.set(true)}>{tr('COMMAND')}<span class="key">SPACE</span></button>
+    <button class="mode cmd" onclick={() => commandOpen.set(true)}>{tr('COMMAND')}<span class="key">{tr('SPACE')}</span></button>
   </nav>
 </main>
 
 <style>
   .shell { position: absolute; inset: 0; z-index: var(--z-video); }
-  .modes { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); z-index: var(--z-panel);
+  .modes { position: absolute; left: 50%; width: max-content; bottom: 46px; transform: translateX(-50%); z-index: var(--z-panel);
     display: flex; gap: 18px; font-size: 13px; color: var(--ink-dim); letter-spacing: var(--tracking); }
   .mode { display: inline-flex; white-space: nowrap; align-items: center; gap: 7px; background: none; border: none; cursor: pointer; color: inherit; font: inherit; letter-spacing: inherit; }
   .mode .key { color: var(--ink); border: 1px solid var(--ink-dim); padding: 1px 6px; font-size: 11px; min-width: 18px; text-align: center; }

@@ -27,7 +27,7 @@
   let { onclose }: { onclose: () => void } = $props()
 
   const TASKS: DoriTask[] = ['detect', 'observe', 'recognise', 'identify']
-  const HEIGHTS: [number, string][] = [[0.5, 'CROUCHING'], [1.0, 'CRAWLING'], [1.7, 'STANDING']]
+  const HEIGHTS: [number, string][] = [[0.5, tr('CROUCHING')], [1.0, tr('CRAWLING')], [1.7, tr('STANDING')]]
   const KIND_GLYPH: Record<BlindKind, string> = {
     occlusion: '◧', resolution: '◔', radiometric: '◑', empirical: '✕', indeterminate: '?',
   }
@@ -193,9 +193,9 @@
   </header>
 
   <ScreenIntro
-    what="Every patch of ground this camera cannot usefully watch."
+    what={tr('Every patch of ground this camera cannot usefully watch.')}
     hint={tr('You get a ranked list of gaps, the reason for each, and what would fix it.')}
-    look="The list on the left, worst first. Click one." />
+    look={tr('The list on the left, worst first. Click one.')} />
 
   {#if building && !cov}
     <div class="empty caps"><span class="pulse">{tr('MAPPING THE UNSEEN_')}</span></div>
@@ -260,7 +260,7 @@
         {/if}
       </aside>
       {#if aiOn($aiStatus, 'insights')}
-        <div class="xdock">{@render explainBlock($explain, explain.run, 'THIS CAMERA')}</div>
+        <div class="xdock">{@render explainBlock($explain, explain.run, tr('THIS CAMERA'))}</div>
       {/if}
       </div>
 
@@ -273,7 +273,7 @@
                 <polygon class="spot" points={sel.polygon.map((p) => `${p[0] * 100},${p[1] * 100}`).join(' ')} />
               </svg>
               <span class="camtag caps">◉ {cam?.name ?? tr('CAM —')}</span>
-              <span class="kindtag caps k-{sel.kind}">{KIND_GLYPH[sel.kind]} {sel.kind}</span>
+              <span class="kindtag caps k-{sel.kind}">{KIND_GLYPH[sel.kind]} {KIND_LABEL[sel.kind]}</span>
               {#if sel.persistent}<span class="ptag caps">{tr('PERSISTENT {first_seen}', { first_seen: ago(sel.first_seen) })}</span>{/if}
             </div>
 
