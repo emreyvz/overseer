@@ -488,7 +488,7 @@ class Probe:
     """One listening point."""
 
     __slots__ = ("id", "name", "roi", "kind", "ref_patch", "anchor_ts", "ts", "dx", "dy",
-                 "axis", "texture", "enabled")
+                 "axis", "texture", "enabled", "has_baseline")
 
     def __init__(self, pid: int, name: str, roi: list[float], kind: str = "probe",
                  texture: float = 0.0) -> None:
@@ -498,6 +498,7 @@ class Probe:
         self.kind = kind
         self.texture = float(texture)
         self.enabled = True
+        self.has_baseline = False
         self.ref_patch: np.ndarray | None = None
         self.anchor_ts = 0.0
         self.ts: deque[float] = deque(maxlen=4096)
@@ -507,7 +508,8 @@ class Probe:
 
     def public(self) -> dict:
         return {"id": self.id, "name": self.name, "roi": self.roi, "kind": self.kind,
-                "enabled": self.enabled, "texture": round(self.texture, 3)}
+                "enabled": self.enabled, "texture": round(self.texture, 3),
+                "baseline": self.has_baseline}
 
     def scalar(self) -> np.ndarray:
         """Displacement projected onto the probe's own dominant axis of motion."""
@@ -568,6 +570,8 @@ class ProbeBank:
     def open(self, source_id: int) -> None:
         self.source_id = int(source_id)
         self.probes = {}
+        # The UI guards an existing baseline behind a press and hold, so it has to be told.
+        saved = {int(r[0]) for r in self.db.query("SELECT probe_id FROM probe_baseline")}
         for row in self.db.query(
                 "SELECT id, name, roi, kind, texture, enabled FROM probes WHERE source_id = ?",
                 (int(source_id),)):
@@ -577,6 +581,7 @@ class ProbeBank:
                 continue
             p = Probe(int(row[0]), row[1], roi, row[3], float(row[4] or 0.0))
             p.enabled = bool(row[5])
+            p.has_baseline = p.id in saved
             self.probes[p.id] = p
         self._ring.clear()
         if not self._run:
@@ -787,6 +792,7 @@ class ProbeBank:
             " freqs=excluded.freqs, peaks=excluded.peaks, floor=excluded.floor, ts=excluded.ts",
             (int(pid), psd.astype(np.float32).tobytes(), freqs.astype(np.float32).tobytes(),
              json.dumps(peaks), float(floor), STRUCTURAL, time.time()))
+        p.has_baseline = True
         rms = float(np.sqrt(np.mean(detrend(vals) ** 2)))
         self.db.execute(
             "INSERT INTO probe_history (probe_id, ts, rms, snr, peaks) VALUES (?,?,?,?,?)",
