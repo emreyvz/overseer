@@ -12,7 +12,7 @@
 </button>
 
 <style>
-  .launch { position: fixed; right: 18px; bottom: 22px; z-index: 300; display: flex; align-items: center; gap: 9px;
+  .launch { position: fixed; right: 18px; bottom: 10px; z-index: 300; display: flex; align-items: center; gap: 9px;
     background: rgba(10,12,14,0.9); border: 1px solid rgba(47,169,113,0.4); color: var(--ink-dim);
     padding: 9px 13px; cursor: pointer; font: inherit; letter-spacing: 0.16em; backdrop-filter: blur(3px); }
   .launch:hover { color: var(--ink); border-color: #2fa971; }

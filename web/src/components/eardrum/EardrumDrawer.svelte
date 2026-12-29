@@ -235,9 +235,9 @@
   </header>
 
   <ScreenIntro
-    what="A camera with no microphone, telling you a machine is running rough."
+    what={tr('A camera with no microphone, telling you a machine is running rough.')}
     hint={tr('It measures how much a surface trembles, from movements far smaller than one pixel.')}
-    look="Pick a probe below. The chart on the right is what that surface is doing." />
+    look={tr('Pick a probe below. The chart on the right is what that surface is doing.')} />
 
   {#if !list.length}
     <div class="empty caps">
@@ -363,7 +363,7 @@
           </section>
         {/if}
 
-        {#if sel && aiOn($aiStatus, 'insights')}{@render explainBlock($explain, explain.run, 'THIS READING')}{/if}
+        {#if sel && aiOn($aiStatus, 'insights')}{@render explainBlock($explain, explain.run, tr('THIS READING'))}{/if}
 
         <section class="card">
           <div class="ck caps">{tr('WHAT YOU CAN HEAR')} <Explain term="structural band" bare /></div>

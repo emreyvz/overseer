@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr } from '../lib/i18n'
+  import { trUpper } from '../lib/lexicon'
   import { trServer } from '../lib/serverText'
   // Overseer-style annotated replay: draws where to look on an incident clip — a
   // target bracket on the triggering object (person/vehicle/weapon/abandoned object),
@@ -41,7 +42,7 @@
     <div class="tgt" style={`left:${box.l}%;top:${box.t}%;width:${box.w}%;height:${box.h}%`}>
       <div class="card caps" class:flip>
         <div class="ctab"><span class="ci">{icon}</span> {trServer(label)}</div>
-        {#if threat}<div class="crow"><span class="ck">{tr('THREAT')}</span><span class="cv">{threat}</span></div>{/if}
+        {#if threat}<div class="crow"><span class="ck">{tr('THREAT')}</span><span class="cv">{trUpper(threat)}</span></div>{/if}
         <div class="crow"><span class="ck">{tr('TRIGGER')}</span><span class="cv">{(mark?.kind && trServer(mark.kind.toUpperCase())) ?? '—'}</span></div>
       </div>
     </div>

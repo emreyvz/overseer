@@ -222,7 +222,7 @@
 
       <div class="sgrp caps">{tr('AI PROVIDER')}</div>
       <div class="presets caps">
-        {#each Object.keys(PRESETS) as p}<button class:on={cfg.provider === p} onclick={() => applyPreset(p)}>{p}</button>{/each}
+        {#each Object.keys(PRESETS) as p}<button class:on={cfg.provider === p} onclick={() => applyPreset(p)}>{p === 'CUSTOM' ? tr('CUSTOM') : p}</button>{/each}
       </div>
       <label class="row">{tr('BASE URL')} <input bind:value={cfg.base_url} placeholder="https://…" spellcheck="false" /></label>
       <label class="row">{tr('API KEY')} <input bind:value={cfg.api_key} type="password" placeholder={tr('•••• (leave blank to keep)')} spellcheck="false" /></label>
@@ -289,7 +289,7 @@
     <div class="prompt {listening ? 'live' : ''}">
       <button class="mic {listening ? 'on' : ''}" onclick={toggleMic} title={tr('Voice command')} aria-label={tr('Microphone')}><span class="orb"></span></button>
       <input bind:this={field} bind:value={input} onkeydown={(e) => e.key === 'Enter' && run(input)}
-             placeholder={listening ? (interim || 'listening…') : (view === 'companion' ? 'command…' : tr('command or question…'))}
+             placeholder={listening ? (interim || tr('listening…')) : (view === 'companion' ? tr('command…') : tr('command or question…'))}
              class:interim={listening && interim} spellcheck="false" />
       {#if busy}
         <button class="go caps" onclick={stop} title={tr('Stop after the current step (ESC)')}>{tr('STOP')}</button>

@@ -129,7 +129,7 @@
     [e.attrs?.make, e.attrs?.bodytype ?? e.attrs?.subtype, e.attrs?.upper_color, e.cls === 'person' ? e.attrs?.height : undefined]
       .filter(Boolean).map((s) => trUpper(String(s))).join(' · ')
   function open(e: RosterEntry) { sfx('ping', { volume: 0.25 }); selected = e }
-  const FILTERS: [typeof filter, string][] = [['all', 'ALL'], ['person', 'PEOPLE'], ['vehicle', 'VEHICLES']]
+  const FILTERS: [typeof filter, string][] = [['all', tr('ALL')], ['person', tr('PEOPLE')], ['vehicle', tr('VEHICLES')]]
 </script>
 
 <section class="roster">
@@ -166,14 +166,14 @@
   <!-- detailed attribute filters (colour · vehicle type · height) -->
   <div class="attrbar caps">
     <span class="al">{tr('COLOUR')}</span>
-    {#each COLORS as c}<button class="ac sw-{c}" class:on={color === c} onclick={() => (color = tog(color, c))}><span class="dotc"></span>{c}</button>{/each}
+    {#each COLORS as c}<button class="ac sw-{c}" class:on={color === c} onclick={() => (color = tog(color, c))}><span class="dotc"></span>{trUpper(c)}</button>{/each}
     {#if filter !== 'person'}
       <span class="al">{tr('TYPE')}</span>
-      {#each SUBTYPES as s}<button class="ac" class:on={subtype === s} onclick={() => (subtype = tog(subtype, s))}>{s}</button>{/each}
+      {#each SUBTYPES as s}<button class="ac" class:on={subtype === s} onclick={() => (subtype = tog(subtype, s))}>{trUpper(s)}</button>{/each}
     {/if}
     {#if filter !== 'vehicle'}
       <span class="al">{tr('HEIGHT')}</span>
-      {#each HEIGHTS as h}<button class="ac" class:on={height === h} onclick={() => (height = tog(height, h))}>{h}</button>{/each}
+      {#each HEIGHTS as h}<button class="ac" class:on={height === h} onclick={() => (height = tog(height, h))}>{trUpper(h)}</button>{/each}
     {/if}
     {#if attrActive}<button class="ac clr-attrs" onclick={clearAttrs}>{tr('× CLEAR')}</button>{/if}
   </div>

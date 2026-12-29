@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr } from '../../lib/i18n'
+  import { trUpper } from '../../lib/lexicon'
   // Attribute-based forensic search (item 11). Select params → cinematic scan across
   // all feeds → match found → that camera expands to POV with the target card.
   import { onDestroy, onMount } from 'svelte'
@@ -55,7 +56,7 @@
       timers.push(setTimeout(() => {
         triggerGlitch(200)
         selectedDetection.set({ id: 'PLATE.MATCH', cls: 'vehicle', bbox: best.bbox, conf: best.score,
-          severity: 'info', klass: 'TARGET', caseAlias: `PLATE ${best.plate}`, plate: best.plate })
+          severity: 'info', klass: 'TARGET', caseAlias: tr('PLATE {plate}', { plate: best.plate }), plate: best.plate })
         matchHighlight.set({ camId: best.camId, bbox: best.bbox, ts: Date.now() })
         phase = 'idle'; mode.set('pov')
         flashBanner(tr('PLATE {plate} · {cam}', { plate: best.plate, cam: best.cam }), false, 1700)
@@ -185,13 +186,13 @@
   <div class="grp">
     <div class="gl caps">{tr('COLOUR')}</div>
     <div class="chips">
-      {#each COLORS as c}<button class="chip caps sw-{c.toLowerCase()}" class:on={color === c} onclick={() => (color = sel(color, c))}><span class="dotc"></span>{c}</button>{/each}
+      {#each COLORS as c}<button class="chip caps sw-{c.toLowerCase()}" class:on={color === c} onclick={() => (color = sel(color, c))}><span class="dotc"></span>{trUpper(c)}</button>{/each}
     </div>
   </div>
   {#if kind === 'person' || kind === ''}
     <div class="grp">
       <div class="gl caps">{tr('HEIGHT')}</div>
-      <div class="chips">{#each HEIGHTS as hh}<button class="chip caps" class:on={height === hh} onclick={() => (height = sel(height, hh))}>{hh}</button>{/each}</div>
+      <div class="chips">{#each HEIGHTS as hh}<button class="chip caps" class:on={height === hh} onclick={() => (height = sel(height, hh))}>{trUpper(hh)}</button>{/each}</div>
     </div>
   {/if}
 
@@ -234,7 +235,7 @@
       <div class="grp">
         <div class="gl caps">{tr('TIME')}</div>
         <div class="chips">
-          {#each [['', 'ANY'], ['1h', 'LAST HOUR'], ['24h', 'LAST DAY'], ['7d', 'LAST WEEK']] as [v, l]}
+          {#each [['', tr('ANY')], ['1h', tr('LAST HOUR')], ['24h', tr('LAST DAY')], ['7d', tr('LAST WEEK')]] as [v, l]}
             <button class="chip caps" class:on={timeFilter === v} onclick={() => (timeFilter = v as any)}>{l}</button>
           {/each}
         </div>

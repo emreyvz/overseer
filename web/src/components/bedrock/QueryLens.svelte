@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tr } from '../../lib/i18n'
+  import { trUpper } from '../../lib/lexicon'
+  import { trServer } from '../../lib/serverText'
   // BEDROCK — the lens.
   //
   // The query is chips, not text. The plain-language box compiles INTO the chips and they
@@ -29,7 +31,7 @@
     if (!query.window) return tr('ALL')
     const span = query.window.to - query.window.from
     return WINDOWS.find(([, ms]) => Math.abs(ms - span) < ms * 0.1)?.[0]
-      ?? `${Math.round(span / 3_600_000)}H`
+      ?? tr('{n}H', { n: Math.round(span / 3_600_000) })
   })
 
   function edit(fn: (q: BedrockQuery) => void) {
@@ -86,7 +88,7 @@
   }
 
   const PRED_LIST = $derived((v?.predicates ?? []).filter(
-    (p) => !filter || p.label.toLowerCase().includes(filter.toLowerCase()) || p.pred.includes(filter.toLowerCase())))
+    (p) => !filter || `${p.label} ${trServer(p.label)}`.toLowerCase().includes(filter.toLowerCase()) || p.pred.includes(filter.toLowerCase())))
 </script>
 
 <aside class="lens">
@@ -117,7 +119,7 @@
               {#each PRED_LIST as p (p.pred)}
                 <button class="pitem caps" class:on={c.pred === p.pred}
                   onclick={() => { edit((q) => { (q.where[i] as { pred: string }).pred = p.pred }); openPop = null }}>
-                  <span class="pfam f-{p.family}"></span>{p.label}
+                  <span class="pfam f-{p.family}"></span>{trUpper(p.label)}
                 </button>
               {/each}
             </div>
@@ -137,7 +139,7 @@
           <div class="pop">
             <div class="plist">
               {#each (v?.kinds ?? []) as k}
-                <button class="pitem caps" onclick={() => { edit((q) => { q.where[i] = { t: 'kind', kind: k } }); openPop = null }}>{k}</button>
+                <button class="pitem caps" onclick={() => { edit((q) => { q.where[i] = { t: 'kind', kind: k } }); openPop = null }}>{trUpper(k)}</button>
               {/each}
             </div>
           </div>
@@ -172,7 +174,7 @@
 
   {#if $queryError}
     <div class="err caps">
-      <span class="etxt">{$queryError.message}</span>
+      <span class="etxt">{trUpper($queryError.message)}</span>
       {#if $queryError.hint === 'window'}
         <button class="efix caps" onclick={() => { setWindow(7 * 86_400_000); onrun(query) }}>{tr('⏱ LIMIT TO 7 DAYS')}</button>
       {/if}
@@ -191,7 +193,7 @@
     <div class="sugs">
       {#each $suggestions as s}
         <button class="sug caps" onclick={() => { onchange(s.query); onrun(s.query) }}>
-          <span class="stxt">{s.label}</span><span class="sn">{s.count}</span>
+          <span class="stxt">{trServer(s.label)}</span><span class="sn">{s.count}</span>
         </button>
       {/each}
     </div>

@@ -239,8 +239,8 @@
   .incident.lfalse { box-shadow: none; border-color: var(--ink-dim); }
   .incident.lfalse > :not(.btns, .btns2, .aiv) { opacity: 0.5; }
   .hrow.lfalse { opacity: 0.45; }
-  .btns { display: flex; gap: 6px; margin-top: 4px; }
-  .btns2 { display: flex; gap: 6px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+  .btns2 { display: flex; flex-wrap: wrap; gap: 6px; }
   .an { flex: 1; padding: 5px; border: 1px solid var(--cyan); color: var(--cyan); font-size: var(--fs-micro); letter-spacing: var(--tracking); background: none; }
   .an:hover:not(:disabled) { background: var(--cyan); color: #04070a; } .an:disabled { opacity: 0.5; }
   .fa { padding: 5px 8px; border: 1px solid var(--ink-dim); color: var(--ink-dim); font-size: var(--fs-micro); letter-spacing: var(--tracking); background: none; }

@@ -1,12 +1,14 @@
 <script lang="ts">
   import { tr, locale } from '../../lib/i18n'
+  import { trUpper } from '../../lib/lexicon'
+  import { trServer } from '../../lib/serverText'
   // BEDROCK — the timeline.
   //
   // A Gantt of reality: one lane per entity, one bar per fact, spanning the interval the fact
   // was true for. Confidence is opacity plus an underline whose length IS the confidence, so a
   // 0.4 colour claim is visibly thinner than a 0.9 plate read and nobody mistakes one for the
   // other.
-  import { FAMILY_COLOUR, FAMILY_ROW, lanes, predMeta, vocab } from '../../lib/bedrock'
+  import { FAMILY_COLOUR, FAMILY_ROW, factText, lanes, predMeta, vocab } from '../../lib/bedrock'
   import type { BedrockFact, BedrockResult } from '../../lib/types'
 
   let { result, selected, onselect, onhover }: {
@@ -58,10 +60,7 @@
   function onUp() { dragFrom = null }
   function fit() { zoom = 1; pan = 0 }
 
-  const label = (f: BedrockFact) => {
-    const m = predMeta(v, f.pred)
-    return `${(m?.label ?? f.pred).toUpperCase()}${f.val ? ` ${f.val.toUpperCase()}` : ''}`
-  }
+  const label = (f: BedrockFact) => factText(v, f)
   const tickCount = 6
   const ticks = $derived(Array.from({ length: tickCount + 1 }, (_, i) => {
     const frac = view.from + (i / tickCount) * (view.to - view.from)
@@ -101,8 +100,8 @@
       <div class="lane">
         <div class="gutter">
           {#if row.entity.snapshot}<img class="thumb" src={row.entity.snapshot} alt="" />{:else}
-            <span class="thumb ph caps">{row.entity.kind.slice(0, 2)}</span>{/if}
-          <span class="ename caps">{row.entity.label || row.entity.ref}</span>
+            <span class="thumb ph caps">{trUpper(row.entity.kind).slice(0, 2)}</span>{/if}
+          <span class="ename caps">{trServer(row.entity.label || row.entity.ref)}</span>
         </div>
         <div class="bars">
           {#each row.facts as f (f.id)}
@@ -129,7 +128,7 @@
 
   <div class="legend caps">
     {#each Object.entries(FAMILY_COLOUR) as [fam, col]}
-      <span class="lg"><span class="ldot" style={`background:${col}`}></span>{fam}</span>
+      <span class="lg"><span class="ldot" style={`background:${col}`}></span>{trUpper(fam)}</span>
     {/each}
     <span class="spacer"></span>
     <span class="lg dim">{tr('BAR OPACITY AND UNDERLINE = CONFIDENCE')}</span>

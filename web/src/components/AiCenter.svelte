@@ -4,6 +4,7 @@
 
 <script lang="ts">
   import { tr, locale } from '../lib/i18n'
+  import { MODULES, trUpper } from '../lib/lexicon'
   import { trServer } from '../lib/serverText'
   // AI CENTER: three questions, one screen. What do I want to know (ask the record), what happened
   // on this shift (the briefing), and what has the AI been doing by itself (activity and budget).
@@ -20,6 +21,9 @@
   import { sendCommand } from '../lib/ws'
   import { SIM } from '../lib/sim'
   import { sfx } from '../lib/audio'
+
+  const MODULE_NAME: Record<string, string> = Object.fromEntries(MODULES.map((m) => [m.key, m.label]))
+  const AUTONOMY_NAME: Record<string, string> = { observe: tr('OBSERVE'), assist: tr('ASSIST'), act: tr('ACT') }
 
   let { onclose }: { onclose: () => void } = $props()
 
@@ -64,7 +68,7 @@
     writing = false
   }
   const fig = $derived(brief?.figures)
-  const TILES = [['events', 'EVENTS'], ['alerts', 'ALERTS'], ['critical', 'CRITICAL'], ['divergences', 'SCENE CHANGES'], ['unusual', 'ODD JOURNEYS']] as const
+  const TILES = [['events', tr('EVENTS')], ['alerts', tr('ALERTS')], ['critical', tr('CRITICAL')], ['divergences', tr('SCENE CHANGES')], ['unusual', tr('ODD JOURNEYS')]] as const
   const delta = (f: Figure) =>
     f.change !== null ? `${f.change > 0 ? '+' : ''}${f.change}%` : f.before === null ? '' : tr('{before} THEN', { before: f.before })
   const peak = $derived({
@@ -94,12 +98,12 @@
   const activity = $derived.by<Row[]>(() => {
     // actions come from the server's own log, so they survive a reload; the rest is live
     const acts = (brain?.actions ?? []).map((a): Row => (
-      { ts: a.ts, kind: 'action', label: tr('ACTED'), cam: '', text: a.text, tone: 'act', caseId: a.caseId }))
+      { ts: a.ts, kind: 'action', label: tr('ACTED'), cam: '', text: trServer(a.text), tone: 'act', caseId: a.caseId }))
     const live = $aiFeed.filter((m) => m.kind in LABEL).map((m): Row => {
       const v = m.kind === 'alert_verdict' ? str(m.verdict) : ''
       const sev = str(m.severity)
       return {
-        ts: m.ts, kind: m.kind, label: v ? `${LABEL[m.kind]} · ${v === 'false' ? tr('LIKELY FALSE') : v}` : LABEL[m.kind],
+        ts: m.ts, kind: m.kind, label: v ? `${LABEL[m.kind]} · ${v === 'false' ? tr('LIKELY FALSE') : trUpper(v)}` : LABEL[m.kind],
         cam: str(m.cam) || (Array.isArray(m.cams) ? m.cams.join(', ') : ''),
         text: str(m.text) || str(m.finding) || str(m.title) || str(m.reason),
         tone: v === 'false' ? 'calm' : sev === 'critical' ? 'crit' : sev === 'warning' ? 'warn' : '',
@@ -168,7 +172,7 @@
         <ul class="xi">
           {#each v.items as it}
             <li>
-              {it.text}{#if it.level}<span class="xlv caps">{it.level}</span>{/if}
+              {it.text}{#if it.level}<span class="xlv caps">{trUpper(it.level)}</span>{/if}
               {#if it.sub}<span class="xs">{it.sub}</span>{/if}
             </li>
           {/each}
@@ -225,7 +229,7 @@
               <p class="scope caps">
                 {tr('{from} TO {to}', { from: dayTime(answer.plan.from), to: dayTime(answer.plan.to) })}
                 {#if answer.plan.cameras.length}· {answer.plan.cameras.join(', ')}{/if}
-                {#if answer.plan.event_types.length}· {answer.plan.event_types.join(', ').replaceAll('_', ' ')}{/if}
+                {#if answer.plan.event_types.length}· {answer.plan.event_types.map(trUpper).join(', ')}{/if}
                 {#if cutNote}<br />{tr('LIST CUT: THE AI READ {cutNote}. COUNTS COVER ALL.', { cutNote })}{/if}
               </p>
             {/if}
@@ -235,7 +239,7 @@
                 <button class="ref" class:on={openRef === refKey(r)} onclick={() => (openRef = openRef === refKey(r) ? null : refKey(r))}>
                   <span class="rt">{dayTime(r.kind === 'subject' ? r.last : r.ts)}</span>
                   <span class="rm">
-                    <span class="rn caps">{r.kind === 'subject' ? r.id : r.type.replaceAll('_', ' ')}</span>
+                    <span class="rn caps">{r.kind === 'subject' ? r.id : trServer(r.type)}</span>
                     <span class="rs">{r.kind === 'subject' ? r.cameras.join(', ') : r.cam}</span>
                   </span>
                 </button>
@@ -372,8 +376,8 @@
                 <p class="wait caps">{tr('READING THIS CAMERA_')}</p>
               {:else if profile?.character}
                 <p class="plainp">{profile.character}</p>
-                {#each profile.modules ?? [] as m}<p class="prow"><b class="caps">{tr('MODULE {key}', { key: m.key })}</b>{m.why}</p>{/each}
-                {#each profile.rules ?? [] as r}<p class="prow"><b class="caps">{tr('RULE {event}', { event: r.event.replaceAll('_', ' ') })}</b>{r.why}</p>{/each}
+                {#each profile.modules ?? [] as m}<p class="prow"><b class="caps">{tr('MODULE {key}', { key: MODULE_NAME[m.key] ?? m.key })}</b>{m.why}</p>{/each}
+                {#each profile.rules ?? [] as r}<p class="prow"><b class="caps">{tr('RULE {event}', { event: trServer(r.event) })}</b>{r.why}</p>{/each}
                 <button class="mini caps" onclick={() => loadProfile(camId!, true)}>{tr('↻ REFRESH')}</button>
               {:else if profile}
                 <p class="note caps">{failText(profile)}</p>
@@ -398,7 +402,7 @@
                 <span class="mv">{m.used} / {m.max}</span>
               </div>
             {/each}
-            <p class="mnote caps">{tr('THIS HOUR\'S BACKGROUND BUDGET · AUTHORITY: {autonomy}', { autonomy: brain.autonomy })}</p>
+            <p class="mnote caps">{tr('THIS HOUR\'S BACKGROUND BUDGET · AUTHORITY: {autonomy}', { autonomy: AUTONOMY_NAME[brain.autonomy] ?? brain.autonomy })}</p>
           </div>
         {/if}
         <div class="feed">

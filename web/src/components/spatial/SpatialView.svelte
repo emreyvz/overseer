@@ -863,7 +863,7 @@
     g.beginPath(); g.arc(28, ch / 2, 9, 0, Math.PI * 2); g.fill()
     g.strokeStyle = color; g.lineWidth = 2
     g.beginPath(); g.arc(28, ch / 2, 16, 0, Math.PI * 2); g.stroke()
-    g.font = tr('600 26px "JetBrains Mono", monospace')
+    g.font = '600 26px "JetBrains Mono", monospace'
     g.fillStyle = '#eaf2f6'
     g.textBaseline = 'middle'
     g.fillText(text.slice(0, 14), 50, ch / 2)
@@ -1168,7 +1168,7 @@
         {:else if reelRec}
           <span class="rlrec">{tr('◆ BUILDING 3D REEL · {reelBuilt}/{REEL_N}', { reelBuilt, REEL_N })}</span>
         {:else}
-          <button class="cplay" onclick={reelToggle} aria-label={reelPlaying ? 'pause' : 'play'}>{reelPlaying ? '❚❚' : '▶'}</button>
+          <button class="cplay" onclick={reelToggle} aria-label={reelPlaying ? tr('pause') : tr('play')}>{reelPlaying ? '❚❚' : '▶'}</button>
           <input class="cscrub" type="range" min="0" max={Math.max(0, reelCount - 1)} step="1" bind:value={reelIdx} oninput={reelOnSeek} />
           <span class="ctime">{reelCount ? reelIdx + 1 : 0}/{reelCount}</span>
           <span class="cspan">{tr('◆ 3D REEL · DRAG TO ORBIT WHILE IT PLAYS · HOLOREEL TO EXIT')}</span>

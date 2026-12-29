@@ -13,7 +13,7 @@
   //
   // `plain` swaps the leading label for the plain-language wording and demotes the technical term
   // into the popover, which is the right way round for terms that teach nothing on sight.
-  import { lookup } from '../lib/glossary'
+  import { lookup, termName } from '../lib/glossary'
 
   // `bare` renders the marker alone, for labels that already read as English and only need a way
   // to ask for the detail behind them. Without it the marker would double up on its own label.
@@ -25,7 +25,7 @@
   }: { term: string; plain?: boolean; bare?: boolean; children?: any } = $props()
 
   const entry = $derived(lookup(term))
-  const label = $derived(plain && entry?.plain ? entry.plain : term)
+  const label = $derived(plain && entry?.plain ? entry.plain : termName(term))
 
   let host = $state<HTMLElement | null>(null)
   let shown = $state(false)
@@ -88,7 +88,7 @@
       style={`left:${x}px; ${flip ? 'top' : 'bottom'}:${flip ? y : window.innerHeight - y}px`}>
       <span class="bt">{label}</span>
       <span class="bw">{entry.what}</span>
-      {#if plain && entry.plain}<span class="bn">{tr('called “{term}” in the technical readouts', { term })}</span>{/if}
+      {#if plain && entry.plain}<span class="bn">{tr('called “{term}” in the technical readouts', { term: termName(term) })}</span>{/if}
     </span>
   {/if}
 {:else}

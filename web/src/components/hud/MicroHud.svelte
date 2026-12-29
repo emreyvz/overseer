@@ -26,7 +26,7 @@
   <span class="sep">·</span>
   <span class="dim">FPS</span><span>{$frame.fps ? $frame.fps.toFixed(1) : '–'}</span>
   <span class="sep">·</span>
-  <span class="dim">GPU</span><span>{$system.gpu == null ? 'N/A' : pct($system.gpu)}</span>
+  <span class="dim">GPU</span><span>{$system.gpu == null ? tr('N/A') : pct($system.gpu)}</span>
   <span class="sep">·</span>
   <span class="dim">CPU</span><span>{pct($system.cpu)}</span>
   <span class="sep">·</span>

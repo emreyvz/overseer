@@ -5,6 +5,8 @@
 // screen border lights up (green = navigation/query, red = alarm/critical) and every step is
 // written to a transparent transcript.
 import { tr, locale } from './i18n'
+import { trServer } from './serverText'
+import { termName } from './glossary'
 import { get, writable } from 'svelte/store'
 import {
   mode, activeCam, cameras, stage, forensicSeed, zoneEditor, alertRules, watchlistOpen, operatorOpen,
@@ -242,10 +244,10 @@ export const ACTIONS: Record<string, Action> = {
   },
 
   create_case: async ({ name }) => {
-    const c = await api.addCase(S(name, 'CASE')).catch(() => null)
+    const c = await api.addCase(S(name, tr('CASE'))).catch(() => null)
     if (!c) return fail(tr('could not create the case'))
     investigateCase.set(c.id); stage.set('live'); mode.set('case')
-    return tr('case created: {name}', { name: S(name, 'CASE') })
+    return tr('case created: {name}', { name: S(name, tr('CASE')) })
   },
 
   // Toggle ANY module/overlay by name (every checkbox in the panel): detection classes, the
@@ -320,8 +322,8 @@ export const ACTIONS: Record<string, Action> = {
     })
     cand.sort((a, b) => (b.last_ts ?? 0) - (a.last_ts ?? 0))
     const hit = cand[0]
-    if (!hit) return fail(tr('no {want}{n} found', { want: want || 'subject', n: cam ? tr(' on {camera}', { camera }) : '' }))
-    const label = `${hit.cls}${hit.plate ? ' ' + hit.plate : ''}`
+    if (!hit) return fail(tr('no {want}{n} found', { want: trServer(want || 'subject'), n: cam ? tr(' on {camera}', { camera }) : '' }))
+    const label = `${trServer(hit.cls)}${hit.plate ? ' ' + hit.plate : ''}`
     return { say: tr('found a {label}', { label }), value: { id: hit.id, cls: hit.cls, plate: hit.plate, subject_uid: hit.subject_uid ?? null, last_ts: hit.last_ts, name: '' } }
   },
   // Add a found subject to the watchlist and optionally name it.
@@ -343,7 +345,7 @@ export const ACTIONS: Record<string, Action> = {
       if (r) return tr('enhanced {who}\'s photo (super-fuse)', { who })
     }
     const r = await api.supercut(s.id).catch(() => null)
-    return r?.url ? tr('built an enhanced supercut for {who}', { who }) : fail(`could not enhance ${who}'s photo`)
+    return r?.url ? tr('built an enhanced supercut for {who}', { who }) : fail(tr('could not build a supercut for {who}', { who }))
   },
   // When was this subject last seen.
   last_seen: async ({ subject }) => {
@@ -404,8 +406,8 @@ export const ACTIONS: Record<string, Action> = {
     if (!al.length) return tr('no alerts to correlate')
     const r = await api.aiCorrelate(al).catch(() => null)
     if (!r || r.disabled) return fail(r ? tr('correlation needs the AI configured') : tr('could not check the alerts'))
-    if (r?.result?.incident) return `${r.result.title || 'incident'}: ${r.result.assessment || ''}${r.result.action ? ` ${r.result.action}` : ''}`
-    return r?.result?.assessment || (r.result ? tr('the alerts look independent') : fail('could not check the alerts'))
+    if (r?.result?.incident) return `${r.result.title || tr('incident')}: ${r.result.assessment || ''}${r.result.action ? ` ${r.result.action}` : ''}`
+    return r?.result?.assessment || (r.result ? tr('the alerts look independent') : fail(tr('could not check the alerts')))
   },
 
   // ---- status queries -----------------------------------------------------------------------
@@ -434,11 +436,11 @@ export const ACTIONS: Record<string, Action> = {
   },
   system_status: () => {
     const s = get(system)
-    return tr('CPU {cpu}%, GPU {n}, RAM {ram}%, storage {storageGB} GB', { cpu: Math.round(s.cpu), n: s.gpu == null ? 'n/a' : Math.round(s.gpu) + '%', ram: Math.round(s.ram), storageGB: s.storageGB.toFixed(1) })
+    return tr('CPU {cpu}%, GPU {n}, RAM {ram}%, storage {storageGB} GB', { cpu: Math.round(s.cpu), n: s.gpu == null ? tr('N/A') : Math.round(s.gpu) + '%', ram: Math.round(s.ram), storageGB: s.storageGB.toFixed(1) })
   },
   storage_status: async () => {
     const r = await api.storage().catch(() => null)
-    return r ? tr('{recordings} recordings, {sizeGB} GB used', { recordings: r.recordings, sizeGB: r.sizeGB.toFixed(2) }) : fail('storage info unavailable')
+    return r ? tr('{recordings} recordings, {sizeGB} GB used', { recordings: r.recordings, sizeGB: r.sizeGB.toFixed(2) }) : fail(tr('storage info unavailable'))
   },
   list_cameras: () => {
     const names = get(cameras).map((c) => c.name)
@@ -471,7 +473,7 @@ export const ACTIONS: Record<string, Action> = {
   // ---- alerts: top / explain / advise / open a case -----------------------------------------
   latest_alert: () => {
     const a = get(alerts)[0]
-    return a ? tr('latest: {severity} {type} at {cam}: {summary}', { severity: a.severity, type: a.type, cam: a.cam, summary: a.summary }) : tr('no alerts')
+    return a ? tr('latest: {severity} {type} at {cam}: {summary}', { severity: trServer(a.severity), type: trServer(a.type), cam: a.cam, summary: trServer(a.summary) }) : tr('no alerts')
   },
   explain_alert: async () => {
     const a = get(alerts)[0]; if (!a) return fail(tr('no alert to explain'))
@@ -488,7 +490,7 @@ export const ACTIONS: Record<string, Action> = {
     const c = await api.caseFromAlert({ ts: String(a.ts), severity: a.severity, type: a.type, cam: a.cam, summary: a.summary }).catch(() => null)
     if (c?.id == null) return fail(tr('could not open a case'))
     investigateCase.set(c.id); stage.set('live'); mode.set('case')
-    return tr('opened a case for {type}', { type: a.type })
+    return tr('opened a case for {type}', { type: trServer(a.type) })
   },
   search_events: async ({ query }) => {
     const q = S(query); if (!q) return fail(tr('ask a question about recent events'))
@@ -515,7 +517,7 @@ export const ACTIONS: Record<string, Action> = {
     if (!rows) return fail(tr('the roster is unavailable'))
     const w = rows.filter((r) => r.watched)
     return w.length
-      ? tr('{w} watched: {w2}', { w: w.length, w2: w.slice(0, 6).map((r) => (r.attrs?.upper_color ? r.attrs.upper_color + ' ' : '') + r.cls).join(', ') })
+      ? tr('{w} watched: {w2}', { w: w.length, w2: w.slice(0, 6).map((r) => (r.attrs?.upper_color ? trServer(r.attrs.upper_color) + ' ' : '') + trServer(r.cls)).join(', ') })
       : tr('no watched subjects')
   },
 
@@ -553,7 +555,7 @@ export const ACTIONS: Record<string, Action> = {
     if (!a) return fail(tr('no alert to mark'))
     recordFeedback(a.type, a.cam, 'false')
     alerts.update((l) => l.map((x) => (x === a ? { ...x, ack: true } : x)))
-    return tr('marked "{type}" at {cam} as a false alarm', { type: a.type, cam: a.cam })
+    return tr('marked "{type}" at {cam} as a false alarm', { type: trServer(a.type), cam: a.cam })
   },
   unwatch_subject: async ({ subject }) => {
     const s = await subjectOf(subject)
@@ -568,7 +570,7 @@ export const ACTIONS: Record<string, Action> = {
     if (!r) return fail(tr('relationships are unavailable'))
     const a = r.associates ?? []
     return a.length
-      ? tr('{a} associates; most often with a {cls}{n} ({count}×)', { a: a.length, cls: a[0].cls, n: a[0].plate ? ' ' + a[0].plate : '', count: a[0].count })
+      ? tr('{a} associates; most often with a {cls}{n} ({count}×)', { a: a.length, cls: trServer(a[0].cls), n: a[0].plate ? ' ' + a[0].plate : '', count: a[0].count })
       : tr('no associates found for that subject')
   },
   alerts_here: ({ camera }) => {
@@ -600,7 +602,7 @@ export const ACTIONS: Record<string, Action> = {
       const c = id != null ? list.find((x) => x.id === Number(id)) : list.find((x) => x.name.toLowerCase().includes(S(name).toLowerCase()))
       if (!c) return fail(tr('no case {n}', { n: id != null ? tr('with id {id}', { id: S(id) }) : tr('called {name}', { name: S(name) }) }))
       investigateCase.set(c.id); stage.set('live'); mode.set('case')
-      return tr('opened case {name}', { name: c.name })
+      return tr('opened case {name}', { name: trServer(c.name) })
     }
     stage.set('live'); mode.set('case'); return tr('opened cases')
   },
@@ -745,7 +747,7 @@ export const ACTIONS: Record<string, Action> = {
     stage.set('live'); coverageScreen.set(true)
     const c = get(coverage)
     return c
-      ? { say: `coverage is ${Math.round(c.percent)} percent of the observed ground at the ${c.task} standard`,
+      ? { say: tr('coverage is {percent}% of the observed ground at the {task} standard', { percent: Math.round(c.percent), task: termName(c.task) }),
           value: c.percent }
       : tr('opening the coverage report — building the observability field now')
   },
@@ -796,7 +798,7 @@ export const ACTIONS: Record<string, Action> = {
     stage.set('live'); grainScreen.set(true)
     const st = get(grainStatus)
     return st
-      ? { say: `learned from ${st.tracks} tracks over ${st.days} days`, value: st.tracks }
+      ? { say: tr('learned from {tracks} tracks over {days} days', { tracks: st.tracks, days: st.days }), value: st.tracks }
       : tr('opening the grain model')
   },
 
@@ -1097,7 +1099,7 @@ async function runAction(action: string, args: Record<string, unknown>): Promise
   if (!Object.hasOwn(ACTIONS, action)) return { ok: false, text: tr('unknown action: {action}', { action }) }
   try {
     const r = await ACTIONS[action](args)
-    if (!r || typeof r === 'string') return { ok: true, text: r || 'done' }
+    if (!r || typeof r === 'string') return { ok: true, text: r || tr('done') }
     return { ok: r.ok !== false, text: r.say ?? '', value: r.value }
   } catch (e) {
     return { ok: false, text: tr('{action} failed: {message}', { action, message: e instanceof Error ? e.message : String(e) }) }

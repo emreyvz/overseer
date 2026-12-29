@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr, locale } from '../lib/i18n'
+  import { trUpper } from '../lib/lexicon'
   // Recording & storage management (feature 23).
   import { onMount } from 'svelte'
   import { storageScreen, system, flashBanner } from '../lib/stores'
@@ -42,7 +43,7 @@
     {#each recs as r}
       <div class="row rec" class:playable={r.url}>
         <button class="rplay" onclick={() => { if (r.url) openPlay(API + r.url) }}>
-          <span class="k">{r.kind} · {r.mode}{#if r.url}<span class="pl"> ▶</span>{/if}</span><span class="t">{d(r.start)}</span><span class="s">{tr('{sizeMB} MB', { sizeMB: r.sizeMB })}</span>
+          <span class="k">{trUpper(r.kind)}{r.mode && r.mode !== r.kind ? ` · ${trUpper(r.mode)}` : ''}{#if r.url}<span class="pl"> ▶</span>{/if}</span><span class="t">{d(r.start)}</span><span class="s">{tr('{sizeMB} MB', { sizeMB: r.sizeMB })}</span>
         </button>
         <button class="del" onclick={() => delRec(r.id)} aria-label={tr('delete')} title={tr('delete')}>✕</button>
       </div>
@@ -53,9 +54,9 @@
   <div class="cleanup">
     <div class="cl-h">{tr('◈ FREE UP SPACE · SAFE TO CLEAR')}</div>
     <div class="cl-btns">
-      <button class="cl" disabled={busy} onclick={() => cleanup('snapshots', 'SNAPSHOTS')}>{tr('CLEAR SNAPSHOTS')}</button>
-      <button class="cl" disabled={busy} onclick={() => cleanup('clips', 'CLIPS')}>{tr('CLEAR CLIPS')}</button>
-      <button class="cl warn" disabled={busy} onclick={() => cleanup('recordings', 'RECORDINGS')}>{tr('CLEAR ALL RECORDINGS')}</button>
+      <button class="cl" disabled={busy} onclick={() => cleanup('snapshots', tr('SNAPSHOTS'))}>{tr('CLEAR SNAPSHOTS')}</button>
+      <button class="cl" disabled={busy} onclick={() => cleanup('clips', tr('CLIPS'))}>{tr('CLEAR CLIPS')}</button>
+      <button class="cl warn" disabled={busy} onclick={() => cleanup('recordings', tr('RECORDINGS'))}>{tr('CLEAR ALL RECORDINGS')}</button>
     </div>
   </div>
 </aside>

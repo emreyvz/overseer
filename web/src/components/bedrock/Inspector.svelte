@@ -1,12 +1,14 @@
 <script lang="ts">
   import { tr, locale } from '../../lib/i18n'
+  import { trUpper } from '../../lib/lexicon'
+  import { trServer } from '../../lib/serverText'
   // BEDROCK — the inspector.
   //
   // A fact without its provenance is a rumour, so every claim here carries which model asserted
   // it, from which frame, with what confidence, and when we came to believe it. Beliefs the
   // system has since retracted stay visible with a line through them: a correction never
   // deletes, and an operator must be able to see what was thought at the time.
-  import { predMeta, vocab } from '../../lib/bedrock'
+  import { factSource, factText, vocab } from '../../lib/bedrock'
   import { api } from '../../lib/api'
   import { sfx } from '../../lib/audio'
   import { SIM } from '../../lib/sim'
@@ -28,8 +30,7 @@
   let holdTimer: ReturnType<typeof setInterval> | undefined
 
   const v = $derived($vocab)
-  const label = (f: BedrockFact) =>
-    `${(predMeta(v, f.pred)?.label ?? f.pred).toUpperCase()}${f.val ? ` ${f.val}` : ''}`
+  const label = (f: BedrockFact) => factText(v, f)
   const stamp = (ms: number | null) => ms === null ? tr('STILL TRUE')
     : new Date(ms).toLocaleString(locale, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
@@ -74,7 +75,7 @@
     {/if}
     <div class="claim caps">{label(fact)}</div>
     <dl class="prov">
-      <div><dt class="caps">{tr('WHAT SAW IT')}</dt><dd>{fact.src_kind}{fact.model_id ? ` · ${fact.model_id}` : ''}</dd></div>
+      <div><dt class="caps">{tr('WHAT SAW IT')}</dt><dd>{factSource(fact)}</dd></div>
       <div><dt class="caps">{tr('HOW SURE')}</dt>
         <dd><span class="cbar"><span class="cfill" style={`width:${Math.round(fact.conf * 100)}%`}></span></span>
           {(fact.conf * 100).toFixed(0)}%</dd></div>
@@ -91,17 +92,17 @@
       <div class="lin">
         {#each lineage as l (l.id)}
           <div class="lrow caps"><span class="strike">{label(l)}</span>
-            <span class="lmeta">{l.src_kind} · {(l.conf * 100).toFixed(0)}%</span></div>
+            <span class="lmeta">{trUpper(l.src_kind)} · {(l.conf * 100).toFixed(0)}%</span></div>
         {/each}
       </div>
     {/if}
   {:else if entity}
     <header class="ih caps">
-      <span class="ik">{entity.kind}</span>
+      <span class="ik">{trUpper(entity.kind)}</span>
       <button class="x" onclick={onclose} aria-label={tr('close')}>✕</button>
     </header>
     {#if entity.snapshot}<img class="shot" src={entity.snapshot} alt="" />{/if}
-    <div class="claim">{entity.label || entity.ref}</div>
+    <div class="claim">{trServer(entity.label || entity.ref)}</div>
     <div class="sub caps">{entity.ref}</div>
     <dl class="prov">
       <div><dt class="caps">{tr('FIRST SEEN')}</dt><dd>{stamp(entity.first_seen)}</dd></div>

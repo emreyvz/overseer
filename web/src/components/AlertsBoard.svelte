@@ -4,6 +4,7 @@
      ledger. -->
 <script lang="ts">
   import { tr, locale } from '../lib/i18n'
+  import { trUpper } from '../lib/lexicon'
   import { trServer } from '../lib/serverText'
   import { onMount } from 'svelte'
   import { alerts, cameras, activeCam, mode, stage, investigateCase, flashBanner, incidents, hydrateIncidents } from '../lib/stores'
@@ -85,7 +86,7 @@
     <div class="ttl caps">{tr('ALERTS')} <span class="all">{tr('· ALL CAMERAS')}</span></div>
     <div class="filters caps">
       {#each (['all', 'critical', 'warning', 'info'] as const) as k}
-        <button class="chip {sev === k ? 'on' : ''} {k}" onclick={() => (sev = k)}>{k}<span class="n">{counts[k]}</span></button>
+        <button class="chip {sev === k ? 'on' : ''} {k}" onclick={() => (sev = k)}>{k === 'all' ? tr('ALL') : trUpper(k)}<span class="n">{counts[k]}</span></button>
       {/each}
       {#if triageOn}
         <button class="chip" class:on={aiReal} aria-pressed={aiReal} onclick={() => (aiReal = !aiReal)}>{tr('AI REAL')}<span class="n">{counts.aiReal}</span></button>
@@ -122,7 +123,7 @@
     {#if rows.length === 0}
       <div class="empty caps">{q || sev !== 'all' || (aiReal && triageOn) ? tr('NO ALERTS MATCH THIS FILTER') : tr('NO ALERTS YET')}</div>
     {:else}
-      {#each rows as a (a.ts + a.type + a.cam)}
+      {#each rows as a (a.threat)}
         <div class="row {a.severity}" class:lfalse={likelyFalse(a)}>
           <span class="dot"></span>
           <span class="time">{clock(a.ts)}</span>

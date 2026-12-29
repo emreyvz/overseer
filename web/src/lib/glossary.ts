@@ -99,7 +99,7 @@ export const GLOSSARY: Record<string, Term> = {
   },
   observations: { plain: tr('times seen'), what: tr('How many journeys the model has watched through this exact spot.') },
   dwell: { plain: tr('standing still'), what: tr('How long somebody stayed put in one place.') },
-  heading: { plain: 'direction', what: tr('Which way somebody was facing and travelling.') },
+  heading: { plain: tr('direction'), what: tr('Which way somebody was facing and travelling.') },
   precedent: {
     plain: tr('has this happened before'),
     what: tr('Past journeys that took a similar shape, and what you decided about them at the time.'),
@@ -160,11 +160,29 @@ export const GLOSSARY: Record<string, Term> = {
 }
 
 /** Look a term up, case- and spacing-insensitively. */
+/** What each term is called on screen. */
+const NAMES: Record<string, string> = {
+  coverage: tr('coverage'), dori: 'DORI', detect: tr('detect'), observe: tr('observe'), recognise: tr('recognise'),
+  identify: tr('identify'), 'blind spot': tr('blind spot'), persistent: tr('persistent'), transient: tr('transient'),
+  occlusion: tr('occlusion'), radiometric: tr('radiometric'), empirical: tr('empirical'), 'px/m': tr('px/m'),
+  divergence: tr('divergence'), sigma: tr('sigma'), maturity: tr('maturity'), 'time bucket': tr('time bucket'),
+  threshold: tr('threshold'), 'scene change': tr('scene change'), 'subject behaviour': tr('subject behaviour'),
+  percentile: tr('percentile'), unjudged: tr('unjudged'), ordinary: tr('ordinary'), unusual: tr('unusual'),
+  decidedness: tr('decidedness'), observations: tr('observations'), dwell: tr('dwell'), heading: tr('heading'),
+  precedent: tr('precedent'), mute: tr('mute'), baseline: tr('baseline'), spectrum: tr('spectrum'),
+  spectrogram: tr('spectrogram'), 'noise floor': tr('noise floor'), prominence: tr('prominence'),
+  'reference probe': tr('reference probe'), 'modal analysis': tr('modal analysis'), damping: tr('damping'),
+  harmonic: tr('harmonic'), rms: 'RMS', 'structural band': tr('structural band'), fact: tr('fact'),
+  'valid time': tr('valid time'), 'transaction time': tr('transaction time'), predicate: tr('predicate'),
+  provenance: tr('provenance'), superseded: tr('superseded'), confidence: tr('confidence'), backfill: tr('backfill'),
+}
+export const termName = (term: string): string => NAMES[term.trim().toLowerCase()] ?? term
+
 export function lookup(term: string): Term | null {
   return GLOSSARY[term.trim().toLowerCase()] ?? null
 }
 
 /** The label to show for a term: the plain wording where there is one, else the term itself. */
 export function plainLabel(term: string): string {
-  return lookup(term)?.plain ?? term
+  return lookup(term)?.plain ?? termName(term)
 }

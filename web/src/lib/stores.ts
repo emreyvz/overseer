@@ -278,8 +278,12 @@ export function pushAlert(a: Alert) {
   if (fp.n >= 4 && fp.falseRate >= 0.75) return
   const last = _alertSeen.get(key) ?? -Infinity
   if (a.ts - last < ALERT_DEDUP_MS) {
-    // Grouping (catalog 65): don't re-drop; bump the existing incident's repeat count.
-    alerts.update((list) => list.map((x) => (`${x.type}|${x.cam}` === key ? { ...x, hits: (x.hits ?? 1) + 1, ts: a.ts } : x)))
+    // Grouping (catalog 65): don't re-drop; bump the existing incident's repeat count. Only the
+    // newest one: older incidents of the same kind on this camera keep their own time.
+    alerts.update((list) => {
+      const at = list.findIndex((x) => `${x.type}|${x.cam}` === key)
+      return list.map((x, i) => (i === at ? { ...x, hits: (x.hits ?? 1) + 1, ts: a.ts } : x))
+    })
     return
   }
   _alertSeen.set(key, a.ts)
@@ -319,12 +323,20 @@ export async function hydrateAlerts() {
     const [rows, verdicts] = await Promise.all([api.alerts(), fetchVerdicts()])
     alerts.update((live) => {
       const seen = new Set(live.map((a) => `${a.ts}|${a.type}|${a.cam}`))
+      // The number identifies an alert in the lists, so two alerts of the same moment need their own.
+      const used = new Set(live.map((a) => a.threat))
+      const number = (ts: number) => {
+        let n = Math.round(ts) % 100000
+        while (used.has(`THR-${n}`)) n++
+        used.add(`THR-${n}`)
+        return `THR-${n}`
+      }
       const hist = rows
         .filter((r) => !seen.has(`${r.ts}|${r.type}|${r.cam}`))
         .map((r): Alert => ({
           ts: r.ts, severity: r.severity as Alert['severity'], type: r.type, summary: r.summary,
           cam: r.cam, ack: true, snapshot: r.snapshot ?? undefined, clip: r.clip ?? undefined,
-          threat: `THR-${Math.round(r.ts) % 100000}`, hits: 1,
+          threat: number(r.ts), hits: 1,
         }))   // history is acknowledged (goes to RECENT, never re-features as an active incident)
         .map((a) => historyVerdict(a, verdicts, ALERT_DEDUP_MS))
       return [...live, ...hist].sort((a, b) => b.ts - a.ts).slice(0, 200)

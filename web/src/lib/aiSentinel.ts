@@ -1,6 +1,7 @@
 // AI verdicts on alerts and the incidents they form (server/ai_sentinel.py). Pure helpers and the
 // REST calls; the stores that hold the result live in stores.ts beside the alerts themselves.
 import { tr } from './i18n'
+import { trUpper } from './lexicon'
 import { api } from './api'
 import type { AiVerdict, Alert, Severity } from './types'
 
@@ -72,5 +73,5 @@ export const verdictLabel = (v: AiVerdict) => tr('AI: {LABEL} {confidence}%', { 
 export function severityNote(a: Alert): string {
   const v = triageOf(a)
   if (!v || v.severity === v.was) return ''
-  return v.applied ? tr('WAS {was}', { was: v.was }) : tr('SUGGESTS {severity}', { severity: v.severity })
+  return v.applied ? tr('WAS {was}', { was: trUpper(v.was) }) : tr('SUGGESTS {severity}', { severity: trUpper(v.severity) })
 }

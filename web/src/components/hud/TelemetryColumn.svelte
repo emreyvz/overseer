@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { tr } from '../../lib/i18n'
   // Left-edge "system alive" decor telemetry (brief §4.4). Ghost text.
   const ROWS = [
-    '+0.0/VCM', '+0.1/VCM', '', 'INPUT_1', 'INPUT_2', 'INPUT_3', 'INPUT_4',
-    'INPUT_5', 'INPUT_6', 'INPUT_7', 'INPUT_8', 'INPUT_FEED', '',
-    'DO1 CTRL', 'DO2 CTRL', 'ADMIN_CTRL', '[LOCKED]', '', 'CTL', 'SYS', 'SNS',
+    '+0.0/VCM', '+0.1/VCM', '', ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => tr('INPUT_{n}', { n })), tr('INPUT_FEED'), '',
+    ...[1, 2].map((n) => tr('DO{n} CTRL', { n })), tr('ADMIN_CTRL'), tr('[LOCKED]'), '', tr('CTL'), tr('SYS'), tr('SNS'),
   ]
 </script>
 <div class="tel caps" aria-hidden="true">

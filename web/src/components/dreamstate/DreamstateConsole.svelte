@@ -155,9 +155,9 @@
   </header>
 
   <ScreenIntro
-    what="Moments when this camera stopped looking like it normally does at this hour."
+    what={tr('Moments when this camera stopped looking like it normally does at this hour.')}
     hint={tr('It cannot tell you WHAT changed, only that something here is not usual.')}
-    look="Drag the divider across the picture: left is what it expected, right is what is there." />
+    look={tr('Drag the divider across the picture: left is what it expected, right is what is there.')} />
 
   {#if loading}
     <div class="empty caps"><span class="pulse">{tr('READING THE RECORD_')}</span></div>
@@ -218,7 +218,7 @@
         {/if}
       </aside>
       {#if sel && aiOn($aiStatus, 'insights')}
-        <div class="xdock">{@render explainBlock($explain, explain.run, 'THIS MOMENT')}</div>
+        <div class="xdock">{@render explainBlock($explain, explain.run, tr('THIS MOMENT'))}</div>
       {/if}
       </div>
 

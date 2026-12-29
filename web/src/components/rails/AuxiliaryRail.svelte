@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr } from '../../lib/i18n'
+  import { trServer } from '../../lib/serverText'
   import { metrics, system } from '../../lib/stores'
   import { LEX } from '../../lib/lexicon'
 
@@ -7,9 +8,9 @@
     ...$metrics,
     { label: 'CPU', value: `%${Math.round($system.cpu)}` },
     { label: 'RAM', value: `%${Math.round($system.ram)}` },
-    { label: 'GPU', value: $system.gpu == null ? 'YOK' : `%${Math.round($system.gpu)}` },
+    { label: 'GPU', value: $system.gpu == null ? tr('N/A') : `%${Math.round($system.gpu)}` },
     { label: tr('STORAGE'), value: `${$system.storageGB.toFixed(2)} GB` },
-    { label: tr('REC'), value: $system.recActive ? 'EVENT ●' : 'OFF' },
+    { label: tr('REC'), value: $system.recActive ? tr('EVENT ●') : tr('OFF') },
   ])
 </script>
 
@@ -17,7 +18,7 @@
   <div class="head caps">{LEX.auxiliary}</div>
   <div class="list caps">
     {#each rows as m}
-      <div class="row"><span class="k">{m.label}</span><span class="v">{m.value || '–'}</span></div>
+      <div class="row"><span class="k">{trServer(m.label)}</span><span class="v">{trServer(m.value) || '–'}</span></div>
     {/each}
   </div>
 </div>

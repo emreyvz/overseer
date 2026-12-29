@@ -1,7 +1,15 @@
 // Version history (newest first). Each release renders as an expandable entry.
 module.exports = {
   releases: [
-    { version: "0.13.1", codename: "Second Sight", date: "2026-12-30", tag: "latest",
+    { version: "0.13.2", codename: "Second Sight", date: "2026-12-30", tag: "latest",
+      changes: [
+        { type: "fixed", text: "Texts that stayed in English in the eleven other languages are translated: feature names such as Dreamstate, Fog of war, Grain, Eardrum and Bedrock, event and weather labels, case and recording states, guides, commands and messages from the server." },
+        { type: "fixed", text: "Social X-ray no longer stops the screen when one person is linked to two others at once." },
+        { type: "fixed", text: "The alert board no longer stops when the same kind of alert returns on a camera. A repeat now updates only the newest alert and leaves the times of older ones alone." },
+        { type: "fixed", text: "The bottom menu and the alert buttons fit the window in languages with long words, and Arabic titles no longer overlap." },
+        { type: "improved", text: "The command bar shows and accepts commands in the chosen language. The English names still work." },
+      ] },
+    { version: "0.13.1", codename: "Second Sight", date: "2026-12-30", tag: "",
       changes: [
         { type: "fixed", text: "Closing the window now stops the analysis server too. Before, it could keep running unseen, with its cameras connected, until the computer was restarted. If the window crashes, the server notices and stops on its own." },
         { type: "fixed", text: "overseer.cmd could stop with \"dependency install failed\" and an access denied error, because a server left over from the last run kept package files locked. Both launchers now close it first, install everything in one step instead of removing and re-adding packages at every start, and fall back to the browser if the desktop window cannot open." },

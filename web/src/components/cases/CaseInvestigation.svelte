@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tr, locale } from '../../lib/i18n'
+  import { trUpper } from '../../lib/lexicon'
   import { trServer } from '../../lib/serverText'
   // Investigation workspace for a single case. An alert opens here instead of jumping to the
   // live feed: the incident, a player, a timeline of the surrounding scene events (click to
@@ -99,12 +100,12 @@
 <div class="inv" role="dialog" aria-label={tr('Investigation')}>
   <header class="top caps">
     <span class="eyebrow">{tr('◈ INVESTIGATION')}</span>
-    <span class="cname">{d?.name ?? tr('CASE {caseId}', { caseId })}</span>
-    {#if d}<span class="threat t-{d.threat}">{d.threat}</span>{/if}
+    <span class="cname">{d ? trServer(d.name) : tr('CASE {caseId}', { caseId })}</span>
+    {#if d}<span class="threat t-{d.threat}">{trUpper(d.threat)}</span>{/if}
     <span class="spacer"></span>
     <div class="status caps">
       {#each STATUSES as s}
-        <button class="st" class:on={d?.status === s} onclick={() => setStatus(s)}>{s}</button>
+        <button class="st" class:on={d?.status === s} onclick={() => setStatus(s)}>{trUpper(s)}</button>
       {/each}
     </div>
     <button class="map caps" onclick={toMap} title={tr('Back to the map')}>{tr('◄ MAP')}</button>
@@ -165,7 +166,7 @@
                   {/each}
                 {/if}
                 {#if report.hypotheses.length}
-                  <h4 class="caps">{tr('HYPOTHESES · CONFIDENCE IN THE FIRST: {confidence}', { confidence: report.confidence })}</h4>
+                  <h4 class="caps">{tr('HYPOTHESES · CONFIDENCE IN THE FIRST: {confidence}', { confidence: trUpper(report.confidence) })}</h4>
                   {#each report.hypotheses as h}
                     <div class="hyp"><p>{h.text}</p><p class="sub"><b class="caps">{tr('FOR')}</b>{h.support}</p><p class="sub"><b class="caps">{tr('AGAINST')}</b>{h.against}</p></div>
                   {/each}

@@ -13,14 +13,26 @@ export const LABELS = [
   'DEFOCUS', 'OBSTRUCTION', 'CAMERA MOVED', 'ANOMALY', 'SUNRISE', 'SUNSET', 'CORRELATED THREAT', 'DIVERGENCE',
   'HAND RAISE', 'LOST IN FOG', 'PLATE WATCHLIST HIT', 'TRACKED OBJECT MOVED', 'UNUSUAL BEHAVIOUR', 'WATCHLIST HIT',
   'WEAPON DETECTED', 'WEAPON', 'YOUTUBE BLOCKED', 'OBJECT', 'TRACKED', 'TARGET', 'THREAT',
+  'BOLO', 'AI PATROL', 'INCIDENT', 'VIBRATION PEAK', 'VIBRATION RMS', 'IMPACT', 'MODAL SHIFT', 'ALERT', 'EVENT',
+  // what happened, in the detectors' own words
+  'FIGHT', 'FALL', 'CROWD', 'GOLDEN HOUR', 'BLUE HOUR', 'DAY', 'CLEAR', 'EVENTS TODAY', 'TWILIGHT', 'SUN ROSE', 'SUN SET', 'FOG STARTED', 'FOG CLEARED',
+  'RAIN STARTED', 'RAIN STOPPED', 'VIEW OBSTRUCTED', 'FOCUS LOSS', 'WIND PICKED UP', 'FOGGY', 'STORM', 'RAINY', 'CLOUDY', 'SUNNY',
+  'FROZEN FRAME', 'STREAM LOST', 'STREAM RECOVERED', 'HAND RAISED', 'UNUSUAL ACTIVITY', 'LINE CROSSED',
+  'DAY/NIGHT', 'FOG', 'RAIN', 'WIND', 'WEATHER', 'TAMPERING',
+  'HANDBAG', 'BACKPACK', 'UMBRELLA', 'SUITCASE', 'KNIFE', 'SCISSORS', 'BAT', 'HORSE', 'SHEEP', 'COW', 'ELEPHANT', 'BEAR', 'ZEBRA', 'GIRAFFE',
+  // readings
+  'RESOLUTION', 'INFERENCE', 'BRIGHTNESS', 'MOTION %',
   // states, severities and levels
+  'SAFE', 'PET', 'NONE', 'INVESTIGATING', 'REVIEW', 'RESOLVED', 'ARCHIVED', 'REAL', 'DOUBTFUL', 'REPEAT VISITOR',
   'INFO', 'WARNING', 'CRITICAL', 'LOW', 'MEDIUM', 'HIGH', 'ELEVATED', 'OPEN', 'CLOSED',
   'UNUSUAL', 'UNJUDGED', 'ORDINARY', 'NOTEWORTHY', 'TALL', 'SHORT', 'AREA', 'LINE',
   // colours, vehicles and what a person is doing
   'RED', 'ORANGE', 'YELLOW', 'GREEN', 'CYAN', 'BLUE', 'PURPLE', 'PINK', 'BROWN', 'WHITE', 'GRAY', 'GREY', 'BLACK',
   'SEDAN', 'HATCHBACK', 'STATION WAGON', 'SUV', 'PICKUP', 'MINIVAN', 'VAN', 'COUPE', 'CONVERTIBLE', 'CAR', 'TRUCK', 'BUS', 'MINIBUS',
   'MOTORCYCLE', 'BICYCLE', 'DOG', 'CAT', 'BIRD',
-  'WAITING', 'HURRYING', 'STROLLING', 'TRANSITING', 'PACING', 'WANDERING', 'SEARCHING',
+  'WAITING', 'HURRYING', 'STROLLING', 'TRANSITING', 'PACING', 'WANDERING', 'SEARCHING', 'SITTING', 'LYING DOWN', 'APPROACHING', 'MOVING AWAY',
+  'SWIMMING', 'MONITORING SURROUNDINGS', 'BARE SKIN', 'NAVY', 'BEIGE', 'SILVER',
+  'getting closer to the camera', 'moving away from the camera', 'horizontal, moving slowly through the scene',
   // places in a view, times of day, camera traits
   'NEAR LEFT', 'NEAR CENTRE', 'NEAR RIGHT', 'MID LEFT', 'MID CENTRE', 'MID RIGHT', 'FAR LEFT', 'FAR CENTRE', 'FAR RIGHT',
   'NIGHT', 'DAWN', 'MORNING', 'MIDDAY', 'AFTERNOON', 'DUSK',
@@ -30,6 +42,10 @@ export const LABELS = [
   'HAS BODY TYPE', 'IS MADE BY', 'IS ROUGHLY (CM)', 'APPEARED TO BE', 'WAS MOVING AT (KM/H)', 'STOOD STILL FOR (S)',
   'CONFORMITY PERCENTILE', 'IS THE SAME AS', 'WAS FLAGGED', 'IS ON THE WATCHLIST', 'RAISED THE ALERT',
   'DIVERGED BY (SIGMA)', 'VIBRATED AT (HZ)', 'COULD NOT BE OBSERVED AT', 'EVENTS', 'ALERTS', 'SIGHTINGS', 'SUBJECTS',
+  'PRESENCE', 'SPATIAL', 'IDENTITY', 'APPEARANCE', 'BEHAVIOUR', 'ZONE', 'SUBJECT', 'PROBE', 'BLINDSPOT', 'DETECTOR', 'POSE', 'RULE', 'DREAM',
+  'GRAIN', 'REID', 'ANPR', 'OPERATOR', 'BEFORE', 'AFTER', 'DURING', 'OVERLAPS', 'MEETS', 'STARTS', 'FINISHES', 'DONE',
+  'CLIP', 'TIMELAPSE', 'CONTINUOUS',
+  'I could not turn that into a query I can run.',
   'QUERY IS UNBOUNDED', 'A `NOT` CLAUSE NEEDS A TIME WINDOW', 'A QUERY NEEDS AT LEAST ONE CONCRETE CLAUSE',
   // Eardrum
   'UNCLEAR', 'CONSISTENT WITH OIL WHIRL OR LOOSENESS', 'CONSISTENT WITH MISALIGNMENT', 'CONSISTENT WITH IMBALANCE',
@@ -43,11 +59,22 @@ export const LABELS = [
   // alert sentences without a variable part
   'Potential weapon / dangerous object in view', 'Raised-hand gesture detected',
   'YouTube download failed — add config/youtube_cookies.txt (see README)', 'subject behaviour', 'scene change',
+  'moved in a way this place rarely sees',
+  // the analyst's reasons for having no answer
+  'THE AI PROVIDER GAVE NO USABLE ANSWER. TRY AGAIN, OR CHECK THE PROVIDER IN THE OPERATOR SETTINGS.',
+  'THIS MOMENT IS NO LONGER IN THE RECORD.', 'NO PICTURE WAS KEPT FOR THIS MOMENT.', 'THIS JOURNEY IS NO LONGER IN THE RECORD.',
+  'THIS PLACE IS STILL BEING LEARNED, SO THE JOURNEY CANNOT BE JUDGED.', 'THE PROBE HAS NOT LISTENED LONG ENOUGH YET.',
+  'THE CAMERA IS MOVING, SO THE READING CANNOT BE TRUSTED.',
+  'NOTHING STANDS ABOVE THE NOISE FLOOR, SO THERE IS NOTHING TO EXPLAIN.',
+  'THIS CAMERA HAS NOT BEEN WATCHED LONG ENOUGH TO CHARACTERISE.', 'CASE NOT FOUND.', 'THIS CASE HAS NO EVENTS YET.',
+  'TYPE A QUESTION FIRST.', 'base URL and API key required', 'backend down',
+  'Connected but no frame received', 'Connection ok, frame received',
   // Grain: why a journey stood out
   'Took a route this place almost never sees', 'Moved at a speed that is rare for this spot',
   'Travelled against the usual direction here', 'Stood still far longer than anyone normally does here',
   'Moved unusually for this place', 'moved unusually',
   // suggestions and coverage advice
+  'this area', 'an unobserved area',
   'very low brightness — add illumination or enable IR for reliable detection',
   'an object standing in the way casts a permanent shadow across this ground',
   'this ground is too far away to meet the chosen identification standard',
@@ -60,6 +87,25 @@ export const LABELS = [
 
 /** Sentences with variable parts, tried in order. A part that is itself known is translated too. */
 export const TEMPLATES = [
+  'Opened case #{id}: {type} on {cam}',
+  'Opened case #{id}: {what}',
+  'Correlated signals: {list}',
+  'Unusual activity: {type}',
+  'Weather changed: {type}',
+  'ANY {family} · {label} · LAST 24H',
+  'horizontal, still for {n}s',
+  'seated, still for {n}s',
+  'mostly stationary for {n}s',
+  'direct movement ({n}% direct)',
+  'moving but not getting anywhere ({n}% direct)',
+  '{n} direction changes',
+  '{why}; a peak sits near Nyquist, so it may have folded down from above',
+  'THE COVERAGE OF THIS CAMERA COULD NOT BE MEASURED ({reason}).',
+  'Connection error: {reason}',
+  'Not MJPEG: {reason}',
+  '{model} reachable',
+  'unknown predicate: {name}',
+  'clause {n} refers to a clause that does not exist',
   '{subject} re-identified on {cam}',
   'BOLO subject {id} seen again — {n} sightings total',
   'Plate {plate} read on {cam}',
@@ -73,7 +119,11 @@ export const TEMPLATES = [
   'Restricted zone breach: person detected at {place} ({cam}).',
   'Crowd: {n} people ({cam}).',
   'Loitering: person lingering at {place} ({cam}).',
+  'Stationary target: {cam}, {duration}.',
   'Stationary target: {cam}.',
+  '{n} min',
+  '{n} h',
+  '{h} h {m} min',
   'Alert on {event} at {cam}',
   '{event} seen {n}× here in the last {days} days, with no rule yet',
   'Set up a watch zone at {cam}',
@@ -100,11 +150,14 @@ export const TEMPLATES = [
 
 const bcp = LANGUAGES[lang].bcp
 const known = new Map(LABELS.map((l) => [l.toUpperCase(), l]))
+/** Slots that only ever hold a number, and slots that must hold a label we know. */
+const NUMBER = new Set(['n', 'h', 'm', 'pct', 'days', 'sigma'])
+const LABEL = new Set(['type', 'family', 'label'])
 const patterns = TEMPLATES.map((t) => ({
   text: t,
   caps: !/[a-z]/.test(t.replace(/\{\w+\}/g, '')),
   names: [...t.matchAll(/\{(\w+)\}/g)].map((m) => m[1]),
-  re: new RegExp(`^${t.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{\w+\}/g, '(.+?)')}$`, 'i'),
+  re: new RegExp(`^${t.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (_, n) => (NUMBER.has(n) ? '([\\d.,]+)' : '(.+?)'))}$`, 'i'),
 }))
 
 /** German nouns keep their capital, and a label is nearly always a noun there. */
@@ -126,7 +179,8 @@ function sameCase(from: string, key: string, to: string): string {
   return low.slice(0, 1).toLocaleUpperCase(bcp) + low.slice(1)
 }
 
-function whole(s: string): string | null {
+function whole(raw: string): string | null {
+  const s = raw.replace(/_/g, ' ')   // event types travel as ABANDONED_OBJECT
   const key = known.get(s.toUpperCase())
   return key === undefined ? null : sameCase(s, key, tr(key))
 }
@@ -138,11 +192,15 @@ export function trServer(text: string | null | undefined): string {
   if (direct !== null) return direct
   for (const p of patterns) {
     const m = p.re.exec(s)
-    if (!m) continue
+    if (!m || p.names.some((n, i) => LABEL.has(n) && whole(m[i + 1]) === null)) continue
     const out = tr(p.text, Object.fromEntries(p.names.map((n, i) => [n, trServer(m[i + 1])])))
     return p.caps && s === s.toLowerCase() ? lower(out) : out
   }
   if (s.includes(' · ')) return s.split(' · ').map(trServer).join(' · ')
+  for (const sep of ['; ', ', ']) {   // reasons and event types come as lists
+    const parts = s.split(sep).map(whole)
+    if (parts.length > 1 && parts.every((x) => x !== null)) return parts.join(sep)
+  }
   // Grain joins up to two reasons, optionally after the subject's id.
   if (s.endsWith('.')) {
     const id = /^(\S+-\S+) (.+)$/.exec(s)

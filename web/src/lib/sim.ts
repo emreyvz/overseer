@@ -66,9 +66,9 @@ export function startSim() {
     ])
 
     if (tick % 40 === 12) {
-      pushAlert({ ts: Date.now(), severity: 'critical', type: 'ABANDONED OBJECT', summary: 'Stationary object at lobby entrance — 12 min', cam: 'CAM 231', ack: false })
+      pushAlert({ ts: Date.now(), severity: 'critical', type: 'ABANDONED OBJECT', summary: 'Stationary target: CAM 231, 12 min.', cam: 'CAM 231', ack: false })
     } else if (tick % 40 === 28) {
-      pushAlert({ ts: Date.now(), severity: 'warning', type: 'ANOMALY DETECTED', summary: 'Rapid movement — Sector 3D', cam: 'CAM 305', ack: false })
+      pushAlert({ ts: Date.now(), severity: 'warning', type: 'ANOMALY', summary: 'Unusual activity: running', cam: 'CAM 305', ack: false })
     }
     if (tick % 16 === 0) {
       pushEvent({ ts: Date.now(), type: 'PERSON', label: 'PERSON', conf: rnd(0.7, 0.95), cam: 'CAM 305' })
