@@ -15,6 +15,8 @@ Steps:
   carbrand ViT car-make classifier (needs transformers) -> models/vehicle_make.torchscript
   easyocr trigger EasyOCR model download (ANPR)     -> ~/.EasyOCR cache
   face    OpenCV YuNet face detector (portrait focus) -> models/face_detection_yunet.onnx
+  voice   TinyASR speech-to-text, pack of the user's language -> models/voice/
+  clip    CLIP for vehicle body types (needs transformers) -> Hugging Face cache
 
 Dedicated person/vehicle ReID (OSNet / a VeRi-trained model) give the best identity
 accuracy. If their TorchScript files are present the engine prefers them; otherwise it
@@ -215,25 +217,36 @@ def _export_face() -> str:
     return f"face: downloaded -> {dst}" if _download(url, dst) else "face: SKIPPED - download failed"
 
 
-def _export_whisper() -> str:
-    """Pre-fetch the offline STT model (faster-whisper / CTranslate2) so the Operator's voice input
-    works on first run without a download. Size via OVERSEER_STT_MODEL (default large-v3-turbo — a
-    big Turkish/English accuracy jump over 'small', still fast and modest VRAM)."""
+def _system_language() -> str:
+    """The user's language as a two-letter code, "" when unknown."""
+    import locale
     import os
-    name = os.environ.get("OVERSEER_STT_MODEL", "large-v3-turbo")
-    dst = MODELS / "whisper"
-    # HF cache dir is models--{org}--faster-whisper-{name}; turbo lives under mobiuslabsgmbh, the
-    # rest under Systran. Check both so the 'already present' short-circuit actually fires.
-    org = "mobiuslabsgmbh" if name in ("large-v3-turbo", "turbo") else "Systran"
-    if (dst / f"models--{org}--faster-whisper-{name}").exists():
-        return f"whisper: already present ({name})"
-    try:
-        from faster_whisper import WhisperModel
-        dst.mkdir(parents=True, exist_ok=True)
-        WhisperModel(name, device="cpu", compute_type="int8", download_root=str(dst))
-        return f"whisper: downloaded '{name}' -> {dst}"
-    except Exception as exc:  # noqa: BLE001
-        return f"whisper: SKIPPED - `uv pip install faster-whisper` ({type(exc).__name__})"
+    import sys
+    if sys.platform == "win32":
+        import ctypes
+        code = ctypes.windll.kernel32.GetUserDefaultUILanguage()
+        return locale.windows_locale.get(code, "")[:2]
+    env = (os.environ.get(k) for k in ("LC_ALL", "LC_MESSAGES", "LANG"))
+    return next((v for v in env if v), "")[:2].lower()
+
+
+def _export_voice() -> str:
+    """The Operator's offline speech-to-text: the library and the pack of ONE language, the one chosen
+    in the app (the desktop shell passes it as OVERSEER_LANG) or else the system's. The others are
+    fetched when that language is chosen, or by hand in the Operator's voice settings."""
+    import os
+    from server import stt
+    chosen = os.environ.get("OVERSEER_LANG", "")
+    present = [p for p in stt.PACKS if stt.installed(p)]
+    if present and not chosen:
+        return f"voice: already present ({', '.join(present)})"
+    if not stt.supported():
+        return "voice: SKIPPED - no speech library for this system"
+    pack = stt.pack_of(chosen or _system_language())
+    if pack in present:
+        return f"voice: already present ({pack})"
+    print("  downloading the voice pack (one time)...")
+    return f"voice: downloaded '{pack}'" if stt.download(pack) else "voice: SKIPPED - download failed"
 
 
 def _export_clip() -> str:
@@ -253,7 +266,7 @@ def _export_clip() -> str:
 
 _STEPS = {"seg": _export_seg, "dinov2": _export_dinov2, "osnet": _export_osnet,
           "veri": _export_veri, "carbrand": _export_carbrand, "easyocr": _export_easyocr,
-          "face": _export_face, "whisper": _export_whisper, "clip": _export_clip}
+          "face": _export_face, "voice": _export_voice, "clip": _export_clip}
 
 
 def main() -> None:

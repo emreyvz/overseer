@@ -2,10 +2,12 @@
   // One choice for the interface, the operator's voice and what the AI writes.
   import { tr, lang, setLanguage, LANGUAGES, type Lang } from '../lib/i18n'
   import { savePrefs } from '../lib/speech'
+  import { api } from '../lib/api'
 
-  function choose(e: Event) {
+  async function choose(e: Event) {
     const l = (e.currentTarget as HTMLSelectElement).value as Lang
     savePrefs({ lang: l })
+    await api.voiceGet(l).catch(() => { /* offline: the first voice command asks again */ })
     setLanguage(l)
   }
 </script>
