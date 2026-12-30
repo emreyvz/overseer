@@ -19,8 +19,8 @@ module.exports = {
   ogImage: "/assets/img/og.svg",
   themeColor: "#0e1114",
   release: {
-    version: "0.13.2",
-    codename: "Second Sight",
+    version: "0.14.0",
+    codename: "Mother Tongue",
     date: "2026-12-30",
   },
   // Headline stats surfaced on the home page (placeholders, easy to update).
