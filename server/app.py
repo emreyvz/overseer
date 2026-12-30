@@ -442,9 +442,43 @@ async def api_stt(request: Request) -> Any:
     pcm = stt.decode_wav(await request.body())
     if pcm is None:
         return JSONResponse({"error": "not a 16-bit WAV"}, status_code=415)
-    names = [s["name"] for s in await asyncio.to_thread(backend.sources_payload) if s.get("name")]
-    text = await asyncio.to_thread(stt.transcribe, pcm, lang, names)
+    text = await asyncio.to_thread(stt.transcribe, pcm, lang, await _camera_names())
     return {"text": text or None, "disabled": text is None}
+
+
+async def _camera_names() -> list[str]:
+    if backend is None:
+        return []
+    return [s["name"] for s in await asyncio.to_thread(backend.sources_payload) if s.get("name")]
+
+
+@app.websocket("/ws/stt")
+async def ws_stt(ws: WebSocket) -> None:
+    """Words on screen while they are spoken: 16-bit 16 kHz mono samples come in, the text so far
+    goes out. Audio that arrives while the voice pack is still downloading is kept."""
+    from server import stt
+    await ws.accept()
+    opening = asyncio.create_task(asyncio.to_thread(
+        stt.Live.open, ws.query_params.get("lang") or None, await _camera_names()))
+    heard = b""
+    try:
+        while True:
+            heard += await ws.receive_bytes()
+            if not opening.done():
+                continue
+            live = opening.result()
+            if live is None:
+                await ws.close()
+                return
+            said = await asyncio.to_thread(live.push, heard)
+            heard = b""
+            if said:
+                await ws.send_json(said)
+    except (WebSocketDisconnect, KeyError, RuntimeError):   # gone, or it sent something else
+        pass
+    finally:
+        if live := await opening:
+            await asyncio.to_thread(live.close)
 
 
 @app.get("/api/voice")

@@ -227,6 +227,10 @@ def _bind(path: Path) -> C.CDLL:
         ("file_finish", None, (ptr,)),
         ("file_next", text, (ptr,)),
         ("file_free", None, (ptr,)),
+        ("session_new", ptr, (ptr, text, ptr, C.c_uint32, C.c_int, *err)),
+        ("session_set_context", None, (ptr, text, text, text, C.c_float)),
+        ("session_push", text, (ptr, C.POINTER(C.c_float), C.c_size_t)),
+        ("session_free", None, (ptr,)),
     ):
         fn = getattr(lib, "tinyasr_" + name)
         fn.restype, fn.argtypes = res, args
@@ -240,6 +244,7 @@ class _Engine:
         self._lib: C.CDLL | None = None
         self._pack = ""
         self._models: int | None = None
+        self._sessions: set[int] = set()     # live ones; they end when their pack is unloaded
         self._lock = threading.Lock()
 
     def forget(self, pack: str) -> None:
@@ -249,6 +254,9 @@ class _Engine:
 
     def _unload(self) -> None:
         if self._lib is not None and self._models:
+            for session in self._sessions:
+                self._lib.tinyasr_session_free(session)
+            self._sessions.clear()
             self._lib.tinyasr_free(self._models)
         self._models, self._pack = None, ""
 
@@ -291,6 +299,34 @@ class _Engine:
                 lib.tinyasr_file_free(job)
         return _join(words)
 
+    def open(self, lang: str, pack: str, names: str) -> int:
+        """Start recognising live audio; feed the returned session with push()."""
+        with self._lock:
+            self._load(pack)
+            assert self._lib is not None
+            err = C.create_string_buffer(512)
+            session = self._lib.tinyasr_session_new(self._models, lang.encode(), None, 0, 0, err, len(err))
+            if not session:
+                raise RuntimeError(err.value.decode("utf-8", "replace"))
+            if names:
+                self._lib.tinyasr_session_set_context(session, names.encode(), None, None, 0.0)
+            self._sessions.add(session)
+            return int(session)
+
+    def push(self, session: int, pcm: np.ndarray) -> list[dict[str, Any]]:
+        with self._lock:
+            if self._lib is None or session not in self._sessions:
+                return []
+            events = self._lib.tinyasr_session_push(
+                session, pcm.ctypes.data_as(C.POINTER(C.c_float)), len(pcm))
+            return json.loads(events) if events else []
+
+    def close(self, session: int) -> None:
+        with self._lock:
+            if self._lib is not None and session in self._sessions:
+                self._sessions.remove(session)
+                self._lib.tinyasr_session_free(session)
+
 
 def _join(words: list[dict[str, Any]]) -> str:
     """Chinese and Korean come in pieces of a word, marked as written without a space before."""
@@ -325,9 +361,60 @@ def transcribe(pcm: np.ndarray, lang: str | None = None, names: list[str] | None
     pack = pack_of(lang)
     if not download(pack):
         return None
-    lang = lang if lang in PACKS[pack].langs else "en"
     try:
-        return _engine.run(pcm, lang, pack, ", ".join(names or [])[:400])
+        return _engine.run(pcm, _code(lang, pack), pack, _hints(names))
     except Exception as exc:  # noqa: BLE001
         log.warning("speech-to-text failed: {}", str(exc)[:200])
         return None
+
+
+def _code(lang: str | None, pack: str) -> str:
+    return lang if lang in PACKS[pack].langs else "en"
+
+
+def _hints(names: list[str] | None) -> str:
+    return ", ".join(names or [])[:400]
+
+
+class Live:
+    """Words while they are being spoken. Only a preview: the command that runs is transcribed from
+    the whole recording afterwards, so losing this one costs nothing but the preview."""
+
+    def __init__(self, session: int) -> None:
+        self._session = session
+        self._sure: list[dict[str, Any]] = []
+        self._last: dict[str, Any] = {}
+
+    @classmethod
+    def open(cls, lang: str | None = None, names: list[str] | None = None) -> Live | None:
+        """Waits for the voice pack when it is missing; None when it is not available."""
+        pack = pack_of(lang)
+        if not download(pack):
+            return None
+        try:
+            return cls(_engine.open(_code(lang, pack), pack, _hints(names)))
+        except Exception as exc:  # noqa: BLE001
+            log.warning("live speech-to-text failed: {}", str(exc)[:200])
+            return None
+
+    def push(self, audio: bytes) -> dict[str, Any] | None:
+        """Add 16-bit 16 kHz mono samples. The text so far when it changed; its first "sure"
+        characters are final, the rest may still be rewritten."""
+        pcm = np.frombuffer(audio[:len(audio) // 2 * 2], dtype="<i2").astype("float32") / 32768.0
+        said = None
+        for event in _engine.push(self._session, pcm) if len(pcm) else []:
+            if event["type"] == "commit":
+                self._sure += event["words"]
+                rest: list[dict[str, Any]] = []
+            elif event["type"] == "partial":
+                rest = event["open"] + event["tail"]
+            else:
+                continue
+            said = {"text": _join(self._sure + rest), "sure": len(_join(self._sure))}
+        if said is None or said == self._last:
+            return None
+        self._last = said
+        return said
+
+    def close(self) -> None:
+        _engine.close(self._session)

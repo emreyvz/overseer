@@ -5,12 +5,15 @@ import asyncio
 import gzip
 import hashlib
 import io
+import threading
+import time
 import wave
 from pathlib import Path
 
 import numpy as np
 import pytest
 import requests
+from fastapi.testclient import TestClient
 
 import server.app as app_mod
 from match.tools import export_models
@@ -137,3 +140,55 @@ def test_pieces_of_a_word_are_joined():
 def test_unknown_packs_are_refused():
     for call in (app_mod.api_voice_get, app_mod.api_voice_remove):
         assert asyncio.run(call("../config")).status_code == 404
+
+
+def test_words_appear_while_they_are_spoken(web, monkeypatch: pytest.MonkeyPatch):
+    word = [{"text": w} for w in ("son", "bir", "saat")]
+    replies = [[], [{"type": "partial", "open": word[:1], "tail": word[1:2]}],
+               [{"type": "partial", "open": word[:1], "tail": word[1:2]}],
+               [{"type": "commit", "words": word[:2]}, {"type": "eou", "at": 1.0, "p": 0.9},
+                {"type": "partial", "open": [], "tail": word[2:]}]]
+    heard, closed = [], []
+
+    def push(_session: int, pcm: np.ndarray) -> list[dict]:
+        heard.append(len(pcm))
+        return replies[len(heard) - 1]
+    monkeypatch.setattr(stt._engine, "open", lambda *a: 7)
+    monkeypatch.setattr(stt._engine, "push", push)
+    monkeypatch.setattr(stt._engine, "close", closed.append)
+    live = stt.Live.open("tr")
+    assert live is not None
+    assert [live.push(b"\0" * 3201) for _ in replies] == [
+        None, {"text": "son bir", "sure": 0}, None, {"text": "son bir saat", "sure": 7}]
+    assert live.push(b"") is None and heard == [1600] * 4
+    live.close()
+    assert closed == [7]
+
+
+def test_live_words_need_a_voice_pack(web):
+    web.clear()
+    assert stt.Live.open("tr") is None
+
+
+def test_live_socket_keeps_audio_until_the_pack_is_there(monkeypatch: pytest.MonkeyPatch):
+    ready, closed = threading.Event(), threading.Event()
+
+    class FakeLive:
+        def push(self, audio: bytes) -> dict:
+            return {"text": str(len(audio)), "sure": 0}
+
+        def close(self) -> None:
+            closed.set()
+
+    def slow_open(lang: str, _names: list[str]) -> FakeLive:
+        assert lang == "tr" and ready.wait(5)
+        return FakeLive()
+    monkeypatch.setattr(stt.Live, "open", slow_open)
+    # not entered as a context manager, so the app's start-up (cameras, models) does not run
+    with TestClient(app_mod.app).websocket_connect("/ws/stt?lang=tr") as ws:
+        ws.send_bytes(b"\0" * 100)
+        threading.Timer(0.3, ready.set).start()
+        time.sleep(0.6)
+        ws.send_bytes(b"\0" * 100)
+        assert ws.receive_json() == {"text": "200", "sure": 0}
+    assert closed.wait(5)
