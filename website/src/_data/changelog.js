@@ -1,7 +1,14 @@
 // Version history (newest first). Each release renders as an expandable entry.
 module.exports = {
   releases: [
-    { version: "0.13.2", codename: "Second Sight", date: "2026-12-30", tag: "latest",
+    { version: "0.14.0", codename: "Mother Tongue", date: "2026-12-30", tag: "latest",
+      changes: [
+        { type: "changed", text: "Voice commands now run on TinyASR instead of Whisper. In our tests on a processor, a short command was written out in under a tenth of a second instead of two to eight seconds, with far less memory. It still runs entirely on your computer." },
+        { type: "added", text: "Voice packs: only the pack for your language is downloaded, 31 to 39 MB. Changing the language fetches the new one, and you can already speak while it arrives. The other languages are optional, in the operator settings." },
+        { type: "improved", text: "The names of your cameras are passed to speech recognition as spelling hints." },
+        { type: "improved", text: "The first launch downloads less, because the Whisper model and the packages it needed are gone. Whisper models from earlier versions can be removed in the operator settings, under voice packs." },
+      ] },
+    { version: "0.13.2", codename: "Second Sight", date: "2026-12-30", tag: "",
       changes: [
         { type: "fixed", text: "Texts that stayed in English in the eleven other languages are translated: feature names such as Dreamstate, Fog of war, Grain, Eardrum and Bedrock, event and weather labels, case and recording states, guides, commands and messages from the server." },
         { type: "fixed", text: "Social X-ray no longer stops the screen when one person is linked to two others at once." },
