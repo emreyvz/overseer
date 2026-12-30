@@ -433,14 +433,45 @@ async def api_ai_query(payload: dict[str, str]) -> Any:
 @app.post("/api/stt")
 async def api_stt(request: Request) -> Any:
     """Offline speech-to-text for the Operator's voice input: the browser records the mic and POSTs
-    the audio bytes here; faster-whisper transcribes on-device. lang query param (two-letter code) or auto."""
+    a 16 kHz WAV here, with its two-letter language as ?lang=. The voice pack of that language is
+    fetched first when it is missing; "disabled" means that was not possible."""
     if backend is None:
         return JSONResponse({"error": "backend down"}, status_code=503)
     from server import stt
     lang = request.query_params.get("lang") or None
-    audio = await request.body()
-    text = await asyncio.to_thread(stt.transcribe, audio, lang)
-    return {"text": text, "disabled": text is None and not stt.available()}
+    pcm = stt.decode_wav(await request.body())
+    if pcm is None:
+        return JSONResponse({"error": "not a 16-bit WAV"}, status_code=415)
+    names = [s["name"] for s in await asyncio.to_thread(backend.sources_payload) if s.get("name")]
+    text = await asyncio.to_thread(stt.transcribe, pcm, lang, names)
+    return {"text": text or None, "disabled": text is None}
+
+
+@app.get("/api/voice")
+async def api_voice() -> Any:
+    """The voice packs for speech-to-text: which exist, are installed or downloading."""
+    from server import stt
+    return await asyncio.to_thread(stt.status)
+
+
+@app.post("/api/voice/{pack}")
+async def api_voice_get(pack: str) -> Any:
+    """Start fetching a voice pack, named by its id or by an interface language."""
+    from server import stt
+    if pack not in stt.PACKS and not any(pack in p.langs for p in stt.PACKS.values()):
+        return JSONResponse({"error": "unknown voice pack"}, status_code=404)
+    await asyncio.to_thread(stt.start_download, pack if len(pack) > 2 else stt.pack_of(pack))
+    return {"ok": True}
+
+
+@app.delete("/api/voice/{pack}")
+async def api_voice_remove(pack: str) -> Any:
+    """Remove a voice pack, or with "old" the Whisper models earlier versions downloaded."""
+    from server import stt
+    if pack != "old" and pack not in stt.PACKS:
+        return JSONResponse({"error": "unknown voice pack"}, status_code=404)
+    await asyncio.to_thread(*((stt.remove_old_models,) if pack == "old" else (stt.remove, pack)))
+    return {"ok": True}
 
 
 @app.post("/api/enhance/{source_id}")

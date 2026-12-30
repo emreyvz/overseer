@@ -68,7 +68,8 @@ async function runWithHeartbeat(label, cmd, args, opts) {
 // applies and a venv left broken by an earlier failed setup self-heals (no manual reset needed).
 // Async, with splash status updates. Throws on a hard failure so the shell shows an error.
 async function firstRunSetup(b) {
-  const env = { ...process.env, UV_PROJECT_ENVIRONMENT: path.join(b.run, '.venv') }
+  // OVERSEER_LANG picks the voice pack to fetch; the packs of other languages stay optional
+  const env = { ...process.env, UV_PROJECT_ENVIRONMENT: path.join(b.run, '.venv'), OVERSEER_LANG: lang }
   const verFile = path.join(b.run, '.app-version')
   const current = app.getVersion()
   const prev = fs.existsSync(verFile) ? fs.readFileSync(verFile, 'utf8').trim() : ''
@@ -83,6 +84,8 @@ async function firstRunSetup(b) {
     // Models are best-effort: the app runs (at reduced accuracy) if some fail, so this must not block.
     await runWithHeartbeat(t('models'), b.uv, ['run', 'python', '-m', 'match.tools.export_models'], { cwd: b.run, stdio: 'inherit', env })
     fs.writeFileSync(modelsDone, new Date().toISOString())
+  } else {
+    await runWithHeartbeat(t('models'), b.uv, ['run', 'python', '-m', 'match.tools.export_models', '--only', 'voice'], { cwd: b.run, stdio: 'inherit', env })
   }
   fs.writeFileSync(verFile, current)
 }

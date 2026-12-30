@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tr, LANGUAGES } from '../lib/i18n'
   import LanguagePicker from './LanguagePicker.svelte'
+  import VoicePacks from './VoicePacks.svelte'
   // The AI Operator: the single AI surface (chat, provider settings, feature toggles and the AI's
   // authority all live in this one place). Speak or type a command or a question in English or
   // Turkish; it is carried out step by step, or answered, and the conversation is remembered. A status light shows exactly what it is doing (listening / thinking / acting /
@@ -143,7 +144,7 @@
       try {
         const wav = await toWav16k(blob)
         const { text, disabled } = await api.stt(wav, prefs.lang)
-        if (disabled) { flashBanner(tr('OFFLINE VOICE MODEL NOT INSTALLED'), true, 2200); flash('error'); return }
+        if (disabled) { flashBanner(tr('THE VOICE PACK COULD NOT BE DOWNLOADED'), true, 2200); flash('error'); return }
         if (text && text.trim()) run(text)
         else { flashBanner(tr('DIDN\'T CATCH THAT'), true, 1400); flash('ok') }
       } catch { flashBanner(tr('VOICE TRANSCRIBE FAILED'), true, 1800); flash('error') }
@@ -153,10 +154,21 @@
     stopSpeaking(); sfx('click', { volume: 0.3 })
     const ok = await startRecording(prefs.micId)
     listening = ok; status = ok ? 'listening' : 'error'
-    if (!ok) { flashBanner(tr('MICROPHONE PERMISSION DENIED'), true, 1800); sfx('error') }
+    if (!ok) { flashBanner(tr('MICROPHONE PERMISSION DENIED'), true, 1800); sfx('error'); return }
+    getPack(prefs.lang, true)
+  }
+  // Fetch the voice pack of a language when it is missing. Speaking can start meanwhile: the
+  // command is transcribed as soon as the pack has arrived.
+  async function getPack(l: Lang, say = false) {
+    try {
+      const v = await api.voice()
+      if (!v.supported || v.packs.find((p) => p.langs.includes(l))?.installed) return
+      if (say) flashBanner(tr('DOWNLOADING THE VOICE PACK, YOU CAN ALREADY SPEAK'), false, 2600)
+      await api.voiceGet(l)
+    } catch { /* offline: transcribing reports it */ }
   }
 
-  function setLang(l: Lang) { prefs.lang = l; savePrefs({ lang: l }) }
+  function setLang(l: Lang) { prefs.lang = l; savePrefs({ lang: l }); getPack(l) }
   function toggleTts() { prefs.tts = !prefs.tts; savePrefs({ tts: prefs.tts }); if (!prefs.tts) stopSpeaking() }
 
   async function openSettings() {
@@ -219,6 +231,7 @@
         </select>
       </label>
       <label class="chk"><input type="checkbox" checked={prefs.tts} onchange={toggleTts} /> {tr('SPEAK REPLIES')}</label>
+      <VoicePacks lang={prefs.lang} />
 
       <div class="sgrp caps">{tr('AI PROVIDER')}</div>
       <div class="presets caps">

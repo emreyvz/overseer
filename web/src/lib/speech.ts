@@ -5,7 +5,7 @@
 // Note on device selection: the Web Speech API always captures from the system default mic and
 // SpeechSynthesis always plays to the default output — neither accepts a deviceId. So the device
 // picker persists a preference and (for the mic) requests that device via getUserMedia to nudge
-// the OS default; true per-app routing needs a local STT engine (a Whisper model, a later phase).
+// the OS default; the Operator records from it directly and transcribes in the backend (below).
 import { LANGUAGES, lang as uiLang, type Lang } from './i18n'
 export type { Lang }
 const LS = 'overseer.voice'
@@ -120,7 +120,7 @@ export function stopSpeaking() {
 }
 
 // ---- microphone capture for offline STT: record the mic, then POST the audio to the backend
-// (faster-whisper). This replaces the browser's Web Speech API, which fails in Electron and is
+// (TinyASR). This replaces the browser's Web Speech API, which fails in Electron and is
 // cloud-based. Click to start, click to stop; the blob goes to /api/stt.
 let recorder: MediaRecorder | null = null
 let chunks: Blob[] = []

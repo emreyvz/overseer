@@ -21,6 +21,8 @@ const post = <T>(p: string, b: unknown) => send<T>('POST', p, b)
 const put = <T>(p: string, b: unknown) => send<T>('PUT', p, b)
 const del = <T>(p: string) => send<T>('DELETE', p)
 
+export interface VoicePack { id: string; langs: Lang[]; mb: number; installed: boolean; progress: number | null; failed: boolean }
+export interface VoiceStatus { supported: boolean; old_mb: number; packs: VoicePack[] }
 export interface SearchHit { kind: string; ts: number; type: string; label: string; snapshot?: string | null }
 export interface EventRow { id: number; ts: number; type: string; label: string; conf?: number | null; snapshot?: string | null }
 export interface AlertRow { id: number; ts: number; severity: string; type: string; summary: string; cam: string; ack: boolean; snapshot?: string | null; clip?: string | null }
@@ -141,6 +143,10 @@ export const api = {
     if (!r.ok) throw new Error(`stt ${r.status}`)
     return r.json()
   },
+  // The voice packs behind it: a pack is named by its id, or by a language when asking for it.
+  voice: () => get<VoiceStatus>(`/api/voice`),
+  voiceGet: (pack: string) => post<{ ok: boolean }>(`/api/voice/${pack}`, {}),
+  voiceRemove: (pack: string) => del<{ ok: boolean }>(`/api/voice/${pack}`),
   // ── PERCEPTION SUITE ──────────────────────────────────────────────────────────────────────
   // DREAMSTATE
   dream: (sid: string) => get<{ status: T.DreamStatus | null; reason?: string }>(`/api/dream/${sid}`),

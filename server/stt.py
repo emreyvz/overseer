@@ -67,11 +67,16 @@ _VAD = ("silero_vad.onnx", 1936861,
         "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13")
 
 _LIBS: dict[tuple[str, str], tuple[str, str]] = {
-    ("windows", "x64"): ("tinyasr-1-windows-x64.dll", "@WIN@"),
-    ("linux", "x64"): ("tinyasr-1-linux-x64.so", "@LINX@"),
-    ("linux", "arm64"): ("tinyasr-1-linux-arm64.so", "@LINA@"),
-    ("darwin", "x64"): ("tinyasr-1-macos.dylib", "@MAC@"),
-    ("darwin", "arm64"): ("tinyasr-1-macos.dylib", "@MAC@"),
+    ("windows", "x64"): ("tinyasr-1-windows-x64.dll",
+                         "98d1b847d1842bd368d91619ad6d3ee9863ece1551c0713b9f3731645aba3619"),
+    ("linux", "x64"): ("tinyasr-1-linux-x64.so",
+                         "6a5418c32347086b994ebe668c889f0bcbbfbb86cc598f1b50a6da9153c0b2f9"),
+    ("linux", "arm64"): ("tinyasr-1-linux-arm64.so",
+                         "ae5a5ccc81df82b83037fd79c5df4f850a3c03ec981127c49ac779abaca4631b"),
+    ("darwin", "x64"): ("tinyasr-1-macos.dylib",
+                         "3507bc70952842024b97fbeb3eb37e5cf77e2f98a1902981f472c49f29a13572"),
+    ("darwin", "arm64"): ("tinyasr-1-macos.dylib",
+                         "3507bc70952842024b97fbeb3eb37e5cf77e2f98a1902981f472c49f29a13572"),
 }
 
 
@@ -279,16 +284,18 @@ class _Engine:
                     lib.tinyasr_file_set_context(job, names.encode(), None, None, 0.0)
                 lib.tinyasr_file_push(job, pcm.ctypes.data_as(C.POINTER(C.c_float)), len(pcm))
                 lib.tinyasr_file_finish(job)
-                words: list[str] = []
+                words: list[dict[str, Any]] = []
                 while (piece := lib.tinyasr_file_next(job)) is not None:
-                    words += [w["text"] for w in json.loads(piece)]
+                    words += json.loads(piece)
             finally:
                 lib.tinyasr_file_free(job)
         return _join(words)
 
 
-def _join(words: list[str]) -> str:
-    return " ".join(" ".join(words).split())
+def _join(words: list[dict[str, Any]]) -> str:
+    """Chinese and Korean come in pieces of a word, marked as written without a space before."""
+    text = "".join(("" if w.get("join") else " ") + w["text"] for w in words)
+    return " ".join(text.split())
 
 
 _engine = _Engine()

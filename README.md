@@ -202,7 +202,7 @@ Most models are fully automatic. Two dedicated re-identification models give the
 | YOLO11-seg (`yolo11n-seg.pt`) | Foreground masks for cleaner matching | Automatic |
 | DINOv2 ViT-S/14 (`dinov2_vits14.torchscript`) | Generic appearance embedding; also the person/vehicle fallback | Automatic (torch.hub) |
 | CLIP ViT-B/32 | Zero-shot vehicle body type (sedan / hatchback / SUV / ...) | Automatic (Hugging Face hub, first vehicle) |
-| Whisper `small` | Offline speech-to-text for the AI Operator, in every [supported language](#supported-languages) | Automatic (first voice command) |
+| [TinyASR](https://github.com/dkaraush/tinyasr) voice packs | Offline speech-to-text for the AI Operator on the CPU, in every [supported language](#supported-languages) | Automatic for your language (about 31 to 39 MB); the others are optional in the operator settings |
 | EasyOCR | Plate reading (ANPR) for vehicle identity | Automatic with `uv sync --extra ai-extras` |
 | OSNet-AIN (`osnet_ain_x1_0.torchscript`) | Dedicated person re-identification | Manual checkpoint, see below |
 | VeRi R50-ibn (`veri_sbs_R50-ibn.torchscript`) | Dedicated vehicle re-identification | Manual checkpoint, see below |
