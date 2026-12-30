@@ -1,155 +1,326 @@
-"""Offline speech-to-text for the AI Operator, via faster-whisper (a local CTranslate2 Whisper).
+"""Offline speech-to-text for the AI Operator, via TinyASR (https://github.com/dkaraush/tinyasr).
 
-Runs fully on-device (no cloud, unlike the browser's Web Speech API which fails in Electron), and
-handles Turkish and English, including the odd English word inside a Turkish sentence (Whisper is
-robust to code-switching). Lazy and never fatal: if faster-whisper or its model is unavailable the
-feature simply reports "disabled" and the Operator stays usable by typing.
+A small native library (about 1 MB, built by .github/workflows/tinyasr.yml) plus one voice pack of
+30 to 40 MB per language group. It runs on the CPU in well under a second per command, so it never
+competes with the vision models for the GPU, and no audio leaves the machine.
 
-The model auto-downloads on first use (see also match/tools/export_models.py which pre-fetches it).
-Size is configurable with OVERSEER_STT_MODEL (tiny/base/small/medium). Default is "small": "base"
-mis-transcribes Turkish badly, and "small" is far more accurate there while still running in well
-under a second per command on a GPU (float16) and acceptably on CPU (int8).
+Only the pack of the language in use is fetched: at first launch (match.tools.export_models), when
+the language changes, or at the latest with the first voice command. The other packs are optional
+and live in the Operator's voice settings. Nothing here is fatal: without a pack the feature reports
+"disabled" and the Operator stays usable by typing.
 """
 from __future__ import annotations
 
+import ctypes as C
+import hashlib
+import io
+import json
 import os
-import tempfile
+import platform
+import shutil
 import threading
+import wave
+import zlib
 from pathlib import Path
+from typing import Any, NamedTuple
 
+import numpy as np
 from loguru import logger as log
 
-# large-v3-turbo: near large-v3 accuracy (a big jump over 'small' for Turkish AND English) but
-# ~2-4x faster with far lower VRAM, so it fits alongside the vision models on the GPU. Downloaded
-# on first use into _MODELS_DIR (or pre-fetched by match.tools.export_models --only whisper).
-_MODEL_NAME = os.environ.get("OVERSEER_STT_MODEL", "large-v3-turbo")
-_MODELS_DIR = os.environ.get("OVERSEER_STT_DIR", "models/whisper")
+_DIR = Path(os.environ.get("OVERSEER_STT_DIR", "models/voice"))
+_OLD_DIR = Path("models/whisper")            # what versions before TinyASR downloaded
+
+# Everything is pinned to one revision and checked against its SHA-256 before it is used.
+_PACK_URL = ("https://huggingface.co/TelegramMessenger/TinyASR/resolve/"
+             "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239/models/")
+_LIB_URL = "https://github.com/emreyvz/overseer/releases/download/asr-v1/"
 
 
-class STT:
+class Pack(NamedTuple):
+    langs: tuple[str, ...]                   # interface languages it serves
+    size: int                                # download size in bytes
+    sha256: str
+
+
+PACKS: dict[str, Pack] = {
+    # English is also in en-es-it-pt, but this pack makes clearly fewer mistakes, above all in noise.
+    "en-ru-uk": Pack(("en", "ru"), 33400935,
+                     "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53"),
+    "tr-az": Pack(("tr",), 31313496,
+                  "8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78"),
+    "en-es-it-pt": Pack(("es", "pt"), 32201841,
+                        "7f2dcfcf16abd076769291aff538afa48ae08697c1ec69b90c7b9896f28b2e20"),
+    "fr-de": Pack(("fr", "de"), 32274593,
+                  "bad824503ae2250abab9004e36e863746e540209e01200a2294314e185a6b226"),
+    "zh": Pack(("zh",), 37248428,
+               "533cd1ccf30fc6f4e0308dfa81f80f0323bacc51a927c1850a24e7a8e176bb59"),
+    "ja": Pack(("ja",), 38764152,
+               "a45ae9ceefd835f445129186d305162ee40a2c7603b2c8bd762e4a51cbb303d7"),
+    "ko": Pack(("ko",), 37771646,
+               "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0"),
+    "ar": Pack(("ar",), 31288180,
+               "ab77dcb6a17fd2b4b0d0ecf1534f6b1147ab28dbabcd6e5a4c4340bdd5eeb4e3"),
+    "hi-mr-ur": Pack(("hi",), 31845582,
+                     "e3e961db0dfb0fc7508b70015280a1e7aae97d5a458840ca08b7d475e59a94ed"),
+}
+_VAD = ("silero_vad.onnx", 1936861,
+        "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13")
+
+_LIBS: dict[tuple[str, str], tuple[str, str]] = {
+    ("windows", "x64"): ("tinyasr-1-windows-x64.dll", "@WIN@"),
+    ("linux", "x64"): ("tinyasr-1-linux-x64.so", "@LINX@"),
+    ("linux", "arm64"): ("tinyasr-1-linux-arm64.so", "@LINA@"),
+    ("darwin", "x64"): ("tinyasr-1-macos.dylib", "@MAC@"),
+    ("darwin", "arm64"): ("tinyasr-1-macos.dylib", "@MAC@"),
+}
+
+
+def _machine() -> tuple[str, str]:
+    arch = {"amd64": "x64", "x86_64": "x64", "aarch64": "arm64"}
+    m = platform.machine().lower()
+    return platform.system().lower(), arch.get(m, m)
+
+
+def pack_of(lang: str | None) -> str:
+    """The voice pack that understands an interface language (English when it is unknown)."""
+    return next((name for name, p in PACKS.items() if lang in p.langs), "en-ru-uk")
+
+
+# ---- downloads ----------------------------------------------------------------------------
+
+_progress: dict[str, float] = {}             # pack -> 0..1 while it downloads
+_errors: dict[str, bool] = {}                # pack -> its last download failed
+_fetching = threading.Lock()                 # one download at a time; a second caller waits for it
+_state = threading.Lock()
+
+
+def _fetch(url: str, sha256: str, dst: Path, size: int = 0, pack: str = "") -> None:
+    """Stream url to dst, unpacking .gz on the way. dst appears only when the checksum is right."""
+    import requests
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.name + ".part")
+    digest, got = hashlib.sha256(), 0
+    unzip = zlib.decompressobj(31) if url.endswith(".gz") else None
+    try:
+        with requests.get(url, stream=True, timeout=30) as r, open(tmp, "wb") as f:
+            r.raise_for_status()
+            for chunk in r.raw.stream(1 << 18, decode_content=False):
+                digest.update(chunk)
+                got += len(chunk)
+                f.write(unzip.decompress(chunk) if unzip else chunk)
+                if pack:
+                    _progress[pack] = min(got / size, 0.99)
+            if unzip:
+                f.write(unzip.flush())
+        if digest.hexdigest() != sha256:
+            raise ValueError(f"checksum of {dst.name} does not match")
+        tmp.replace(dst)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def _lib_path() -> Path | None:
+    own = os.environ.get("OVERSEER_STT_LIB")     # a library you built yourself
+    if own:
+        return Path(own)
+    entry = _LIBS.get(_machine())
+    return _DIR / entry[0] if entry else None
+
+
+def supported() -> bool:
+    return _lib_path() is not None
+
+
+def installed(pack: str) -> bool:
+    return (_DIR / f"{pack}.tzf").is_file()
+
+
+def _ready(pack: str) -> bool:
+    lib = _lib_path()
+    return bool(lib and lib.is_file() and (_DIR / _VAD[0]).is_file() and installed(pack))
+
+
+def download(pack: str) -> bool:
+    """Fetch whatever this pack still needs, blocking. False when that is not possible."""
+    if _ready(pack):
+        _progress.pop(pack, None)
+        return True
+    lib = _lib_path()
+    if lib is None:
+        return False
+    with _state:
+        _progress.setdefault(pack, 0.0)
+        _errors.pop(pack, None)
+    try:
+        with _fetching:
+            if not lib.is_file():
+                name, sha = _LIBS[_machine()]
+                _fetch(_LIB_URL + name, sha, lib)
+            if not (_DIR / _VAD[0]).is_file():
+                _fetch(f"{_PACK_URL}{_VAD[0]}.gz", _VAD[2], _DIR / _VAD[0])
+            if not installed(pack):
+                log.info("downloading voice pack '{}' (one time)...", pack)
+                p = PACKS[pack]
+                _fetch(f"{_PACK_URL}{pack}.tzf.gz", p.sha256, _DIR / f"{pack}.tzf", p.size, pack)
+        return True
+    except Exception as exc:  # noqa: BLE001
+        log.warning("voice pack '{}' could not be downloaded: {}", pack, str(exc)[:200])
+        _errors[pack] = True
+        return False
+    finally:
+        _progress.pop(pack, None)
+
+
+def start_download(pack: str) -> None:
+    """Fetch a pack in the background; status() reports how far it is."""
+    with _state:
+        if _ready(pack) or pack in _progress or not supported():
+            return
+        _progress[pack] = 0.0
+    threading.Thread(target=download, args=(pack,), daemon=True, name=f"voice-{pack}").start()
+
+
+def remove(pack: str) -> None:
+    _engine.forget(pack)
+    (_DIR / f"{pack}.tzf").unlink(missing_ok=True)
+
+
+def _old_models() -> list[Path]:
+    return [p for p in _OLD_DIR.glob("models--*--faster-whisper-*") if p.is_dir()]
+
+
+def remove_old_models() -> None:
+    """Delete the Whisper models earlier versions downloaded. Only called when the user asks."""
+    for p in _old_models():
+        shutil.rmtree(p, ignore_errors=True)
+
+
+def status() -> dict[str, Any]:
+    old = sum(f.stat().st_size for p in _old_models() for f in p.rglob("*")
+              if f.is_file() and not f.is_symlink())
+    return {
+        "supported": supported(),
+        "old_mb": round(old / 1e6),
+        "packs": [{"id": name, "langs": p.langs, "mb": round(p.size / 1e6),
+                   "installed": installed(name), "progress": _progress.get(name),
+                   "failed": _errors.get(name, False)} for name, p in PACKS.items()],
+    }
+
+
+# ---- the recogniser -----------------------------------------------------------------------
+
+def _bind(path: Path) -> C.CDLL:
+    lib = C.CDLL(str(path.resolve()))
+    ptr, text, err = C.c_void_p, C.c_char_p, (C.c_char_p, C.c_size_t)
+    for name, res, args in (
+        ("load_file", ptr, (text, text, *err)),
+        ("free", None, (ptr,)),
+        ("set_threads", None, (ptr, C.c_uint32)),
+        ("file_new", ptr, (ptr, text, C.c_uint32, *err)),
+        ("file_set_context", None, (ptr, text, text, text, C.c_float)),
+        ("file_push", None, (ptr, C.POINTER(C.c_float), C.c_size_t)),
+        ("file_finish", None, (ptr,)),
+        ("file_next", text, (ptr,)),
+        ("file_free", None, (ptr,)),
+    ):
+        fn = getattr(lib, "tinyasr_" + name)
+        fn.restype, fn.argtypes = res, args
+    return lib
+
+
+class _Engine:
+    """Holds the pack of the last language used (about 60 MB of memory)."""
+
     def __init__(self) -> None:
-        self._model = None
-        self._failed = False
+        self._lib: C.CDLL | None = None
+        self._pack = ""
+        self._models: int | None = None
         self._lock = threading.Lock()
-        self._device = "cpu"
-        self._beam = 1
 
-    def _ensure(self) -> bool:
-        if self._model is not None:
-            return True
-        if self._failed:
-            return False
+    def forget(self, pack: str) -> None:
         with self._lock:
-            if self._model is not None:
-                return True
-            if self._failed:
-                return False
+            if self._pack == pack:
+                self._unload()
+
+    def _unload(self) -> None:
+        if self._lib is not None and self._models:
+            self._lib.tinyasr_free(self._models)
+        self._models, self._pack = None, ""
+
+    def _load(self, pack: str) -> None:
+        if self._pack == pack:
+            return
+        self._unload()
+        if self._lib is None:
+            path = _lib_path()
+            assert path is not None
+            self._lib = _bind(path)
+        err = C.create_string_buffer(512)
+        models = self._lib.tinyasr_load_file(
+            str((_DIR / f"{pack}.tzf").resolve()).encode(), str((_DIR / _VAD[0]).resolve()).encode(),
+            err, len(err))
+        if not models:
+            raise RuntimeError(err.value.decode("utf-8", "replace"))
+        # More than a few threads gains little and would take cores from the video analysis.
+        self._lib.tinyasr_set_threads(models, min(4, os.cpu_count() or 1))
+        self._models, self._pack = models, pack
+
+    def run(self, pcm: np.ndarray, lang: str, pack: str, names: str) -> str:
+        with self._lock:
+            self._load(pack)
+            lib = self._lib
+            assert lib is not None
+            err = C.create_string_buffer(512)
+            job = lib.tinyasr_file_new(self._models, lang.encode(), 0, err, len(err))
+            if not job:
+                raise RuntimeError(err.value.decode("utf-8", "replace"))
             try:
-                from faster_whisper import WhisperModel
-                Path(_MODELS_DIR).mkdir(parents=True, exist_ok=True)
-                # Use the GPU when present (much faster); fall back to int8 on CPU.
-                device, compute = "cpu", "int8"
-                try:
-                    import torch
-                    if torch.cuda.is_available():
-                        # int8_float16 (not plain float16): halves the large model's VRAM so it
-                        # coexists with depth+detector+CLIP+ReID without OOMing, at ~the same accuracy.
-                        device, compute = "cuda", "int8_float16"
-                except Exception:  # noqa: BLE001
-                    pass
-                log.info("loading offline STT model '{}' on {} (one time)...", _MODEL_NAME, device)
-                try:
-                    self._model = WhisperModel(_MODEL_NAME, device=device, compute_type=compute,
-                                               download_root=_MODELS_DIR)
-                except Exception as gpu_exc:  # noqa: BLE001
-                    # The GPU can be full (depth + detector + CLIP + ReID already resident), so a cuda
-                    # load OOMs. Voice must not die for that: fall back to CPU, which is plenty for a
-                    # short command. Without this the operator silently transcribes nothing.
-                    if device != "cuda":
-                        raise
-                    log.warning("STT cuda load failed ({}); falling back to CPU", str(gpu_exc)[:120])
-                    device, compute = "cpu", "int8"
-                    self._model = WhisperModel(_MODEL_NAME, device=device, compute_type=compute,
-                                               download_root=_MODELS_DIR)
-                self._device = device
-                # A GPU makes a wider beam nearly free, and it sharpens Turkish noticeably; on CPU
-                # stay greedy so a command still returns quickly.
-                self._beam = 5 if device == "cuda" else 1
-                return True
-            except Exception as exc:  # noqa: BLE001
-                log.warning("offline STT unavailable ({}): pip install faster-whisper", str(exc)[:200])
-                self._failed = True
-                return False
-
-    def available(self) -> bool:
-        return self._ensure()
-
-    @staticmethod
-    def _wav_to_array(audio: bytes):
-        """Decode a 16-bit PCM WAV (what the client sends, already 16 kHz mono) into a float32
-        numpy array — so we never depend on ffmpeg/av to decode webm. Returns None if not a WAV."""
-        if len(audio) < 44 or audio[:4] != b"RIFF" or audio[8:12] != b"WAVE":
-            return None
-        try:
-            import io
-            import wave
-            import numpy as np
-            with wave.open(io.BytesIO(audio), "rb") as w:
-                ch, sw = w.getnchannels(), w.getsampwidth()
-                raw = w.readframes(w.getnframes())
-            if sw != 2:
-                return None
-            arr = np.frombuffer(raw, dtype="<i2").astype("float32") / 32768.0
-            if ch > 1:
-                arr = arr.reshape(-1, ch).mean(axis=1)
-            return arr
-        except Exception:  # noqa: BLE001
-            return None
-
-    def transcribe(self, audio: bytes, lang: str | None = None) -> str | None:
-        """Transcribe recorded audio. The client sends 16 kHz mono WAV (decoded here without
-        ffmpeg); a webm/opus fallback is decoded by faster-whisper. lang is a two-letter code or auto.
-        Returns the text, or None when unavailable / nothing was said."""
-        if not audio or not self._ensure():
-            return None
-        tmp = None
-        try:
-            arr = self._wav_to_array(audio)
-            src = arr
-            if arr is None:
-                with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as f:
-                    f.write(audio)
-                    tmp = f.name
-                src = tmp
-
-            def _run(vad: bool) -> str:
-                # No cross-segment context, no timestamps; language honoured when given.
-                opts = dict(language=(lang or None), vad_filter=vad, beam_size=self._beam,
-                            condition_on_previous_text=False, without_timestamps=True)
-                segments, _info = self._model.transcribe(src, **opts)
-                return " ".join(s.text for s in segments).strip()
-
-            text = _run(True)
-            if not text:   # a short / quiet command can be gated away entirely by VAD -> retry raw
-                text = _run(False)
-            return text or None
-        except Exception as exc:  # noqa: BLE001
-            log.warning("STT transcribe failed: {}", str(exc)[:200])
-            return None
-        finally:
-            if tmp:
-                try:
-                    os.unlink(tmp)
-                except OSError:
-                    pass
+                if names:
+                    lib.tinyasr_file_set_context(job, names.encode(), None, None, 0.0)
+                lib.tinyasr_file_push(job, pcm.ctypes.data_as(C.POINTER(C.c_float)), len(pcm))
+                lib.tinyasr_file_finish(job)
+                words: list[str] = []
+                while (piece := lib.tinyasr_file_next(job)) is not None:
+                    words += [w["text"] for w in json.loads(piece)]
+            finally:
+                lib.tinyasr_file_free(job)
+        return _join(words)
 
 
-_shared = STT()
+def _join(words: list[str]) -> str:
+    return " ".join(" ".join(words).split())
 
 
-def transcribe(audio: bytes, lang: str | None = None) -> str | None:
-    return _shared.transcribe(audio, lang)
+_engine = _Engine()
 
 
-def available() -> bool:
-    return _shared.available()
+def decode_wav(audio: bytes) -> np.ndarray | None:
+    """A 16-bit PCM WAV (what the client sends, already 16 kHz mono) as float32 at 16 kHz."""
+    try:
+        with wave.open(io.BytesIO(audio), "rb") as w:
+            channels, width, rate = w.getnchannels(), w.getsampwidth(), w.getframerate()
+            raw = w.readframes(w.getnframes())
+    except (wave.Error, EOFError):
+        return None
+    if width != 2 or not rate:
+        return None
+    pcm = np.frombuffer(raw[:len(raw) // (2 * channels) * 2 * channels], dtype="<i2")
+    pcm = pcm.reshape(-1, channels).mean(axis=1, dtype="float32") / 32768.0
+    if rate != 16000 and len(pcm):
+        at = np.arange(0, len(pcm), rate / 16000)
+        pcm = np.interp(at, np.arange(len(pcm)), pcm)
+    return np.ascontiguousarray(pcm, dtype="float32")
+
+
+def transcribe(pcm: np.ndarray, lang: str | None = None, names: list[str] | None = None) -> str | None:
+    """What was said, "" for silence, or None when the voice pack is not available.
+    names (cameras and the like) make the recogniser prefer these spellings."""
+    pack = pack_of(lang)
+    if not download(pack):
+        return None
+    lang = lang if lang in PACKS[pack].langs else "en"
+    try:
+        return _engine.run(pcm, lang, pack, ", ".join(names or [])[:400])
+    except Exception as exc:  # noqa: BLE001
+        log.warning("speech-to-text failed: {}", str(exc)[:200])
+        return None

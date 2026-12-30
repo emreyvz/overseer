@@ -1,0 +1,110 @@
+name: Build the speech library
+
+# Builds TinyASR (offline speech-to-text for the AI Operator) as a shared library for every system
+# Overseer runs on, so nobody needs a Rust toolchain, and publishes the files as the release named
+# by the pushed asr-v* tag. server/stt.py downloads them from there and checks their SHA-256, so to
+# update: raise TINYASR_REF and REV here, push the next asr-v* tag, then put the new names and
+# checksums (printed by the release job) into server/stt.py.
+
+on:
+  push:
+    tags: ["asr-v*"]
+
+permissions:
+  contents: read
+
+env:
+  TINYASR_REF: c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+  REV: "1"
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, file: windows-x64.dll, built: tinyasr.dll, targets: x86_64-pc-windows-msvc }
+          # The oldest images available, so the libraries also load on older distributions.
+          - { os: ubuntu-22.04, file: linux-x64.so, built: libtinyasr.so, targets: x86_64-unknown-linux-gnu }
+          - { os: ubuntu-22.04-arm, file: linux-arm64.so, built: libtinyasr.so, targets: aarch64-unknown-linux-gnu }
+          - { os: macos-latest, file: macos.dylib, built: libtinyasr.dylib, targets: aarch64-apple-darwin x86_64-apple-darwin }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: overseer
+
+      - name: Fetch TinyASR at the pinned commit (without its model files)
+        run: |
+          git clone --quiet --filter=blob:none --no-checkout https://github.com/dkaraush/tinyasr.git
+          cd tinyasr
+          git sparse-checkout set --no-cone '/*' '!/models/' '!/web/'
+          git checkout --quiet "$TINYASR_REF"
+
+      - name: Build
+        working-directory: tinyasr
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          mkdir -p ../out
+          libs=()
+          for t in ${{ matrix.targets }}; do
+            rustup target add "$t"
+            cargo rustc --release --features c-api --crate-type cdylib --target "$t"
+            libs+=("target/$t/release/${{ matrix.built }}")
+          done
+          out="../out/tinyasr-$REV-${{ matrix.file }}"
+          if [ "$RUNNER_OS" = macOS ]; then lipo -create "${libs[@]}" -output "$out"; else cp "${libs[0]}" "$out"; fi
+          cp LICENSE ../out/tinyasr-LICENSE.txt
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Transcribe a real recording with it
+        working-directory: overseer
+        env:
+          PYTHONUTF8: "1"
+          SPEECH: https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.7.4/samples/jfk.wav
+        run: |
+          python -m pip install --quiet numpy loguru requests
+          export OVERSEER_STT_LIB="$(python -c 'import os; print(os.path.abspath("../out"))')/tinyasr-$REV-${{ matrix.file }}"
+          python - <<'EOF'
+          import os, requests
+          from server import stt
+          text = stt.transcribe(stt.decode_wav(requests.get(os.environ["SPEECH"], timeout=60).content), "en")
+          print(text)
+          assert text and "what your country can do for you" in text.lower()
+          EOF
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tinyasr-${{ matrix.file }}
+          path: out/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum dist/*
+          cat > notes.md <<EOF
+          Speech recognition library used by Overseer, fetched automatically. There is nothing to install by hand.
+
+          Built from [TinyASR](https://github.com/dkaraush/tinyasr) \`$TINYASR_REF\`, Apache License 2.0 (see tinyasr-LICENSE.txt).
+          EOF
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --latest=false \
+            --title "Speech library ($GITHUB_REF_NAME)" --notes-file notes.md
