@@ -127,7 +127,46 @@ let chunks: Blob[] = []
 export const recordingSupported = () =>
   typeof MediaRecorder !== 'undefined' && !!navigator.mediaDevices?.getUserMedia
 
-export async function startRecording(micId?: string): Promise<boolean> {
+/** What was said so far. The first `sure` characters are final, the rest may still change. */
+export type LiveText = { text: string; sure: number }
+type Live = { lang: Lang; said: (t: LiveText) => void }
+let stopLive: (() => void) | null = null
+
+// Collects the microphone into 100 ms pieces of 16-bit samples.
+const TAP = `registerProcessor('tap', class extends AudioWorkletProcessor {
+  b = new Int16Array(1600); n = 0
+  process([[mono]]) {
+    for (const v of mono ?? []) {
+      this.b[this.n++] = Math.max(-1, Math.min(1, v)) * 32767
+      if (this.n === 1600) { this.port.postMessage(this.b.buffer, [this.b.buffer]); this.b = new Int16Array(1600); this.n = 0 }
+    }
+    return true
+  }
+})`
+
+// Streams the microphone to the backend and reports the words while they are spoken. Only a
+// preview next to the recording: when it fails, the command is still transcribed at the end.
+async function startLive(stream: MediaStream, { lang, said }: Live) {
+  const ctx = new AudioContext({ sampleRate: 16000 })
+  const ws = new WebSocket(`${API_BASE.replace(/^http/, 'ws')}/ws/stt?lang=${lang}`)
+  let early: ArrayBuffer[] = []
+  const stop = () => { ws.onmessage = null; ws.close(); ctx.close().catch(() => {}); if (stopLive === stop) stopLive = null }
+  stopLive = stop
+  ws.onopen = () => { for (const b of early) ws.send(b); early = [] }
+  ws.onmessage = (e) => said(JSON.parse(e.data))
+  try {
+    const url = URL.createObjectURL(new Blob([TAP], { type: 'text/javascript' }))
+    await ctx.audioWorklet.addModule(url).finally(() => URL.revokeObjectURL(url))
+    const tap = new AudioWorkletNode(ctx, 'tap', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' })
+    tap.port.onmessage = (e) => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(e.data)
+      else if (ws.readyState === WebSocket.CONNECTING) early.push(e.data)
+    }
+    ctx.createMediaStreamSource(stream).connect(tap)
+  } catch { stop() }
+}
+
+export async function startRecording(micId?: string, live?: Live): Promise<boolean> {
   if (!recordingSupported()) return false
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
@@ -137,11 +176,13 @@ export async function startRecording(micId?: string): Promise<boolean> {
     chunks = []
     recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data) }
     recorder.start()
+    if (live) startLive(stream, live).catch(() => {})
     return true
   } catch { return false }
 }
 
 export function stopRecording(): Promise<Blob | null> {
+  stopLive?.()
   return new Promise((resolve) => {
     const r = recorder
     if (!r) { resolve(null); return }

@@ -17,7 +17,7 @@
   import { api, type AiLimits, type AiStatus } from '../lib/api'
   import {
     startRecording, stopRecording, toWav16k, recordingSupported, speak, stopSpeaking, loadPrefs, savePrefs,
-    listAudioDevices, type Lang, type AudioDev,
+    listAudioDevices, type Lang, type AudioDev, type LiveText,
   } from '../lib/speech'
   import { sfx } from '../lib/audio'
 
@@ -25,7 +25,7 @@
   let view = $state<'full' | 'companion'>('full')
   let status = $state<'idle' | 'listening' | 'thinking' | 'acting' | 'ok' | 'error'>('idle')
   let listening = $state(false)
-  let interim = $state('')
+  let heard = $state<LiveText | null>(null)   // the words of a voice command while it is spoken
   let input = $state('')
   let panel = $state<'none' | 'settings'>('none')
   let inputs = $state<AudioDev[]>([])
@@ -96,7 +96,7 @@
   }
 
   async function scroll() { await tick(); if (box) box.scrollTop = box.scrollHeight }
-  $effect(() => { void log.length; scroll() })
+  $effect(() => { void log.length; void heard; scroll() })
 
   onMount(async () => { field?.focus(); await refreshAiStatus(); loadCfg() })
   onDestroy(() => { stopOperator(); stopRecording(); stopSpeaking(); clearTimeout(statusTimer) })
@@ -113,7 +113,7 @@
   async function run(text: string) {
     const cmd = text.trim()
     if (!cmd || busy) return
-    input = ''; interim = ''; panel = 'none'
+    input = ''; panel = 'none'
     await settle(operate(cmd, dock))
   }
   async function settle(work: Promise<Plan>) {
@@ -140,19 +140,21 @@
     if (listening) {
       listening = false; status = 'thinking'
       const blob = await stopRecording()
-      if (!blob) { flash('error'); return }
+      if (!blob) { heard = null; flash('error'); return }
       try {
         const wav = await toWav16k(blob)
         const { text, disabled } = await api.stt(wav, prefs.lang)
+        heard = null
         if (disabled) { flashBanner(tr('THE VOICE PACK COULD NOT BE DOWNLOADED'), true, 2200); flash('error'); return }
         if (text && text.trim()) run(text)
         else { flashBanner(tr('DIDN\'T CATCH THAT'), true, 1400); flash('ok') }
-      } catch { flashBanner(tr('VOICE TRANSCRIBE FAILED'), true, 1800); flash('error') }
+      } catch { heard = null; flashBanner(tr('VOICE TRANSCRIBE FAILED'), true, 1800); flash('error') }
       return
     }
     if (!recordingSupported()) { flashBanner(tr('NO MICROPHONE AVAILABLE'), true, 1800); sfx('error'); flash('error'); return }
     stopSpeaking(); sfx('click', { volume: 0.3 })
-    const ok = await startRecording(prefs.micId)
+    heard = null
+    const ok = await startRecording(prefs.micId, { lang: prefs.lang, said: (t) => (heard = t) })
     listening = ok; status = ok ? 'listening' : 'error'
     if (!ok) { flashBanner(tr('MICROPHONE PERMISSION DENIED'), true, 1800); sfx('error'); return }
     getPack(prefs.lang, true)
@@ -272,7 +274,7 @@
     </div>
   {:else}
     <div class="ledger" bind:this={box}>
-      {#if log.length === 0}
+      {#if log.length === 0 && !heard?.text}
         <div class="hint caps">
           {tr('SPEAK OR TYPE A COMMAND OR QUESTION')}
           <ul>
@@ -290,6 +292,12 @@
             <span class="tx">{e.text}</span>
           </div>
         {/each}
+        {#if heard?.text}
+          <div class="entry you">
+            <span class="mk">›</span>
+            <span class="tx" dir="auto">{heard.text.slice(0, heard.sure)}<span class="open">{heard.text.slice(heard.sure)}</span></span>
+          </div>
+        {/if}
       {/if}
     </div>
 
@@ -302,8 +310,7 @@
     <div class="prompt {listening ? 'live' : ''}">
       <button class="mic {listening ? 'on' : ''}" onclick={toggleMic} title={tr('Voice command')} aria-label={tr('Microphone')}><span class="orb"></span></button>
       <input bind:this={field} bind:value={input} onkeydown={(e) => e.key === 'Enter' && run(input)}
-             placeholder={listening ? (interim || tr('listening…')) : (view === 'companion' ? tr('command…') : tr('command or question…'))}
-             class:interim={listening && interim} spellcheck="false" />
+             placeholder={listening ? tr('listening…') : (view === 'companion' ? tr('command…') : tr('command or question…'))} spellcheck="false" />
       {#if busy}
         <button class="go caps" onclick={stop} title={tr('Stop after the current step (ESC)')}>{tr('STOP')}</button>
       {:else}
@@ -377,6 +384,7 @@
   .op.companion .entry { font-size: 12px; }
   .entry .mk { flex: 0 0 auto; width: 11px; color: var(--ink-dim); }
   .entry.you { color: var(--ink); } .entry.you .mk { color: var(--ink-dim); }
+  .entry .open { opacity: 0.6; }
   .entry.say { color: var(--ink); } .entry.say .mk { color: #2fa971; }
   .entry.step .tx { color: var(--ink-dim); }
   .entry.ask { color: #e0a02e; } .entry.error { color: var(--scarlet); }
@@ -390,7 +398,6 @@
   .mic.on { border-color: var(--scarlet); } .mic.on .orb { background: var(--scarlet); box-shadow: 0 0 10px var(--scarlet); animation: listen 1s ease-in-out infinite; }
   @keyframes listen { 0%,100% { transform: scale(0.8); opacity: 0.7; } 50% { transform: scale(1.25); opacity: 1; } }
   .prompt input { flex: 1; min-width: 0; background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.14); color: var(--ink); font: inherit; font-size: 13px; padding: 8px 11px; }
-  .prompt input.interim { color: var(--ink-dim); font-style: italic; }
   .prompt input:focus { outline: none; border-color: rgba(225,6,0,0.5); }
   .go { background: none; border: 1px solid var(--scarlet); color: var(--scarlet); font: inherit; font-size: 11px; letter-spacing: 0.14em; padding: 7px 13px; cursor: pointer; flex: 0 0 auto; }
   .go:hover:not(:disabled) { background: rgba(225,6,0,0.12); }
