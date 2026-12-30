@@ -19,7 +19,7 @@ module.exports = {
   ogImage: "/assets/img/og.svg",
   themeColor: "#0e1114",
   release: {
-    version: "0.14.0",
+    version: "0.14.1",
     codename: "Mother Tongue",
     date: "2026-12-30",
   },
