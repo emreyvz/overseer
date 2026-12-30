@@ -1,7 +1,11 @@
 // Version history (newest first). Each release renders as an expandable entry.
 module.exports = {
   releases: [
-    { version: "0.14.0", codename: "Mother Tongue", date: "2026-12-30", tag: "latest",
+    { version: "0.14.1", codename: "Mother Tongue", date: "2026-12-30", tag: "latest",
+      changes: [
+        { type: "added", text: "Voice commands are written out while you speak. The words appear in the operator console a few times per second; faint ones are not settled yet and may still change. When you stop, the whole recording is transcribed once more, and that text is the command that runs." },
+      ] },
+    { version: "0.14.0", codename: "Mother Tongue", date: "2026-12-30", tag: "",
       changes: [
         { type: "changed", text: "Voice commands now run on TinyASR instead of Whisper. In our tests on a processor, a short command was written out in under a tenth of a second instead of two to eight seconds, with far less memory. It still runs entirely on your computer." },
         { type: "added", text: "Voice packs: only the pack for your language is downloaded, 31 to 39 MB. Changing the language fetches the new one, and you can already speak while it arrives. The other languages are optional, in the operator settings." },
